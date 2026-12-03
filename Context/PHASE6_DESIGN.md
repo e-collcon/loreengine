@@ -90,7 +90,7 @@ The node-based formula graph, its evaluator, and its canvas are **built in Phase
 
 ### R.9 ATB
 
-`attackSpeed` remains the ATB driver (§5.3). The ATB itself belongs to the turn-based combat mode, which Phase 16 schedules; Phase 6 provides only the driver.
+`attackSpeed` remains the ATB driver (§5.3). The ATB itself belongs to the turn-based combat mode; Phase 6 provides only the driver. *(Phase 16 v1, 3 Dec 2026: Phase 16 is action combat only, so the turn-based mode and its ATB move to a later turn-based combat phase that the LoreEngine roadmap must place. See `PHASE16_DESIGN.md` §2 and Q4.)*
 
 ### R.10 Jump
 

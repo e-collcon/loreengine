@@ -52,7 +52,7 @@
 
 ### R.5 Ownership updates
 
-Non-lethal defeat is owned by Phase 16 (Combat Staging), per Roadmap v0. Companions remain Phase 20.5.
+Non-lethal defeat is owned by Phase 16, now designed (`PHASE16_DESIGN.md` v1, 3 Dec 2026): the `incapacitate` component, the `entity-incapacitated` and `entity-recovered` events, the `incapacitated` condition, and the `revive` and `kill` actions. Companions remain Phase 20.5.
 
 ---
 
@@ -75,7 +75,7 @@ A quest database, a runtime tracker driven by Phase 12's event bus, quest state 
 ## 2. Non-goals
 
 - **Companions.** Per E: solo-play quests now, companions later, quests updated after. §9 marks exactly which objective types are *authorable but not playable* until companions exist. That gap is named, not hidden.
-- **Non-lethal defeat.** *"Subdue Alva without killing her"* needs a combat outcome that is not death. Owned by Phase 16 (Combat Staging), per Roadmap v0.
+- **Non-lethal defeat.** *"Subdue Alva without killing her"* needs a combat outcome that is not death. Owned by Phase 16 (`PHASE16_DESIGN.md` v1, §6).
 - **Faction standing as a system.** Favor is a number variable as of Phase 12 §6.6, which is all the scenario needs.
 - **Branching quest outcomes as a first-class structure.** A stage list plus variables covers it; branching trees are a different product.
 
@@ -343,7 +343,7 @@ Objective triggers reuse **Phase 12's trigger editor** rather than a quest-speci
 Named rather than hidden, per E's decision to ship solo-play quests first:
 
 - **Escort and delivery objectives** (*"Send Alva to Valerica"*) author fine and their triggers fire correctly, but the player cannot make Alva accompany them until **companions** exist. The schema needs no change when they arrive.
-- **Non-lethal objectives** (*"subdue without killing"*) have no combat outcome to hang on. Currently expressible only as a `maintain` objective on the target's survival — which is what the scenario does, and it works.
+- **Non-lethal objectives** (*"subdue without killing"*) have no combat outcome to hang on. Currently expressible only as a `maintain` objective on the target's survival — which is what the scenario does, and it works. *(Phase 16 v1, 3 Dec 2026: once Phase 16 is built, a subdue objective completes on a trigger on `entity-incapacitated` for the target and fails on `entity-died` for it. The target needs an `incapacitate` component or an encounter rule. No new objective type is needed. `PHASE16_DESIGN.md` §6 and §8.)*
 - **Faction favor rewards** work as variables (Phase 12 §6.6). What does not exist is favor *automatically* driving hostility or prices.
 
 ## 10. Decisions locked

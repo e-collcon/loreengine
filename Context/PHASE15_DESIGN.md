@@ -43,7 +43,7 @@
 | Look | Row-strip meshes, depth order, silhouette, `setWorldTint` | Cutaway fade, per-cell tint mask, area map renderer |
 | Time | Phase 14's `skipTime`, hour boundaries, interruption | Travel's own hour events |
 | Money | Phase 8's wallet and `take-currency` | Route prices |
-| Being in combat | Interim rule from Phase 13 §13 G1, extended to action mode below | Hard block on travel |
+| Being in combat | Phase 16's `in-combat` (`PHASE16_DESIGN.md` §5; it replaced the interim rule from Phase 13 §13 G1) | Hard block on travel |
 
 ---
 
@@ -299,7 +299,7 @@ Each refusal shows a HUD message saying why:
 
 | Rule | Why |
 |---|---|
-| **In combat:** any hostile entity has acquired the player | The interim rule from Phase 13 §13 G1, extended to action mode. Phase 16 replaces it with a real encounter. Hard block, not authorable. |
+| **In combat:** Phase 16's `in-combat` holds (a hostile has acquired the player, or they traded a hit within the linger) | Phase 16 §5 replaced the interim rule from Phase 13 §13 G1. Hard block, not authorable. |
 | Player inside an `interior` region | Travel points stand outside |
 | Destination not discovered, or no route | |
 | Not enough money | |
@@ -338,7 +338,7 @@ The owner of a feature adds its vocabulary (Phase 12 §R). All use the `type` di
 | Conditions | `location-discovered { nodeId }`, `in-interior { who: EntityMatch }` |
 | Actions | `discover-location { nodeId }`, `reveal-area { mapId, regionId? }`, `open-world-map { mode: 'view' \| 'travel' }`, `fast-travel { toNodeId, free? }`, `interrupt-travel { to }` |
 
-Entering and leaving an interior raises **no new event.** Those are F's `region-entered` and `region-exited` on a region whose `interior` is set (law L6: one pipeline per concern). `in-combat` stays unowned until Phase 16.
+Entering and leaving an interior raises **no new event.** Those are F's `region-entered` and `region-exited` on a region whose `interior` is set (law L6: one pipeline per concern). `in-combat` is owned by Phase 16 (`PHASE16_DESIGN.md` §5, §8).
 
 ---
 
@@ -474,7 +474,7 @@ A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save with
 | Phase 11 v2 | The menu gains a Map tab (area map and world map). The save gains `world` (§9). |
 | Phase 13.5 v2 | Quest markers appear on the area map through its read-only view. |
 | Phase 14 v2 §9 A7 | Fast travel uses `skipTime` with its own `travel-hour-passed` events and `interrupt-travel`, mirroring rest. |
-| Phase 16 | Replaces the travel combat block, along with rest's. |
+| Phase 16 | Replaces the travel combat block, along with rest's. **Done in Phase 16 v1 (3 Dec 2026):** both read `in-combat`. |
 | Phase 21 | Vehicles resolve trips through `fast-travel`. |
 | Phase 22 | Weather is masked off `interior` regions. |
 | F | Nothing. The foundation spec is unchanged, and this phase adds its own map-switch bench. |
