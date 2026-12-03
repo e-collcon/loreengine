@@ -46,7 +46,7 @@ gameTime  = projectGameTime(elapsedMs, calendar)     // unchanged, pure
 
 Fast-forwarding eight hours by simulating would mean running tens of thousands of ticks. Instead Phase 14 adds `runtime.skipTime(ms)`:
 
-- It bulk-advances everything measured in time: active effects, cooldowns, timers, respawn, restock. All are stored as ticks remaining, so the advance is a subtraction, not a simulation.
+- It bulk-advances everything measured in time: active effects, cooldowns, timers, respawn, restock, and incapacitation recovery (Phase 16 §6.4). All are stored as ticks remaining, so the advance is a subtraction, not a simulation.
 - It does not move entities or run combat.
 - It adds `ms` to `skippedMs` and walks the boundary events in order, capped as §6.1 specifies, firing the per-hour rest hooks.
 - `advance-time` (rest, Phase 15 travel) calls it.
@@ -339,7 +339,7 @@ The second is an ordinary trigger. It also reveals why per-hour rather than per-
 
 ### 7.1 Never in combat
 
-`waitConditions` and `sleepConditions` are author-editable, but **combat is a hard block regardless** — fast-forwarding past a fight is not a design choice. Uses Phase 13 §13's interim combat definition until Phase 16 replaces it.
+`waitConditions` and `sleepConditions` are author-editable, but **combat is a hard block regardless** — fast-forwarding past a fight is not a design choice. "In combat" is Phase 16's `in-combat` (`PHASE16_DESIGN.md` §5). *(Phase 16 v1, 3 Dec 2026: this line used to cite Phase 13 §13's interim definition, which applied only when the turn-based model was selected, so in an action game rest would never have been blocked. That rule is deleted.)*
 
 ### 7.2 Interruption
 
