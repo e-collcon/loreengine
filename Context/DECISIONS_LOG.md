@@ -425,3 +425,8 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **Crowds:** a pure function of seed, index and tick, drawn by the client, never stepped or saved; promotion is a stable, idempotent command, and crowds scatter on violence.
     - **Seams** for companions, Crime & Bounty, traversal, weather and the economy.
   - *(`PHASE20_DESIGN.md` v1; open: P20-Q1 to Q6)*
+- **D217 — Phase 20's open questions answered.** E, 6 Dec 2026: every lean accepted, with two additions.
+  - **Placements and residents:** placements for one-map NPCs, residents for cross-map lives. No travel time between maps for now. Sleeping NPCs are in their beds with a sleep clip. 30-minute editor steps, with minutes in the data.
+  - **Q3:** only marked crowd templates promote to full NPCs. **Every other agent still answers a click with a one- or two-line remark** (optional voice, captioned), with no further interaction. It is presentation only.
+  - **Q4:** crowds scatter on violence by default. **Crowd scripting is a future phase, not now:** an agent spawning as a full NPC through a script, an aligned crowd turning hostile because its faction is hostile, and so on. Listed as later work in `ROADMAP.md`; gap G7.
+  - *(`PHASE20_DESIGN.md` v2)*

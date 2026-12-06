@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v1.2, 6 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v1.3, 6 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
 **Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`). New phases stay unnumbered until then.
 
@@ -8,6 +8,7 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v1.3 | Crowd scripting added as later, unplaced work (D217). | E, 6 Dec 2026 |
 | v1.2 | Phase 20 designed. **Perk Trees placed before Phase 21**, as the last phase of Stage 1 (D216). | E, 6 Dec 2026; `PHASE20_DESIGN.md` v1 |
 | v1.1 | Phase 19 designed (D214): effort Extra High, two chunks. | `PHASE19_DESIGN.md` v1 |
 | v1 | Created. Build order as decided so far: v0.3 opens with Phase 6 (V1); Phase 16 before Phase 13 (D209); Phase 13 also builds the relation resolver's grudge layer (D213); Crime & Bounty added after Phase 20.5 (D213); perk trees and turn-based combat listed as later work. | E, 6 Dec 2026: "Put in roadmap" (P18-Q4) |
@@ -80,6 +81,7 @@ Placed after Phase 20.5 for that last dependency.
 | Work | Status | Needs | Source |
 | --- | --- | --- | --- |
 | Turn-based combat and arena staging | Later, not now; LoreEngine focuses on action RPG | — | D209 |
+| Crowd scripting | A future phase (E): scripts that promote crowd agents to full NPCs, faction-aligned crowds that turn hostile together, other crowd-driven events | Phase 20 (promotion), Phase 18 (factions) | D217; gap G7 |
 | Jump links in pathfinding | Backlog | — | F §7.9c; gap G4 |
 | Entity occluders (doors that block movement and sight) | Backlog, tied to P15-Q1 | — | Gap G5 |
 

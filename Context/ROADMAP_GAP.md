@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v8, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v9, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -22,6 +22,7 @@ The question itself still lives in its phase document. This register points to i
 | v6 | Phase 19 added: five questions. Inconsistency X2 (Phase 11's volume names) found and resolved. | `PHASE19_DESIGN.md` v1 |
 | v7 | P19-Q1 to Q5 closed (D215). | E, 6 Dec 2026 |
 | v8 | Phase 20 added: six questions. G6 closed: Perk Trees placed before Phase 21 (D216). | `PHASE20_DESIGN.md` v1 |
+| v9 | P20-Q1 to Q6 closed (D217). G7 added: the crowd scripting phase is unplaced. | E, 6 Dec 2026 |
 
 ### How to keep it current
 
@@ -36,9 +37,9 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 15 |
+| Phase questions waiting on E | 9 |
 | Release and art questions waiting on E | 4 |
-| Unowned gaps | 4 |
+| Unowned gaps | 5 |
 | Checks owed before a build | 3 |
 | Cross-document inconsistencies | 1 |
 
@@ -134,16 +135,9 @@ None. All five answered (D213); see §6.
 
 None. All five answered (D215); see §6.
 
-### Phase 20 — NPC Schedules & Crowds (v1)
+### Phase 20 — NPC Schedules & Crowds (v2)
 
-| Id | Question | Lean | Source |
-| --- | --- | --- | --- |
-| P20-Q1 | Make every scheduled NPC a resident, for one model? | **No.** Placements for NPCs who never leave their map; residents for lives that span maps. | `PHASE20_DESIGN.md` §17 |
-| P20-Q2 | Should residents spend time traveling between maps? | **Not now.** They arrive at the block's start; Phase 21 can add it. | `PHASE20_DESIGN.md` §17 |
-| P20-Q3 | Can anyone in a crowd be talked to, or only marked templates? | **Only marked templates.** | `PHASE20_DESIGN.md` §17 |
-| P20-Q4 | Crowds scatter automatically on violence? | **Yes, on by default.** | `PHASE20_DESIGN.md` §17 |
-| P20-Q5 | Sleeping NPCs present in their beds at night? | **Present,** with a sleep clip. | `PHASE20_DESIGN.md` §17 |
-| P20-Q6 | Schedule granularity in the editor? | **30-minute steps;** minutes in the data. | `PHASE20_DESIGN.md` §17 |
+None. All six answered (D217); see §6.
 
 ### Phases 20.5–30
 
@@ -178,6 +172,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | G4 | **Jump links in pathfinding.** Clicking across a gap walks to the nearest reachable point instead of jumping. E put it on the backlog on 17 Nov. | F §7.9c, "Known limit" | A traversal phase (v0 Phase 21) or a small item in the roadmap | When a game uses scripted jumps across gaps |
 | G5 | **Entity occluders.** An entity that can block movement and sight and be toggled, for doors and gates. F's sight test reads terrain only. | `PHASE15_DESIGN.md` §14, Q1 | Undecided; tied to P15-Q1 | When doors are wanted |
 | ~~G6~~ | ~~**A perk-tree phase.**~~ **Closed:** Perk Trees are placed before Phase 21, as the last phase of Stage 1 (D216). | `PHASE17_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
+| G7 | **A crowd scripting phase.** E (D217): a future phase enables crowd-driven scripts, such as promoting agents to full NPCs by script, or faction-aligned crowds turning hostile together. Phase 20's generic promotion command is the seam; templates carry no faction yet. | `PHASE20_DESIGN.md` §2 | Listed as later work in `ROADMAP.md` §4; not yet placed | When a game wants crowds that react as factions |
 
 ### 4.2 Checks owed before a build
 
@@ -217,7 +212,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 17 Proficiencies (TEA) | v2 | 0 | Depends on C2, C3 |
 | 18 Faction relations, standing, friendly fire | v2 | 0 | Closes G2 |
 | 19 Audio | v2 | 0 | Resolves X2 |
-| 20 NPC schedules and crowds | v1 | 6 | Seams for 20.5, Crime & Bounty, 21–23 |
+| 20 NPC schedules and crowds | v2 | 0 | Seams for 20.5, Crime & Bounty, 21–23; G7 |
 | 20.5 Companions | — | — | Not designed |
 | Crime & Bounty (new, after 20.5) | — | — | Not designed; added by D213 |
 | Perk Trees (new, before 21) | — | — | Not designed; placed by D216 |
@@ -226,6 +221,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 23 Economy and trade | — | — | Not designed |
 | 24–30 Localization and platform | — | — | Not designed |
 | Turn-based combat and arena staging | — | — | Later, not now (D209). Not placed. |
+| Crowd scripting | — | — | Future phase (D217). Not placed; gap G7. |
 
 ---
 
@@ -249,5 +245,11 @@ Rows move here when E answers, with the decision that closed them.
 | P19-Q3 | Whose footsteps are heard? | Everyone within a hearing range that can scale with a skill such as Perception | D215 | 6 Dec 2026 |
 | P19-Q4 | Map music resumes after combat? | Yes, within 2 minutes | D215 | 6 Dec 2026 |
 | P19-Q5 | Sound captions? | Yes, like Half-Life 2's closed captions | D215 | 6 Dec 2026 |
+| P20-Q1 | Every scheduled NPC a resident? | No: placements for one-map NPCs, residents for lives that span maps | D217 | 6 Dec 2026 |
+| P20-Q2 | Residents travel time between maps? | Not now | D217 | 6 Dec 2026 |
+| P20-Q3 | Who in a crowd can be talked to? | Only marked templates are promoted; every other agent gives a one- or two-line remark | D217 | 6 Dec 2026 |
+| P20-Q4 | Crowds scatter on violence? | Yes, on by default; crowd scripting is a future phase (G7) | D217 | 6 Dec 2026 |
+| P20-Q5 | Sleeping NPCs in their beds? | Present, with a sleep clip | D217 | 6 Dec 2026 |
+| P20-Q6 | Schedule granularity in the editor? | 30-minute steps; minutes in the data | D217 | 6 Dec 2026 |
 
 Answers from before the register started are in each phase document and in `DECISIONS_LOG.md`.
