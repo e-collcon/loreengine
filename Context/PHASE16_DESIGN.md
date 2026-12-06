@@ -305,6 +305,8 @@ Two consequences, both deliberate:
 
 **Authored `change-bgm` still works.** A trigger's `change-bgm` plays at once and holds until the next transition in the table, which then picks the track by its own rule. The runtime does not try to remember what a trigger chose.
 
+*(Phase 19 v1, 6 Dec 2026: the `map` layer's track becomes a **base track**: the music of the region holding the listener, or the map's, with a night version between dusk and dawn. Region changes, dusk and dawn are new transitions of this same table, and a base track interrupted by combat or an encounter resumes where it stopped within 2 minutes. `Music` stays the only owner. See `PHASE19_DESIGN.md` §7.4.)*
+
 **Save and load.** The layer is saved with the combat state (§9). On load, a `combat` or `encounter` layer raises its track again after `map-loaded`.
 
 **Preload.** A map's preload set gains the combat track it would use (amendment to F §6.10, §18), so the first fight of a visit does not start in silence.

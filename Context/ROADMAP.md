@@ -8,6 +8,7 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v1.1 | Phase 19 designed (D214): effort Extra High, two chunks. | `PHASE19_DESIGN.md` v1 |
 | v1 | Created. Build order as decided so far: v0.3 opens with Phase 6 (V1); Phase 16 before Phase 13 (D209); Phase 13 also builds the relation resolver's grudge layer (D213); Crime & Bounty added after Phase 20.5 (D213); perk trees and turn-based combat listed as later work. | E, 6 Dec 2026: "Put in roadmap" (P18-Q4) |
 
 ### How to keep it current
@@ -46,7 +47,7 @@ Every phase below has a design document except where marked. Effort is the desig
 | 12 | 15 | World Map, Interiors & Fast Travel | v1 | High | Two open questions |
 | 13 | 17 | Proficiencies: Skills That Grow by Use (TEA) | v2 | High | |
 | 14 | 18 | Faction Relations, Standing & Friendly Fire | v2 | Extra High | |
-| 15 | 19 | Audio Playback | Not designed | High (v0) | Mostly absorbed by F Phase 3: mixer, music, sounds |
+| 15 | 19 | Audio | v1 | Extra High | F built the basic mixer; Phase 19 makes sound positional, streams music, adds ambience, voice and UI sounds, and prepares every later phase's audio |
 | 16 | 20 | NPC Schedules & Crowds | Not designed | Extra High (v0) | |
 | 17 | 20.5 | Companions & Followers | Not designed | Extra High (v0) | Reuses Phase 16's incapacitation and Phase 18's relations |
 | 18 | — | **Crime & Bounty** (new) | Not designed | — | See §3 |

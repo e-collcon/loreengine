@@ -84,6 +84,7 @@ What the flag changes, and who reads it:
 | Light | `render` | Cells of the region, and entities standing on them, take `tint` instead of the world tint (§2.4) |
 | No fast travel | `runtime` travel system | Refused while the player is inside (§6.2) |
 | No weather | Phase 22 | Weather overlay masked off the region's cells (seam only, no code now) |
+| Muffled outdoor sound | Phase 19 `audio` | While the listener stands inside, outdoor ambience, weather and outdoor emitters pass through a low-pass and −10 dB; emitters inside are muffled when heard from outside (`PHASE19_DESIGN.md` §7.3) |
 | Area map | `render` area map | Interior cells stay hidden until explored from inside (§4.3) |
 
 ### 2.3 The cutaway
