@@ -1,6 +1,6 @@
-# Phase 17 — Proficiencies: Skills That Grow by Use (TEA) · Technical Design (v1)
+# Phase 17 — Proficiencies: Skills That Grow by Use (TEA) · Technical Design (v2)
 
-**Status:** v1 — design (no code yet). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the designs of Phases 6–16. Uses Roadmap v0 numbering, like every LoreEngine phase document; `ROADMAP_v0.md` calls this phase "TEA (Tie EXP to Action)".
+**Status:** v2 — design (no code yet). Every open question answered (D211). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the designs of Phases 6–16. Uses Roadmap v0 numbering, like every LoreEngine phase document; `ROADMAP_v0.md` calls this phase "TEA (Tie EXP to Action)".
 
 **Depends on:**
 - **F:** §5.4 tick order, §5.5 events, §5.6 the one evaluator and executor, §5.10 the save boundary, dodge and i-frames (§7.9), attack contact.
@@ -8,7 +8,7 @@
 - **Phase 7:** `EquipmentDef.tags`, `kind`, `bonuses.physDef`; the loadout; `deal-damage` and `resolveDamage` (R.3).
 - **Phase 9:** the `progression` component, the character EXP curve, `level-up`, EXP once per entity (R.4, R.5, D209).
 - **Phase 10:** skills, their `school`, and their effects.
-- **Phase 11:** the persistent player entity in the save; the Character screen.
+- **Phase 11:** the persistent player entity in the save; the Character screen; character creation's allocation step.
 - **Phase 16:** `in-combat`, used by the real-use rule (§5.2).
 
 All of them are built before this phase (D209 order: 6–12, 16, 13, 13.5, 14, 15, then 17).
@@ -22,6 +22,7 @@ All of them are built before this phase (D209 order: 6–12, 16, 13, 13.5, 14, 1
 | | Change | Why |
 | --- | --- | --- |
 | v1 | First design. Authored proficiencies trained by six measured acts plus a script action. Real use only; armor trains split by share. Levels give stat bonuses and fire unlock actions. Kills and proficiency growth both feed the character level. Perk trees are a separate phase. | E's answers, 6 Dec 2026 (§0.1). |
+| v2 | Q1–Q4 answered. Players can spend points on starting proficiencies at character creation (§7.3). A weapon proficiency's damage bonus lands only on that weapon's hits (§7.1). Milestones at or below starting levels now run once when a new game begins, so bought levels unlock what they should (§7.2). No decay; no engine limits on trainers and books. | E's answers, 6 Dec 2026 (§0.1). |
 
 ---
 
@@ -35,6 +36,15 @@ All of them are built before this phase (D209 order: 6–12, 16, 13, 13.5, 14, 1
 | What a higher level does | **Stat bonuses, unlocks and perk trees. Perk trees go to a separate phase.** | Each level adds authored stat bonuses, and reaching a level can fire actions (§7). Perk trees are a later phase; nothing here reserves fields for them. |
 | Armor training with mixed armor | **Split by share.** | Each armor type trains in proportion to its share of the worn armor (§5.4). |
 | Grinding | **Real use only.** | Only real practice trains: hits that land on hostiles, hits actually blocked or evaded, spells that do something real. No rate cap (§5.2). |
+
+Follow-up answers, 6 Dec 2026 (v1's open questions):
+
+| Question | E's decision | What it means here |
+| --- | --- | --- |
+| Q1 Choose starting proficiencies at character creation | **Yes, if cheap.** | Cheap: Phase 11's creation already has a point-allocation step for attributes, and proficiencies reuse it (§7.3). |
+| Q2 Decay from disuse | **No.** | Not built. |
+| Q3 Engine limits on trainers and books | **No; author them with variables.** | Not built. |
+| Q4 Per-weapon bonuses when dual-wielding | **Yes, if cheap.** | Cheap for damage: a weapon-gated `physDamage` bonus is added to that weapon's own hit, the way Phase 7 already adds each weapon's `baseDamage`. Other weapon-gated bonuses stay entity-wide while the weapon is wielded (§7.1). |
 
 ### 0.2 Is this the right phase?
 
@@ -77,10 +87,10 @@ At the end of this phase a game can define its own skills, called proficiencies 
 | Weapon and armor taxonomies in the engine | Never. `EquipmentDef.tags` carry them (§0.2). |
 | Jump training | Never; there is no jump input (F Q7). |
 | A rate cap or diminishing returns on training | Not built (E: real use only). |
-| Choosing starting proficiencies at character creation (Morrowind's majors) | Phase 11, additively, if a game wants it (Q1). Starting levels come from the player's archetype or preset. |
-| Proficiency decay through disuse | Not planned (Q2). |
-| Limits on trainers and skill books (such as five paid trainings per level) | Authored with variables and conditions, not engine rules (Q3). |
-| Bonuses that apply only to one weapon's hits when dual-wielding two types | Not supported: stat bonuses are entity-wide (§7.1, Q4). |
+| Proficiency decay through disuse | Not built (D211). |
+| Limits on trainers and skill books (such as five paid trainings per level) | Not built (D211). Authored with variables and conditions. |
+| Per-weapon bonuses other than damage (attack speed or stamina for one weapon's swings) | Not built. Only `physDamage` is added per hit; the rest stays entity-wide (§7.1). |
+| Majors and minors (Morrowind's faster-training chosen proficiencies) | Not built. Creation buys starting levels only (§7.3). |
 | NPCs gaining proficiency | Never. Only the player earns EXP. NPCs may have **fixed** authored levels, which give them the same bonuses (§4.1). |
 
 ## 3. The central design decision
@@ -144,7 +154,8 @@ type TrainingRule =
 /** Phase 6's StatContribution, optionally gated by what is equipped. */
 interface GatedContribution {
   contribution: StatContribution;          // Phase 6 §6: attributeBonuses, bonuses, resistBonuses
-  whenWeaponTag?: string;                  // only while a wielded weapon carries it ('unarmed' allowed)
+  whenWeaponTag?: string;                  // only while a wielded weapon carries it ('unarmed' allowed);
+                                           // its bonuses.physDamage goes to that weapon's hits only (§7.1)
   whenArmorTag?: string;                   // scaled by that tag's share of worn armor (§5.4)
 }
 
@@ -163,6 +174,13 @@ interface ProgressionRules {               // Phase 9 §7.1; `mode` is removed (
   };
   proficiencyCurve: { base: number; growth: number };   // NEW. EXP from level L to L+1 (§6.1)
   proficiencyLabel: string;                // NEW. What players call them; default 'Skills'
+}
+
+interface CharacterCreationRules {         // Phase 11 §8
+  // ...allowNameEntry, defaultNames, allowAttributeAllocation, startingPoints
+  allowProficiencyAllocation: boolean;     // NEW. Default false (§7.3)
+  proficiencyPoints: number;               // NEW. Levels to spend; default 0
+  proficiencyPointCap: number;             // NEW. Most levels bought in one proficiency; default 10
 }
 ```
 
@@ -297,12 +315,16 @@ Both go through Phase 9's one award function, which owns the curve, `level-up` a
 ### 7.1 Stat bonuses
 
 - **A third contribution bag.** `deriveStats` gains a third bag beside `equipment` and `buffs`: `proficiencies: StatContribution[]`. For each proficiency with `perLevel`, the bag holds its contribution × the entity's level, folded in by Phase 6's two-pass rule. An attribute bonus per level, such as Athletics giving Agility, raises everything that attribute derives.
-- **`whenWeaponTag`** applies only while a wielded weapon carries the tag. `unarmed` applies with no weapon.
+- **`whenWeaponTag`** applies only while a wielded weapon carries the tag. `unarmed` applies with no weapon. Its damage is per weapon (below).
 - **`whenArmorTag`** is multiplied by `share(tag)` from §5.4, so half-heavy armor gives half the Heavy Armor bonus.
 - **The player** reads levels from its state; **an NPC** reads them from its `proficiencies` component. Both use the same code (§2).
 - **The cache** is invalidated by a level-up as well as by Phase 7's existing triggers (loadout change, attribute change, database edit). A loadout change already re-evaluates the gates.
 
-**Limit, deliberate:** bonuses are entity-wide. A sword-and-axe dual-wielder with both bonuses applies both to every hit, because Phase 7 resolves each instance against one set of effective stats (Q4).
+**Per-weapon damage (E, Q4).** A weapon-gated contribution's `bonuses.physDamage` is **not** added to the entity's derived `physDamage`. `buildAttackHits()` adds it to the hit of each weapon that carries the tag, exactly as Phase 7 already adds each weapon's own `baseDamage` per hit.
+- A sword-and-axe dual-wielder's sword bonus lands on the sword's hits only, and the axe bonus on the axe's.
+- With one weapon, or two of the same type, the result is the same as an entity-wide bonus.
+- The weapon's extra `bonusDamage` hit does not get it, since that hit is the enchantment's, not the swing's.
+- **Everything else** in a weapon-gated contribution (attribute bonuses, other core stats, resistances) stays entity-wide while any wielded weapon carries the tag. Per-swing attack speed or stamina would need per-swing stats in Phase 7, which is not cheap (§2).
 
 ### 7.2 Unlocks: milestones
 
@@ -311,11 +333,26 @@ Both go through Phase 9's one award function, which owns the curve, `level-up` a
 - `give-item`, `set-variable`, or a `show-message` toast line.
 
 Rules:
-- **Starting levels never fire milestones.** A player who starts at 20 does not receive the level-15 unlock; give it through their starting skills. The editor flags a milestone at or below the player's starting level (§10).
+- **Starting levels unlock too, once.** When a new game begins, after creation and before save #1, every milestone at or below each starting level runs once, in level order. Starting levels include the preset archetype's and any bought at creation. This raises no `proficiency-leveled` and gives no character EXP, since nothing was earned in play. Loading a save never runs them. So a player who starts at Destruction 15 knows Firebolt, whether the author set that level or the player bought it.
 - **NPC levels never change,** so NPC milestones never fire.
 - **`proficiency-leveled`** is raised for every level, so global triggers and Phase 13.5 quests can react without a milestone.
 
 The perk-tree phase builds on this seam (§2).
+
+### 7.3 Choosing starting proficiencies (E, Q1)
+
+Phase 11's creation flow gains one optional step, built from the same allocation control as its attribute step:
+
+```
+gender  →  preset  →  name  →  [attributes]  →  [proficiencies]  →  begin
+```
+
+- **When it appears:** only when `allowProficiencyAllocation` is true.
+- **What it does:** the player spends `proficiencyPoints` levels across the proficiencies, at most `proficiencyPointCap` in any one. Bought levels add to the preset archetype's starting levels, capped at each proficiency's `max`.
+- **Layout:** grouped by `group`, with a live readout of what each level gives, read from `perLevel`, beside the attribute step's derived-stats readout.
+- **Begin** writes the result into `proficiencyState` as starting levels, then runs the starting milestones (§7.2).
+
+Nothing about bought levels is remembered apart from the levels themselves, so there is nothing new in the save.
 
 ---
 
@@ -349,12 +386,13 @@ As §4.2. The state lives in the player's persistent entity, so it crosses maps 
 - More than 64 distinct tags used in rules and gates. They compile to bit masks (§12).
 - `train-proficiency` with both or neither of `exp` and `levels`.
 - A `proficiencies` level outside 0..`max`.
+- `proficiencyPoints` < 0, or `proficiencyPointCap` < 1.
 
 **Lint warnings:**
 - A `weaponTag` or `armorTag` that no equipment carries (except `unarmed` and `unarmored`).
 - A `school` that no skill uses.
 - A proficiency with no training rule. This is fine if it is trained by script; the note says so.
-- A milestone at or below the player archetype's starting level, which never fires.
+- `allowProficiencyAllocation` is on but `proficiencyPoints` is 0.
 
 ---
 
@@ -403,6 +441,11 @@ A **practice log** in the playtest bar shows the last 20 notes ("One-Handed +2, 
 
 - **Character screen** (Phase 11's `panels`): a tab named by `proficiencyLabel`, grouped by `group`, each row with icon, name, level and a progress bar to the next level. It ships in the interim skin until the v0.3 UI redesign.
 - **Level-up toast:** "One-Handed 35". When a milestone ran, its `show-message`, if any, follows.
+- **Character creation** (Phase 11): the optional proficiency step of §7.3.
+
+### 13.4 Editor additions for v2
+
+- Character creation settings gain the toggle, the points and the cap, beside the attribute allocation fields.
 
 ---
 
@@ -426,6 +469,8 @@ A test set covering every practice, authored on the fixture project:
 - **Tagging:** the fixture's equipment is tagged `sword`, `heavy` and `light`.
 - **NPC levels:** the bandit captain gets fixed levels of One-Handed 30 and Heavy Armor 20, to test NPC bonuses.
 - **Character EXP:** `levelExp` stays at defaults (1, 1), so both feeds are exercised.
+- **Creation:** `allowProficiencyAllocation` on, 10 points, cap 5.
+- **Dual-wield:** a test loadout holds a `sword` in the main hand and an `axe` in the off hand. The fixture adds an Axe proficiency (`weapon-hit`, tag `axe`, +0.5 `physDamage` while an `axe` is wielded).
 - These numbers exist to test, not to balance.
 
 ---
@@ -434,8 +479,8 @@ A test set covering every practice, authored on the fixture project:
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **17A Runtime** | Schema; the compiled rule table; the six practice notes and their hooks in Phase 7's hit application, F's contact and movement, and Phase 10's effect application; the shared apply step (§18); armor share; the `progression` slot; the curve, milestones and character EXP through Phase 9; the `proficiencies` contribution bag and its gates; the vocabulary; save; reader-manifest rows; headless tests. | Complete and testable headless: an Emberfall replay trains, levels, unlocks and saves. |
-| **17B Authoring and presentation** | The Proficiencies database and the archetype section; progression settings with the curve preview; the practice log; the Character screen tab; the toast; lint; Emberfall's set; UI tests. | Builds on 17A only. |
+| **17A Runtime** | Schema; the compiled rule table; the six practice notes and their hooks in Phase 7's hit application, F's contact and movement, and Phase 10's effect application; the shared apply step (§18); armor share; the `progression` slot; the curve, milestones and character EXP through Phase 9; the `proficiencies` contribution bag and its gates; per-weapon damage in `buildAttackHits()`; starting milestones at new-game begin; the vocabulary; save; reader-manifest rows; headless tests. | Complete and testable headless: an Emberfall replay trains, levels, unlocks and saves. |
+| **17B Authoring and presentation** | The Proficiencies database and the archetype section; progression settings with the curve preview; the creation-settings fields and the creation step (§7.3); the practice log; the Character screen tab; the toast; lint; Emberfall's set; UI tests. | Builds on 17A only. |
 
 Each chunk passes F §9.6's gates.
 
@@ -458,7 +503,9 @@ Each chunk passes F §9.6's gates.
 
 - One test per row of §5.3 and per filter, including the off-hand instance, `unarmed`, and `skill-taken` with school only, damage type only, both, and neither.
 - Curve values against §6.1; several levels in one tick resolve in order; EXP at `max` is discarded.
-- Starting levels never fire milestones; `train-proficiency { levels: 3 }` crossing two milestones fires both, in order.
+- **Starting milestones:** a new game whose archetype starts Destruction at 15 runs the level-10 milestone once at begin, with no `proficiency-leveled` and no character EXP. Loading that save does not run it again. `train-proficiency { levels: 3 }` crossing two milestones fires both, in order.
+- **Creation:** spending 10 points with cap 5 adds to the archetype's levels, refuses a sixth point in one proficiency, never exceeds `max`, and the result reaches `proficiencyState`. A level bought past a milestone unlocks it at begin.
+- **Per-weapon damage:** sword in the main hand and axe in the off hand, with One-Handed 20 and Axe 0. The sword's hit carries the One-Handed bonus; the axe's hit and the sword's `bonusDamage` hit carry none; derived `physDamage` excludes it. With a sword in each hand, both hits carry it.
 - NPC fixed levels give bonuses and never change.
 - Load rules of §4.2: removed id, added proficiency, lowered `max`, missing block.
 - Damage over time trains nothing; a `skill-taken` rule trains on the hit that applied a damaging status.
@@ -483,6 +530,7 @@ Each chunk passes F §9.6's gates.
 | `ProgressionRules.levelExp` | `runtime/progression` | `17A.progression.level-exp` |
 | `ProgressionRules.proficiencyCurve` | `runtime/proficiencies` | `17A.proficiency.curve` |
 | `ProgressionRules.proficiencyLabel` | `panels/character` | `17B.panel.label` |
+| `CharacterCreationRules.allowProficiencyAllocation proficiencyPoints proficiencyPointCap` | `panels/character-creation`, `runtime/proficiencies` (begin) | `17B.creation.proficiencies` |
 | Phase 10 `ActiveSkillDef.school` | `runtime/proficiencies` (and Phase 10's own reader, §18) | `17A.practice.skill-use` |
 
 ### 16.5 Non-regression
@@ -502,7 +550,10 @@ Every earlier test passes unchanged. The only behavior change outside this phase
 - Armor trains, and armor bonuses scale, by each tag's share of worn armor, weighted by `physDef`.
 - One project-wide proficiency curve. Level-ups resolve once per tick in a `progression` slot after Phase 16's `combat` slot.
 - Kills and proficiencies both feed the character level through Phase 9's one function: `expReward × fromKills` and `level × fromProficiency`.
-- Each level adds a contribution × level, optionally gated by weapon tag or scaled by armor share. Milestones fire actions on reaching a level, never for starting levels.
+- Each level adds a contribution × level, optionally gated by weapon tag or scaled by armor share. A weapon-gated `physDamage` bonus lands only on that weapon's hits; the rest of a weapon-gated contribution is entity-wide.
+- Milestones fire on reaching a level in play, and once at new-game begin for starting levels, without events or character EXP.
+- Character creation can let players buy starting levels, reusing Phase 11's allocation step.
+- No decay; no engine limits on trainers or books.
 - Perk trees are a separate phase. Nothing is reserved for them.
 
 ## 18. Amendments this requires elsewhere
@@ -513,8 +564,10 @@ Every earlier test passes unchanged. The only behavior change outside this phase
 | --- | --- | --- | --- |
 | Phase 9 | §7.1 | `mode: 'general' \| 'tea'`, "reserved now so no future migration is needed" | `mode` is removed; nothing would read it before Phase 17. Phase 17 adds `levelExp`, `proficiencyCurve` and `proficiencyLabel` (additive). |
 | Phase 9 | §7.2 heading | "TEA — confirmed out of scope" | Points to `PHASE17_DESIGN.md`; the six triggers are answered there (§0.2, §5.3). |
-| `ROADMAP_GAP.md` | Phase 17 section; G6 | — | This phase's questions; the perk-tree phase is unplaced. |
-| `DECISIONS_LOG.md` | D210 | — | E's four answers. |
+| Phase 7 | R.5 (v2) | "On contact, `buildAttackHits()` adds the off-hand weapon's instance" | Each instance also carries the weapon-gated proficiency `physDamage` for the tags its weapon carries (Phase 17 §7.1). |
+| Phase 11 | §8 (v2) | `gender → preset → name → [attributes] → begin` | An optional `[proficiencies]` step after attributes, with `allowProficiencyAllocation`, `proficiencyPoints` and `proficiencyPointCap`; begin runs starting milestones (Phase 17 §7.2, §7.3). |
+| `ROADMAP_GAP.md` | Phase 17 section; G6; Closed | — | v1: this phase's questions and the unplaced perk-tree phase. v2: P17-Q1 to Q4 closed with D211. |
+| `DECISIONS_LOG.md` | D210, D211 | — | E's answers of 6 Dec. |
 | `PROGRESS.md`, `README.md` | Status row; folder index | — | This design. |
 
 **Outstanding**, to apply when the code lands or the phase is reconciled:
@@ -524,18 +577,23 @@ Every earlier test passes unchanged. The only behavior change outside this phase
 | Phase 7 R.3 and Phase 10 §5.2 (the `damage` effect) | **One hit-application step.** Phase 10's damage effect applies through Phase 7's apply step (final damage, stamina cost, guard break, `entity-damaged`), with the hit's source: a weapon instance, a skill, or other. L6. Phase 17's practice notes sit in that step. | At Phase 10's build; Phase 17A depends on it |
 | Phase 10 §5.1 | `school` needs a reader in Phase 10's own build, or the reader manifest fails. Proposed: the Skill Database groups and filters by school. | At Phase 10's build |
 | Phase 10 | A projectile fired by a weapon attack, if Phase 10 or a later phase adds bows, carries that weapon as its hit's source. | When ranged weapons are designed |
-| Phase 6 §6 | `DerivationInputs` gains `proficiencies?: StatContribution[]`; the stat cache is also invalidated by a proficiency level-up. | With 17A |
+| Phase 6 §6 | `DerivationInputs` gains `proficiencies?: StatContribution[]`, without weapon-gated `physDamage`, which goes per hit (§7.1). The stat cache is also invalidated by a proficiency level-up. | With 17A |
+| Phase 7 | Where Phase 7's panels show a weapon's damage, they count that weapon's proficiency bonus. | With 17B |
 | Phase 9 R.4 | Kill EXP is multiplied by `levelExp.fromKills`; the award function is shared with Phase 17. | With 17A |
 | Phase 11 R.8 | The Character screen gains the proficiency tab. The persistent entity carries `proficiencyState`. | With 17B |
 | F §5.4 | The `progression` slot after Phase 16's `combat` slot. | With 17A |
 | F §9.2 | Caps: 64 proficiencies, 8 rules and 32 milestones each, 64 filter tags. | With 17A |
 | `ROADMAP_v0.md` | Nothing. It is frozen. | — |
 
-## 19. Open questions
+## 19. Questions
 
-| # | Question | My lean |
+All of v1's questions are answered (D211, §0.1).
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Should character creation let players pick starting proficiencies (Morrowind's majors and minors)? | **Not now.** Presets and archetypes set starting levels. If a game wants a choice, Phase 11's creation flow adds it additively. |
-| Q2 | Should unused proficiencies decay? | **No.** It punishes trying things, and no game in the reference set needs it. |
-| Q3 | Engine limits on trainers and skill books? | **No.** Variables and conditions author any limit a game wants. |
-| Q4 | When dual-wielding two weapon types, should each weapon's bonus apply only to its own hits? | **Not now.** It would need per-hit stats in Phase 7. Entity-wide bonuses are simpler and only differ for mixed dual-wielders. |
+| Q1 | Choose starting proficiencies at character creation? | **Yes,** reusing Phase 11's allocation step (§7.3). |
+| Q2 | Decay from disuse? | **No.** |
+| Q3 | Engine limits on trainers and skill books? | **No;** authored with variables. |
+| Q4 | Per-weapon bonuses when dual-wielding? | **Yes, for damage:** a weapon-gated `physDamage` bonus lands only on that weapon's hits (§7.1). |
+
+Nothing outstanding for E in this document.

@@ -367,3 +367,9 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Grinding:** real use only, with no rate cap: hostile counterparts, effects that did something, support magic only in combat.
   - **Naming (Claudia):** the engine word is "proficiency", because Phase 10 owns "skill". Players see `proficiencyLabel`, "Skills" by default.
   - *(`PHASE17_DESIGN.md` v1; Phase 9 §7.1 and §7.2 amended)*
+- **D211 — Phase 17's open questions answered.** E, 6 Dec 2026:
+  - **Starting proficiencies at character creation:** yes, if cheap. It is: Phase 11's attribute allocation control is reused for an optional proficiency step (`allowProficiencyAllocation`, `proficiencyPoints`, `proficiencyPointCap`). Milestones at or below starting levels now run once when a new game begins, so bought levels unlock what they should.
+  - **Decay:** no.
+  - **Trainer and book limits:** no engine rules; authored with variables.
+  - **Per-weapon bonuses when dual-wielding:** yes, if cheap. Cheap for damage: a weapon-gated `physDamage` bonus is added to that weapon's own hit, like `baseDamage`. Other weapon-gated bonuses stay entity-wide.
+  - *(`PHASE17_DESIGN.md` v2; Phase 7 R.5 and Phase 11 §8 amended)*

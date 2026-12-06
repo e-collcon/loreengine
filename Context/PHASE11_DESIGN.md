@@ -421,6 +421,7 @@ gender  →  preset (sprite + matching portrait)  →  name  →  [attributes]  
 - **Name** defaults to **Elms** (male) or **Chels** (female), overridable by `characterCreation.defaultNames`, and editable unless `allowNameEntry: false`.
 - **Permadeath** appears as a toggle only when `characterCreation.permadeath` is `'optional'`, and as a stated condition when it is `'forced'` (§5.1). The terms are shown here, at the one moment consent is meaningful.
 - **Attributes** appear only when `allowAttributeAllocation` is true, spending `startingPoints` across STR/AGI/INT with a live derived-stats readout — the same readout Phase 6's StatRules panel already renders.
+- **Proficiencies** *(Phase 17 v2, D211)* appear after attributes only when `allowProficiencyAllocation` is true, spending `proficiencyPoints` levels with at most `proficiencyPointCap` in one proficiency, on the same allocation control. Bought levels add to the preset archetype's starting levels. Begin then runs every milestone at or below each starting level once, without events or EXP (`PHASE17_DESIGN.md` §7.2, §7.3).
 - **Begin** creates the Playthrough, seeds `SaveState.character` from the preset's `startingLoadout` / `startingInventory` / `startingWallet` / `startingSkills`, seeds current pools to derived maxima, places the player at `startMapId`'s spawn marker, and writes save #1.
 
 When `characterCreation.enabled` is false the whole screen is skipped and preset `offeredPresetIds[0]` is used silently — a creator with one fixed protagonist gets no ceremony.

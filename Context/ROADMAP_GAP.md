@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v2, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v3, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -16,6 +16,7 @@ The question itself still lives in its phase document. This register points to i
 | --- | --- | --- |
 | v1 | Register started from every design document on the Phase 16 branch. | E, 6 Dec 2026: "Where do we put all the open questions per phase?" |
 | v2 | Phase 17 added: four questions, the perk-tree phase as gap G6, and two checks owed at Phase 10's build (C2, C3). | `PHASE17_DESIGN.md` v1 |
+| v3 | P17-Q1 to Q4 closed (D211). | E, 6 Dec 2026 |
 
 ### How to keep it current
 
@@ -30,7 +31,7 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 13 |
+| Phase questions waiting on E | 9 |
 | Release and art questions waiting on E | 4 |
 | Unowned gaps | 6 |
 | Checks owed before a build | 3 |
@@ -116,14 +117,9 @@ Built right after Phase 12 (D209).
 | --- | --- | --- | --- |
 | P16-Q6 | Should players also get a combat-music mute beside the volume sliders in Phase 11's Options? | **Not now.** The author's toggle covers the design. Add the option when a playtester asks. | `PHASE16_DESIGN.md` §19 |
 
-### Phase 17 — Proficiencies: Skills That Grow by Use (v1)
+### Phase 17 — Proficiencies: Skills That Grow by Use (v2)
 
-| Id | Question | Lean | Source |
-| --- | --- | --- | --- |
-| P17-Q1 | Should character creation let players pick starting proficiencies (Morrowind's majors and minors)? | **Not now.** Presets and archetypes set starting levels; Phase 11 can add a choice later. | `PHASE17_DESIGN.md` §19 |
-| P17-Q2 | Should unused proficiencies decay? | **No.** | `PHASE17_DESIGN.md` §19 |
-| P17-Q3 | Engine limits on trainers and skill books? | **No.** Authored with variables and conditions. | `PHASE17_DESIGN.md` §19 |
-| P17-Q4 | When dual-wielding two weapon types, should each weapon's bonus apply only to its own hits? | **Not now.** It needs per-hit stats in Phase 7. | `PHASE17_DESIGN.md` §19 |
+None. All four answered (D211); see §6.
 
 ### Phases 18–30
 
@@ -193,7 +189,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 13.5 Quests and journal | v2 | 0 | |
 | 14 World clock, calendar, rest | v2 | 0 | G3 |
 | 15 World map, interiors, fast travel | v1 | 2 | G5 |
-| 17 Proficiencies (TEA) | v1 | 4 | G6; depends on C2, C3 |
+| 17 Proficiencies (TEA) | v2 | 0 | G6; depends on C2, C3 |
 | Perk trees | — | — | Not designed; gap G6 |
 | 18 Faction relations and standing | — | — | Not designed. G2 is proposed here. |
 | 19 Audio playback | — | — | Not designed. Mostly absorbed by F Phase 3 (mixer, music, sounds). |
@@ -213,4 +209,9 @@ Rows move here when E answers, with the decision that closed them.
 
 | Id | Question | Answer | Decision | Closed |
 | --- | --- | --- | --- | --- |
-| — | Nothing has closed since the register started. Earlier answers are in each phase document and in `DECISIONS_LOG.md`; the latest are D208 and D209 (Phase 16). | | | |
+| P17-Q1 | Choose starting proficiencies at character creation? | Yes, reusing Phase 11's allocation step | D211 | 6 Dec 2026 |
+| P17-Q2 | Should unused proficiencies decay? | No | D211 | 6 Dec 2026 |
+| P17-Q3 | Engine limits on trainers and skill books? | No; authored with variables | D211 | 6 Dec 2026 |
+| P17-Q4 | Per-weapon bonuses when dual-wielding? | Yes, for damage: a weapon-gated `physDamage` bonus lands only on that weapon's hits | D211 | 6 Dec 2026 |
+
+Answers from before the register started are in each phase document and in `DECISIONS_LOG.md`.

@@ -86,6 +86,8 @@ F's attack contact decides *whether* a swing connects (hitbox, height, cliffs, i
 
 One press runs the main-hand weapon's attack once. On contact, `buildAttackHits()` adds the off-hand weapon's instance, resolved independently through §5. The off-hand stamina surcharge is charged when the windup starts. The off-hand has no separate hitbox or timing.
 
+*(Phase 17 v2, D211, 6 Dec 2026: each weapon's instance also carries the `physDamage` of weapon-gated proficiency bonuses whose tag that weapon carries, added the same way as its `baseDamage`. Those bonuses are kept out of the entity's derived `physDamage`. A `bonusDamage` hit does not carry them. See `PHASE17_DESIGN.md` §7.1.)*
+
 ### R.6 Blocking
 
 Phase 6's held block state is passed into `resolveDamage` as `blocking`.
