@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v1, started 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–16 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v2, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -15,6 +15,7 @@ The question itself still lives in its phase document. This register points to i
 | | Change | Why |
 | --- | --- | --- |
 | v1 | Register started from every design document on the Phase 16 branch. | E, 6 Dec 2026: "Where do we put all the open questions per phase?" |
+| v2 | Phase 17 added: four questions, the perk-tree phase as gap G6, and two checks owed at Phase 10's build (C2, C3). | `PHASE17_DESIGN.md` v1 |
 
 ### How to keep it current
 
@@ -29,10 +30,10 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 9 |
+| Phase questions waiting on E | 13 |
 | Release and art questions waiting on E | 4 |
-| Unowned gaps | 5 |
-| Checks owed before a build | 1 |
+| Unowned gaps | 6 |
+| Checks owed before a build | 3 |
 | Cross-document inconsistencies | 1 |
 
 **V3** gates the v0.2 release and waits on E's QA results. **ART-1 to ART-3** gate Lexie's next art batch. Nothing else blocks current work.
@@ -115,7 +116,16 @@ Built right after Phase 12 (D209).
 | --- | --- | --- | --- |
 | P16-Q6 | Should players also get a combat-music mute beside the volume sliders in Phase 11's Options? | **Not now.** The author's toggle covers the design. Add the option when a playtester asks. | `PHASE16_DESIGN.md` §19 |
 
-### Phases 17–30
+### Phase 17 — Proficiencies: Skills That Grow by Use (v1)
+
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| P17-Q1 | Should character creation let players pick starting proficiencies (Morrowind's majors and minors)? | **Not now.** Presets and archetypes set starting levels; Phase 11 can add a choice later. | `PHASE17_DESIGN.md` §19 |
+| P17-Q2 | Should unused proficiencies decay? | **No.** | `PHASE17_DESIGN.md` §19 |
+| P17-Q3 | Engine limits on trainers and skill books? | **No.** Authored with variables and conditions. | `PHASE17_DESIGN.md` §19 |
+| P17-Q4 | When dual-wielding two weapon types, should each weapon's bonus apply only to its own hits? | **Not now.** It needs per-hit stats in Phase 7. | `PHASE17_DESIGN.md` §19 |
+
+### Phases 18–30
 
 No LoreEngine design documents yet, so no questions are registered. Each phase adds its own when it is designed (§5 lists them).
 
@@ -147,12 +157,15 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | G3 | **Turn-based parts of other phases.** Turn-based combat is later, not now (D209). These parts would add fields nothing reads: Phase 6 §5.3 (ATB); the `autoCollect` rationale in Phases 8 and 9; Phase 10's `msPerTurn`, `actionPointCost`, `*Turns` fields and analytic projectiles; Phase 12 §8.3 `turnNumber`; Phase 13 §6.2b and §7.3b turn costs; Phase 14 R.3 `turnBasedCombat`. | D209; `PHASE16_DESIGN.md` §18 | Each phase skips them at its pre-build reconciliation; they return with the turn-based phase | At each of those phases' builds |
 | G4 | **Jump links in pathfinding.** Clicking across a gap walks to the nearest reachable point instead of jumping. E put it on the backlog on 17 Nov. | F §7.9c, "Known limit" | A traversal phase (v0 Phase 21) or a small item in the roadmap | When a game uses scripted jumps across gaps |
 | G5 | **Entity occluders.** An entity that can block movement and sight and be toggled, for doors and gates. F's sight test reads terrain only. | `PHASE15_DESIGN.md` §14, Q1 | Undecided; tied to P15-Q1 | When doors are wanted |
+| G6 | **A perk-tree phase.** E split perk trees out of Phase 17 (D210). Phase 17's milestones are its seam; no perk points or fields are reserved. | `PHASE17_DESIGN.md` §2 | A new phase after Phase 17, placed by the LoreEngine `ROADMAP.md` | When a game wants perks |
 
 ### 4.2 Checks owed before a build
 
 | Id | Check | Owner | When |
 | --- | --- | --- | --- |
 | C1 | Does an equipped item also stay in the inventory? If so, Phase 8's `take-item` must skip the equipped copy, so unconscious looting stays "non-equipped only" (D209). | Phase 8 | At Phase 8's reconciliation |
+| C2 | Phase 10's `school` is "reserved" with no reader in Phase 10's own build, which fails the reader manifest. Proposed: the Skill Database groups and filters by school. | Phase 10 | At Phase 10's build |
+| C3 | Phase 10's `damage` effect must apply hits through Phase 7's apply step (one pipeline, L6), carrying the hit's source. Phase 17's training depends on it. | Phases 7 and 10 | At Phase 10's build |
 
 ### 4.3 Cross-document inconsistencies
 
@@ -172,7 +185,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 7 Equipment and damage types | v5 | 1 | |
 | 8 Items, currency, inventory | v7 | 2 | C1 |
 | 9 Enemies, resistance, loot | v5 | 3 | |
-| 10 Spells and abilities | v6 | 0 | G3 |
+| 10 Spells and abilities | v6 | 0 | G3, C2, C3 |
 | 11 Runtime shell, saves, input | v2 | 0 | |
 | 12 Constants, variables, flags | v8 | 0 | |
 | **16 Combat encounters, non-lethal defeat** | v2 | 1 | **Built here, after Phase 12 (D209)** |
@@ -180,7 +193,8 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 13.5 Quests and journal | v2 | 0 | |
 | 14 World clock, calendar, rest | v2 | 0 | G3 |
 | 15 World map, interiors, fast travel | v1 | 2 | G5 |
-| 17 TEA | — | — | Not designed |
+| 17 Proficiencies (TEA) | v1 | 4 | G6; depends on C2, C3 |
+| Perk trees | — | — | Not designed; gap G6 |
 | 18 Faction relations and standing | — | — | Not designed. G2 is proposed here. |
 | 19 Audio playback | — | — | Not designed. Mostly absorbed by F Phase 3 (mixer, music, sounds). |
 | 20 NPC schedules and crowds | — | — | Not designed |
