@@ -1,0 +1,202 @@
+# LoreEngine — Roadmap Gaps & Open Questions
+
+**Status:** v1, started 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–16 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+
+**What this is:** the one place to see everything still waiting on E, and everything no phase owns.
+- **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
+- **Unowned gaps:** work no phase owns yet.
+- **Checks owed:** facts to verify before a phase is built.
+- **Cross-document inconsistencies:** places where two documents disagree, with the proposed fix.
+
+The question itself still lives in its phase document. This register points to it and must stay in step with it.
+
+### Revision history
+
+| | Change | Why |
+| --- | --- | --- |
+| v1 | Register started from every design document on the Phase 16 branch. | E, 6 Dec 2026: "Where do we put all the open questions per phase?" |
+
+### How to keep it current
+
+1. **A new or revised phase design** adds its open questions and gaps here in the same change.
+2. **When E answers,** record the ruling in the phase document and in `DECISIONS_LOG.md` (a D-number), then move the row to §6 Closed with that D-number.
+3. **Keep each document's own numbering** in the id (`P9-Q2` is Phase 9's Q2), so references never drift.
+4. **Implementation-time questions** stay under **Needs E** in `DECISIONS_LOG.md`. This register lists any of them still open. Today there are none: N1–N10 all have E's rulings.
+
+---
+
+## 1. At a glance
+
+| | Count |
+| --- | --- |
+| Phase questions waiting on E | 9 |
+| Release and art questions waiting on E | 4 |
+| Unowned gaps | 5 |
+| Checks owed before a build | 1 |
+| Cross-document inconsistencies | 1 |
+
+**V3** gates the v0.2 release and waits on E's QA results. **ART-1 to ART-3** gate Lexie's next art batch. Nothing else blocks current work.
+
+---
+
+## 2. Open questions, by phase
+
+### Foundation, Phases 1–5 (built as v0.1)
+
+None. All sixteen questions are decided (`FOUNDATION_DESIGN.md` §12), and N1–N10 have E's rulings.
+
+### Phase 5.5 — Schema v2 Consolidation
+
+None. The phase dissolved into the foundation.
+
+### Phase 6 — Core Stat System (v6)
+
+None. See inconsistency X1 (jump).
+
+### Phase 7 — Equipment, Damage Types & Immunity (v5)
+
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| P7-Q1 | Weapon-versus-armor-class matchups: a damage-type × armor-class matrix, so a mace beats plate? | **Skip.** `armorPen` and typed damage already cover the fantasy. The matrix can drop in later if playtests show it thin; nothing forecloses it. | `PHASE7_DESIGN.md` §13 |
+
+### Phase 8 — Items, Currency & Inventory (v7)
+
+Both were written before the foundation rewrite. Confirm they still apply at Phase 8's reconciliation before build.
+
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| P8-Q2 | Starting wallet and inventory: set in Phase 11's character creation, or authored on the player now? | **Author it on the player now;** Phase 11's creation flow overrides it. | `PHASE8_DESIGN.md` §11 |
+| P8-Q3 | Item icons: procedural placeholders, or wait for real art? | **Procedural placeholders now.** The database cannot be tested without something to look at, and real art swaps in later. | `PHASE8_DESIGN.md` §11 |
+
+### Phase 9 — Enemy Database, Resistance & Loot (v5)
+
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| P9-Q1 | Can a monster have both a flat elemental resistance and an intrinsic percentage resistance to the same damage type? | **Yes, allow both.** They compose in the order of Phase 9 §6. | `PHASE9_DESIGN.md` §12 |
+| P9-Q2 | Attack selection: is "random among ready attacks" enough for now, with smarter priorities explicitly deferred? | **Yes.** Defer prioritization until enemies feel samey in playtests. | `PHASE9_DESIGN.md` §12 |
+| P9-Q4 | Does an NPC's carried `inventory` and `wallet` (Phase 8 R.1) drop on death, beside the rolled `loot` table? | **Yes, except what it has equipped.** Otherwise a quest item an NPC carries can be taken while it is unconscious (D209) but vanishes if it is killed, which can soft-lock a quest. | Raised by Phase 16 v2 §18; added to `PHASE9_DESIGN.md` §12 |
+
+### Phase 10 — Spells, Abilities & Delivery (v6)
+
+None. Its turn-based parts are gap G3.
+
+### Phase 11 — Runtime Shell, Save State & Input (v2)
+
+None.
+
+### Phase 12 — Gameplay Constants, Variables & Flags (v8)
+
+None.
+
+### Phase 13 — Dialogue, Shops & World Interaction (v4)
+
+None. G1 (in combat) was resolved by Phase 16.
+
+### Phase 13.5 — Quests & Journal (v2)
+
+None. Its "authorable but not yet playable" list is owned: escorts by Phase 20.5, subdue objectives by Phase 16, favor-driven hostility by Phase 18.
+
+### Phase 14 — World Clock, Calendar & Rest (v2)
+
+None. Its turn-based time setting is part of gap G3.
+
+### Phase 15 — World Map, Interiors & Fast Travel (v1)
+
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| P15-Q1 | Doors that open and close? | **Later.** Doorways only in v1. A door needs an entity that can block movement and sight, and F's sight test reads terrain only. See gap G5. | `PHASE15_DESIGN.md` §14 |
+| P15-Q3 | Fast travel from anywhere outdoors, Skyrim style, as a project setting? | **No.** It conflicts with "only from travel points". Revisit if a game asks for it. | `PHASE15_DESIGN.md` §14 |
+
+### Phase 16 — Combat Encounters & Non-Lethal Defeat (v2)
+
+Built right after Phase 12 (D209).
+
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| P16-Q6 | Should players also get a combat-music mute beside the volume sliders in Phase 11's Options? | **Not now.** The author's toggle covers the design. Add the option when a playtester asks. | `PHASE16_DESIGN.md` §19 |
+
+### Phases 17–30
+
+No LoreEngine design documents yet, so no questions are registered. Each phase adds its own when it is designed (§5 lists them).
+
+---
+
+## 3. Release and art questions
+
+Not tied to a phase, but waiting on E all the same.
+
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| V3 | Which QA results block the v0.2 release? | Every failure in setup and chunks 1–9 blocks. For K1–K5, Pass means "acceptable for v0.2". E decides once QA is done. | `V0.2_PLAN.md`, Decisions for E |
+| ART-1 | Tree scale next to the hero | A tree about 1 to 1.5 times the hero's height, so the hero reads as smaller than a tree. E decides after the proof screenshots. | `ART_CONTRACT.md` §8.1 |
+| ART-2 | Painted PNG or flat vector SVG for ground textures | No lean; E chooses by looking. The first batch carries grassland both ways. | `ART_CONTRACT.md` §8.2 |
+| ART-3 | The angle characters are drawn from | **55°, the same as the decoration,** so units and trees look like one world. Needed before Lexie draws the hero. | `ART_CONTRACT.md` §8.3 |
+
+---
+
+## 4. Unowned gaps, checks and inconsistencies
+
+### 4.1 Unowned gaps
+
+Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
+
+| Id | Gap | Found in | Proposed home | When it starts to matter |
+| --- | --- | --- | --- | --- |
+| G1 | **The LoreEngine `ROADMAP.md` does not exist.** Only the frozen `ROADMAP_v0.md` does. Decisions that change the order live only in their own records, such as Phase 16 being built after Phase 12 (D209). | F Q10 ("renumber once after the foundation lands"); `PHASE16_DESIGN.md` §18 | Claudia, before v0.3 starts | Before Phase 6 is built |
+| G2 | **Hostiles do not acquire whoever hits them.** A player can shoot an enemy from beyond its acquisition range and it never fights back. F gives "neutral turns hostile when struck" to Phase 18, but nothing covers hostiles. | `PHASE16_DESIGN.md` §2, §0.3 #6 | Phase 18, beside neutrals turning hostile | Phase 10 (ranged skills) |
+| G3 | **Turn-based parts of other phases.** Turn-based combat is later, not now (D209). These parts would add fields nothing reads: Phase 6 §5.3 (ATB); the `autoCollect` rationale in Phases 8 and 9; Phase 10's `msPerTurn`, `actionPointCost`, `*Turns` fields and analytic projectiles; Phase 12 §8.3 `turnNumber`; Phase 13 §6.2b and §7.3b turn costs; Phase 14 R.3 `turnBasedCombat`. | D209; `PHASE16_DESIGN.md` §18 | Each phase skips them at its pre-build reconciliation; they return with the turn-based phase | At each of those phases' builds |
+| G4 | **Jump links in pathfinding.** Clicking across a gap walks to the nearest reachable point instead of jumping. E put it on the backlog on 17 Nov. | F §7.9c, "Known limit" | A traversal phase (v0 Phase 21) or a small item in the roadmap | When a game uses scripted jumps across gaps |
+| G5 | **Entity occluders.** An entity that can block movement and sight and be toggled, for doors and gates. F's sight test reads terrain only. | `PHASE15_DESIGN.md` §14, Q1 | Undecided; tied to P15-Q1 | When doors are wanted |
+
+### 4.2 Checks owed before a build
+
+| Id | Check | Owner | When |
+| --- | --- | --- | --- |
+| C1 | Does an equipped item also stay in the inventory? If so, Phase 8's `take-item` must skip the equipped copy, so unconscious looting stays "non-equipped only" (D209). | Phase 8 | At Phase 8's reconciliation |
+
+### 4.3 Cross-document inconsistencies
+
+| Id | Where | Disagreement | Proposed fix |
+| --- | --- | --- | --- |
+| X1 | `FOUNDATION_DESIGN.md` §3 ("v0 phases absorbed", row 17) and `PHASE6_DESIGN.md` R.10 | Both say jump moves to Phase 6, and Phase 6 calls it "open as F Q7". But F Q7 is decided: no jump input, scripted jumps only (F §7.9c). | F's row and Phase 6 R.10 both point to F Q7's decision. Phase 6 drops its reserved jump stamina cost, since there is no jump input to charge. |
+
+---
+
+## 5. Coverage
+
+| Phase (v0 numbering) | Design document | Open questions | Notes |
+| --- | --- | --- | --- |
+| 1–5 Foundation | `FOUNDATION_DESIGN.md` | 0 | Built (v0.1). v0.2 in progress. |
+| 5.5 Schema v2 | `PHASE5.5_DESIGN.md` | 0 | Dissolved into the foundation |
+| 6 Core stats | v6 | 0 | X1 |
+| 7 Equipment and damage types | v5 | 1 | |
+| 8 Items, currency, inventory | v7 | 2 | C1 |
+| 9 Enemies, resistance, loot | v5 | 3 | |
+| 10 Spells and abilities | v6 | 0 | G3 |
+| 11 Runtime shell, saves, input | v2 | 0 | |
+| 12 Constants, variables, flags | v8 | 0 | |
+| **16 Combat encounters, non-lethal defeat** | v2 | 1 | **Built here, after Phase 12 (D209)** |
+| 13 Dialogue, shops, world interaction | v4 | 0 | G3 |
+| 13.5 Quests and journal | v2 | 0 | |
+| 14 World clock, calendar, rest | v2 | 0 | G3 |
+| 15 World map, interiors, fast travel | v1 | 2 | G5 |
+| 17 TEA | — | — | Not designed |
+| 18 Faction relations and standing | — | — | Not designed. G2 is proposed here. |
+| 19 Audio playback | — | — | Not designed. Mostly absorbed by F Phase 3 (mixer, music, sounds). |
+| 20 NPC schedules and crowds | — | — | Not designed |
+| 20.5 Companions | — | — | Not designed |
+| 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
+| 22 Weather and seasons | — | — | Not designed |
+| 23 Economy and trade | — | — | Not designed |
+| 24–30 Localization and platform | — | — | Not designed |
+| Turn-based combat and arena staging | — | — | Later, not now (D209). Not placed. |
+
+---
+
+## 6. Closed
+
+Rows move here when E answers, with the decision that closed them.
+
+| Id | Question | Answer | Decision | Closed |
+| --- | --- | --- | --- | --- |
+| — | Nothing has closed since the register started. Earlier answers are in each phase document and in `DECISIONS_LOG.md`; the latest are D208 and D209 (Phase 16). | | | |
