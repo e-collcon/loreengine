@@ -88,6 +88,8 @@ The Banshee bite is one `AttackDef` whose `onHit` is `[deal-damage { damage: [ph
 
 "Only the player earns EXP" requires knowing who landed the killing hit. Phase 9 adds `lastHitBy` to F's runtime `HealthState` (written by `deal-damage`). On `entity-died`, EXP is awarded only when `lastHitBy` is the player.
 
+*(Phase 16 v2, D209, 6 Dec 2026: EXP is awarded **once per entity**, on the first of `entity-incapacitated` or `entity-died` whose `lastHitBy` is the player. A per-entity `expAwarded` bit, owned here and saved with the entity, stops a second award. Loot (R.6) still rolls on death only. Phase 16 is built after this phase, so 16A adds the `entity-incapacitated` listener and the bit. See `PHASE16_DESIGN.md` §6.7.)*
+
 ### R.5 Progression is a component
 
 `level`, `exp`, and `unspentPoints` form a **`progression` component** on the player, saved in its persistent entity. `allocatePoint` is a runtime command. Event owned here: `level-up`.

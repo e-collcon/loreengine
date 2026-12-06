@@ -350,3 +350,10 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Encounters:** every fight is tracked automatically (`in-combat`, `combat-started`, `combat-ended`), and authors can name encounters with an arena region, participants, a seal on the exits, music, a boss bar, and actions on victory, defeat and retreat.
   - **Also in the design, open for E:** Phase 16 should move ahead of Phase 13, its first consumer (Q1); EXP and loot on incapacitation (Q2); saving in combat (Q3).
   - **Documentation only;** nothing is built in v0.2. *(`PHASE16_DESIGN.md` v1; amendments applied to Phases 6, 13, 13.5, 14, 15 and `V0.2_PLAN.md`)*
+- **D209 — Phase 16's open questions answered.** E, 6 Dec 2026:
+  - **Placement:** Phase 16 is built right after Phase 12, before Phase 13, its first consumer. The interim combat rule is never built.
+  - **EXP and loot:** EXP once per entity, on the first of incapacitation or death by the player. Loot drops from the dead body only. Looting an unconscious NPC is a scripted exception, non-equipped items only, built the cheapest way: Phase 8's `take-item`, `take-currency`, `give-item` and `give-currency` in a trigger. No new action and no loot screen.
+  - **Saving in combat:** manual saves and quicksaves are allowed; an autosave waits for `combat-ended`.
+  - **Turn-based combat and arena staging:** later, not now. LoreEngine focuses on action RPG. No phase is placed; turn-based parts of other phase documents are skipped when those phases are built.
+  - **Combat indicator:** none. Combat music plays while combat is active, from a project setting with a per-map override; either can be turned off.
+  - *(`PHASE16_DESIGN.md` v2; amendments applied to Phase 9 R.4 and Phase 11 §7.1)*

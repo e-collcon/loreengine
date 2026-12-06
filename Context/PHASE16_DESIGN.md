@@ -1,6 +1,6 @@
-# Phase 16 — Combat Encounters & Non-Lethal Defeat · Technical Design (v1)
+# Phase 16 — Combat Encounters & Non-Lethal Defeat · Technical Design (v2)
 
-**Status:** v1 — design (no code yet). Written on 3 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the runtime code on `main`. Uses Roadmap v0 numbering, like every LoreEngine phase document; `ROADMAP_v0.md` calls this phase "Combat Staging".
+**Status:** v2 — design (no code yet). Every open question answered (D209). Written on 3 Dec 2026, revised 6 Dec 2026, against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the runtime code on `main`. Uses Roadmap v0 numbering, like every LoreEngine phase document; `ROADMAP_v0.md` calls this phase "Combat Staging".
 
 **Depends on:** F only.
 - §5.4 tick order, §5.5 events, §5.6 the one evaluator and executor, §5.10 the save boundary.
@@ -17,6 +17,8 @@ Nothing from Phases 6–15 is required. Roadmap v0 listed Phases 6–10 and 11 b
 - Phase 15 §6.2: travel is refused in combat.
 - Phase 20.5: downed companions reuse incapacitation.
 
+**Placement:** built right after Phase 12, before Phase 13, its first consumer (D209). The number stays 16 until the LoreEngine `ROADMAP.md` renumbers.
+
 **Stage:** Stage 1 · **Effort:** High. Roadmap v0 had Extra High; arena staging and turn-based staging left the phase. · **Chunks:** two. 16A Combat state and incapacitation; 16B Authored encounters.
 
 ### Revision history
@@ -24,6 +26,7 @@ Nothing from Phases 6–15 is required. Roadmap v0 listed Phases 6–10 and 11 b
 | | Change | Why |
 | --- | --- | --- |
 | v1 | First design. Action combat in place only; incapacitation set per character; game over by default, with authored knockouts; every fight tracked, plus authored encounters. | E's four answers, 3 Dec 2026 (§0.1). |
+| v2 | Q1–Q5 answered. Placed after Phase 12. EXP once on incapacitation or death; loot on death; unconscious NPCs looted only by script, non-equipped items only (§6.7). Manual saves in combat, autosaves wait (Phase 11). Turn-based combat later, not now. Combat music while in combat, with an author toggle (§5.6), replacing a combat indicator. | E's answers, 6 Dec 2026 (§0.1). |
 
 ---
 
@@ -38,16 +41,26 @@ Nothing from Phases 6–15 is required. Roadmap v0 listed Phases 6–10 and 11 b
 | When the player goes down | **Game over by default, with authorable knockouts.** | F's default trigger "player died → end-session defeat" stays. An encounter or a region can incapacitate the player instead, and wake them somewhere (§6.6). |
 | Encounters | **Tracked and authored.** | Every fight is tracked automatically (§5). Authors can also name an encounter: an arena region, participants, gates that lock, music, a boss health bar, and actions on victory, defeat and retreat (§7). |
 
+Follow-up answers, 6 Dec 2026 (v1's open questions):
+
+| Question | E's decision | What it means here |
+| --- | --- | --- |
+| Q1 Placement | **Build Phase 16 before Phase 13.** | Built right after Phase 12. The interim combat rule is never built. |
+| Q2 EXP and loot | **EXP only. Loot on the dead body. Looting an unconscious NPC is a scripted exception, non-equipped items only. Implement only the cheaper options.** | EXP once per entity, on incapacitation or death. Loot rolls on death only. Unconscious looting uses Phase 8's existing item and currency actions in a trigger; no new action, no loot screen (§6.7). |
+| Q3 Saving in combat | **Manual saves allowed; autosave waits for the fight to end.** | Amends Phase 11 §7.1 (§18). |
+| Q4 Turn-based and arenas | **Later, not now. LoreEngine focuses on action RPG.** | No phase is placed for them. The turn-based parts of other phase documents are skipped when those phases are built (§18). |
+| Q5 Combat indicator | **No icon. Play combat music while combat is active, and let it be toggled on and off.** | A combat track in project settings, with a per-map override; off when unset (§5.6). |
+
 ### 0.2 Is this the right phase? Yes, and it should move earlier
 
 In Roadmap v0 numbering, Phase 16 owns combat staging, non-lethal defeat, and "the combat state machine": a real encounter that ends when every enemy that had acquired the player has left its combat state. With staging answered as "in place", what remains is exactly those last two. So this is the right phase.
 
-The question that matters more is where it sits. Three earlier phases already depend on "in combat" and were written against an interim rule:
+The question that mattered more was where it sits. Three earlier phases already depend on "in combat" and were written against an interim rule:
 - Phase 13 §7.3b: destructibles cost a turn in turn-based combat.
 - Phase 14 §7.1: rest is hard-blocked in combat.
 - Phase 15 §6.2: travel is hard-blocked in combat.
 
-That is a sequencing inversion: the consumers ship before the owner. Chunk 16A needs nothing but F. **Recommendation (Q1): build Phase 16 right after Phase 12, before its first consumer, so the interim rule is never built.**
+That is a sequencing inversion: the consumers ship before the owner. Chunk 16A needs nothing but F. **Decided (D209): Phase 16 is built right after Phase 12, before its first consumer, so the interim rule is never built.**
 
 A second defect surfaced on the way. The interim rule as written (Phase 13 §13 G1) applies only "when the turn-based model is selected". Phase 14 §7.1 cites it, so in an action game rest would never be blocked. Phase 15 noticed this and extended the rule to action mode; Phase 14 did not. With this phase, both read `in-combat`, and the inconsistency goes away (§18).
 
@@ -83,17 +96,17 @@ At the end of this phase, the runtime knows when the player is in combat: a real
 
 | Deferred | Owner |
 | --- | --- |
-| Turn-based combat: the stepped clock during fights, rounds, the ATB bar, a flee command, turn costs | A turn-based combat phase that the LoreEngine `ROADMAP.md` must place (Q4). F keeps the stepped clock, and Phase 6 keeps `attackSpeed` as the ATB driver. |
-| Arena staging: separate arena maps, the transition in and out, reconciling results, picking an arena by terrain | The same phase. |
+| Turn-based combat: the stepped clock during fights, rounds, the ATB bar, a flee command, turn costs | **Later, not now (D209).** LoreEngine focuses on action RPG, so no phase is placed. F keeps the stepped clock, so the door stays open. |
+| Arena staging: separate arena maps, the transition in and out, reconciling results, picking an arena by terrain | The same: later, not now. |
 | `combatModel` and `staging` per-map fields | Not reserved. A field nothing reads is the "authorable but inert" defect; the turn-based phase adds them together with their readers. |
 | Hostiles acquiring whoever strikes them | Phase 18, beside neutrals turning hostile when struck (F §7.2). **Flagged:** unowned for hostiles today. §5.2 gets the combat state right without it. |
 | A temporary truce or brawl: NPCs friendly before and after a fight | Phase 18 (relations). Until then a brawl spawns hostile brawler archetypes (§14.2). |
 | Companions in combat, and the party's combat state | Phase 20.5. Downed companions reuse `incapacitate`. The combat state here is the player's alone. |
 | A get-up clip; a separate sound cue for going down | When the art contract asks for them. The entity stands straight into idle, and going down plays `feedback.onDeath`. |
-| Looting or pickpocketing an incapacitated character | Phases 8 and 9 (Q2 covers loot). |
+| A loot screen for unconscious characters, a "take everything" action, pickpocketing, taking equipped items | Not built (D209: cheaper options only). Unconscious looting is scripted with Phase 8's actions (§6.7). |
+| A player-facing option to mute combat music | Phase 11's Options, if a playtest asks for it (Q6). |
+| A visual combat indicator | Not built (D209). Combat music is the signal (§5.6). |
 | Seals that block sight or projectiles | Not planned. A seal is a movement barrier (§7.4). F's sight and projectile casts test cells, not edges. |
-| Save and autosave rules during combat | Phase 11 (Q3). |
-| EXP for incapacitating an enemy | Phase 9 (Q2). |
 
 ## 3. The central design decision: derive, don't duplicate
 
@@ -104,7 +117,7 @@ Everything in this phase is a new rule over state F already owns. Nothing here k
 | In combat | Acquisition targets (F §7.7) and landed hits (`Combat.hit`) | The player is in combat while a hostile targets them, and for `lingerMs` after the last target or traded hit (§5) |
 | Incapacitated | Death's restrictions (F §7.10, `F_DEAD`) | Zero health sets `F_DEAD` and `F_INCAPACITATED`, with no `entity-died` and no despawn (§6) |
 | Gates that lock | Blocked edges (`World.link`), read by movement and pathing | While an encounter is active, `World` closes its region's boundary edges (§7.4) |
-| Fight music | `change-bgm` (F §5.6, §6.10) | Start plays the encounter's track; the end brings back the map's (§7.5) |
+| Music | `change-bgm` (F §5.6, §6.10) | Combat and encounters each switch the track on their start and end; one owner picks which layer plays (§5.6) |
 | Boss bar | The HUD's health bars (F §6.9) | The HUD draws one named bar from the runtime view (§7.6) |
 
 ### 3.1 Incapacitated is death that has not been committed
@@ -138,6 +151,7 @@ interface ProjectSettings {
   combat: {                          // NEW (16A)
     lingerMs: number;                // default 4000. How long the player stays in combat after the
                                      // last hostile target or traded hit (§5.2)
+    music: { assetId: Id<'asset'>; fadeMs: number } | null;   // the combat track; null: off (§5.6)
   };
 }
 
@@ -168,6 +182,8 @@ interface RegionDef {
 
 interface MapDef {
   // ...F §4.5
+  combatMusic?: { assetId: Id<'asset'>; fadeMs: number } | null;  // NEW (16A). Absent: the project's
+                                     // combat track. null: no combat music on this map. Set: this map's track
   encounters?: EncounterDef[];       // NEW (16B). At most 64 per map
 }
 
@@ -209,6 +225,8 @@ See §9. Three additions: the combat state (16A), the incapacitation state on sa
 | `F_INCAPACITATED`, ticks left, rule reference, per entity | `Health` (16A) | Every `F_DEAD` reader (as a corpse), the six readers in §6.3 |
 | Active encounter, participants, won list | `Encounters` (16B), map scope for the active encounter and session scope for the won list | `encounter-active`, `encounter-won`, the view |
 | `World.link` | `World`, as before. The seal asks `World` to close and reopen edges (§7.4) | Movement, pathing |
+| Music layer: map, combat or encounter | `Music` (16A), session scope. The only source of automatic `change-bgm` (§5.6) | The audio mixer, through presentation events |
+| Whether an entity has given EXP | Phase 9's progression code (one bit per entity, §6.7) | Phase 9's EXP award |
 
 ---
 
@@ -250,7 +268,7 @@ Phase 6 adds a slot after step 7 for regeneration; the two do not interact. With
 - **Leaving the map ends combat at once.** `combat-ended` is raised just before `map-unloaded`, so whatever hears that event hears this one first. On the new map the player starts out of combat.
 - **Loading a save** restores `lastEngagedTick` and `inCombat` and raises nothing, because nothing changed.
 
-Readers: the `in-combat` condition; Phase 14's rest refusal; Phase 15's travel refusal; Phase 13 §7.3b's turn cost, once turn-based combat exists; and `view.inCombat()` for the HUD and the playtest readout. Encounters do **not** read it; they track their own participants (§7.3).
+Readers: the `in-combat` condition; Phase 14's rest refusal; Phase 15's travel refusal; Phase 11's autosave, which waits for `combat-ended` (§18); combat music (§5.6); and `view.inCombat()` for the playtest readout. Encounters do **not** read it; they track their own participants (§7.3).
 
 ### 5.5 Edge cases
 
@@ -264,6 +282,34 @@ Readers: the `in-combat` condition; Phase 14's rest refusal; Phase 15's travel r
 | Friendly fire on an ally | Not combat. Only hits against an entity hostile to the player count. |
 | A player with no faction | Neutral to everyone (F §7.7), so never acquired and never in combat. |
 | The player is incapacitated | Hostiles drop the target (`F_DEAD`); combat ends `lingerMs` later unless a hit lands. |
+
+### 5.6 Combat music
+
+E's call (D209): no combat icon; music is the signal. While the player is in combat, the combat track plays.
+
+**Which track.** The map's `combatMusic` when the map sets it, otherwise `settings.combat.music`. `null` at either level is off: the project toggle turns combat music off everywhere, and the map toggle turns it off on one map, such as a town where the map's own music should carry on.
+
+**One owner, three layers.** A small `Music` system in `runtime` (`music.ts`) is the only source of automatic `change-bgm` events. It keeps one value, the layer now playing: `map`, `combat` or `encounter`. Switches happen only on these transitions:
+
+| Transition | If | Plays | Layer becomes |
+| --- | --- | --- | --- |
+| `combat-started` | the layer is `map` and combat music is on for this map | the combat track, with its `fadeMs` | `combat` |
+| `combat-ended` | the layer is `combat` | the map's `bgm`, or silence, with the combat track's `fadeMs` | `map` |
+| An encounter with `bgm` starts (16B) | always | the encounter's track | `encounter` |
+| That encounter ends | the layer is `encounter` | the map's `bgm`, or silence | `map` |
+| The player changes map | always | nothing; F plays the new map's track on load | `map` |
+
+Two consequences, both deliberate:
+- **An encounter's track outranks combat music.** A fight that starts while a boss track plays keeps the boss track.
+- **After a boss falls, the map's track returns at once,** even though combat lingers for `lingerMs`. Combat music waits for the next `combat-started`. Otherwise the player would hear boss music, then four seconds of combat music, then the map's track.
+
+**Authored `change-bgm` still works.** A trigger's `change-bgm` plays at once and holds until the next transition in the table, which then picks the track by its own rule. The runtime does not try to remember what a trigger chose.
+
+**Save and load.** The layer is saved with the combat state (§9). On load, a `combat` or `encounter` layer raises its track again after `map-loaded`.
+
+**Preload.** A map's preload set gains the combat track it would use (amendment to F §6.10, §18), so the first fight of a visit does not start in silence.
+
+**Cost.** One byte of state; work only on the transitions above.
 
 ---
 
@@ -296,7 +342,7 @@ In step 8, in the same tick health reaches zero:
 4. Raise `entity-incapacitated` with the entity as subject and `lastHitBy` as other (when still alive), and the presentation event `incapacitated`.
 5. Play `feedback.onDeath`.
 
-What does **not** happen: no `entity-died`, no `onDeath.actions`, no `despawnAt`, no `removed` entry. Phase 9's EXP and loot, which listen for `entity-died`, do nothing (Q2).
+What does **not** happen: no `entity-died`, no `onDeath.actions`, no `despawnAt`, no `removed` entry. Phase 9 awards EXP here when the player downed it, once per entity; loot waits for death (§6.7).
 
 ### 6.3 The corpse rule and its opt-outs
 
@@ -345,6 +391,28 @@ Time and maps:
 - **Waking somewhere:** the rule's `onRecover` runs in the tick the player stands, with the player as subject. *Lose the brawl, wake in the street, purse lighter:* `teleport` to the tavern door, Phase 8's `take-currency`, a `show-message`.
 - **A player who stands up beside the enemies** may be acquired again at once. An author who wants a grace period applies an i-frame effect in `onRecover`.
 
+### 6.7 EXP and loot (D209)
+
+**EXP: once per entity, on the first of incapacitation or death.**
+- Phase 9 awards an entity's EXP when it is incapacitated or dies with the player as `lastHitBy` (Phase 9 R.4), whichever comes first.
+- One bit per entity, `expAwarded`, owned by Phase 9's progression code and saved with the entity, stops a second award. Without it a player could knock an enemy down, let it recover, and knock it down again for EXP.
+- A `kill` on an entity that has already given EXP gives none.
+
+Sparing an enemy therefore earns the same EXP as killing it. Mercy is never the worse choice.
+
+**Loot: on the dead body only.** Phase 9's `loot` table rolls on `entity-died`, as Phase 9 R.6 says. Incapacitation rolls nothing.
+
+**Looting an unconscious NPC: by script, non-equipped items only.** This is the exception, not the norm, and it is built the cheapest way: with no new engine code.
+- The author gives the NPC `interactable` and writes a trigger: when `interacted` with it, given `incapacitated { who: subject }`, run Phase 8's `take-item` and `take-currency` on the NPC and `give-item` and `give-currency` on the player.
+- The items are the ones the author names, from the NPC's `inventory` and `wallet` (Phase 8 R.1). Its `loadout` (Phase 7) is a separate component that these actions do not touch.
+- **Not yet verified:** whether an equipped item also stays in the inventory. If it does, Phase 8's `take-item` must skip the copy the loadout has equipped, so "non-equipped only" holds (§18).
+- A trigger with `once`, or a variable, stops a second take.
+- Overflow follows Phase 8's `give-item` rule.
+
+Two options are deliberately not built, and are the next-cheapest if a game needs them:
+- A "take everything" action that moves an NPC's whole inventory and wallet to the player.
+- A loot screen.
+
 ---
 
 ## 7. Authored encounters (16B)
@@ -359,7 +427,7 @@ A named fight on one map: an arena region, the participants who must be beaten, 
 
 1. Take the participants (§7.3).
 2. Apply the seal, if `seal` (§7.4).
-3. Raise `change-bgm` to the encounter's track, if `bgm` (§7.5).
+3. Switch the music to the encounter's track, if `bgm` (§5.6, §7.5).
 4. Show the boss bar, if `bossBar` (§7.6).
 5. Raise `encounter-started { encounterId }`.
 6. Run `onStart`, with the player as subject.
@@ -377,7 +445,7 @@ When the player and the last enemy fall in the same tick, the fight is lost: the
 **Ending**, with any outcome, in order:
 
 1. Release the seal.
-2. If the encounter set music, raise `change-bgm` back to the map's `bgm` (or silence), with the same `fadeMs`.
+2. If the encounter set music, switch back to the map's `bgm` (or silence), with the same `fadeMs` (§5.6).
 3. Hide the boss bar.
 4. If won, add the encounter to the won list.
 5. Raise `encounter-ended { encounterId, outcome }`.
@@ -389,7 +457,7 @@ The outcome actions run after the music returns, so a `change-bgm` in `onWon` (a
 
 **Leaving the map.** An encounter cannot outlive its map. When the map unloads with an encounter active, it ends as `fled`:
 - the seal goes with the map;
-- the music is not changed, because the next map sets its own;
+- the music is not changed, because the next map sets its own and the layer resets (§5.6);
 - `encounter-ended` is raised just before `map-unloaded`;
 - **`onFled` does not run**, because the map's state is being written and disposed (§0.3 #10).
 
@@ -426,9 +494,10 @@ Authored moves are not stopped: `teleport`, and `scripted-jump` (§0.3 #9). Sigh
 
 ### 7.5 Music
 
-- **Start:** `change-bgm` to `bgm.assetId` with `bgm.fadeMs`, through the same presentation event the action raises (L6).
-- **End:** back to the map's `bgm`, or silence when the map has none.
-- **The runtime does not track "the current track".** The end always restores the map's. A `change-bgm` from a trigger during the fight is overwritten at the end, and an outcome action can override that.
+The encounter's track is the `encounter` layer of §5.6's music rule.
+- **Start:** the encounter's track with `bgm.fadeMs`, through the same presentation event `change-bgm` raises (L6). It outranks combat music.
+- **End:** the map's `bgm`, or silence when the map has none. Combat music, if the fight is still lingering, waits for the next `combat-started`.
+- **Outcome actions run after the switch,** so a `change-bgm` in `onWon` (a victory sting) wins.
 - **Preload:** the map's preload set gains its encounters' tracks (amendment to F §6.10, §18). Without it the first fight would start silent, because an undecoded sound is skipped.
 - **Loading a save** with an encounter active raises its track again after `map-loaded`.
 
@@ -471,7 +540,8 @@ Recipes that need no new vocabulary:
 ```ts
 interface SaveState {
   // ...F §5.10 and later phases
-  combat: { lastEngagedTick: number; inCombat: boolean };        // NEW (16A); −1 when never engaged
+  combat: { lastEngagedTick: number; inCombat: boolean;          // NEW (16A); −1 when never engaged
+            musicLayer: 'map' | 'combat' | 'encounter' };         // §5.6
   encounters: {                                                  // NEW (16B)
     won: Id<'encounter'>[];                                      // bounded by the authored encounters
     active: { id: Id<'encounter'>; startedTick: number;
@@ -492,9 +562,10 @@ interface HealthPatch {
 
 - **Participants keep their ids** across a save, because current-map entities are restored with their saved ids (`sim.ts` `capture()` and `spawnSerialized()`).
 - **Incapacitated entities on other maps** are always written into lasting state, never into `removed`, with their timers frozen.
+- **`expAwarded`** (§6.7) is Phase 9's bit and travels in Phase 9's part of the saved entity.
 - **On load,** the seal and the music of an active encounter are applied again.
 - **A rule that no longer resolves** after a content change (its encounter or region was deleted) still recovers at the saved time with the saved fraction, skips `onRecover`, and reports a diagnostic. This is F §5.10's content-changed rule.
-- **A save without these blocks** loads as not in combat, with no encounter and nobody incapacitated. No version bump.
+- **A save without these blocks** loads as not in combat, on the `map` music layer, with no encounter and nobody incapacitated. No version bump.
 
 ---
 
@@ -507,7 +578,7 @@ interface HealthPatch {
 - `regionId` not on the encounter's map.
 - More than 64 encounters on one map.
 - A sealing encounter whose boundary has more than 4,096 directed edges.
-- `bgm.assetId` that is not an audio asset.
+- A music `assetId` (the combat track in settings or on a map, or an encounter's `bgm`) that is not an audio asset.
 - `start-encounter` in a map trigger that names an encounter not on that map. Elsewhere (global triggers, archetype actions) the check happens at run time and reports a diagnostic.
 
 **Lint warnings** (shown in the editor, click to focus):
@@ -524,11 +595,11 @@ LoreEngine's runtime is headless; the renderer, HUD and mixer are clients that r
 
 | Shared rule (runtime) | Client implementation |
 | --- | --- |
-| Combat state, its events, `in-combat` | HUD and editor read `view.inCombat()`; no combat indicator by default (Q5) |
+| Combat state, its events, `in-combat` | The playtest readout reads `view.inCombat()`. No combat indicator in the HUD; combat music is the signal (D209). |
 | Zero-health resolution, incapacitation, recovery, `revive`, `kill` | Animator clip choice is runtime; `render` draws the frame. HUD dims while the player is down. |
 | Encounter lifecycle, participants, outcomes, won list | Playtest readout shows the active encounter |
 | The seal (`World.link`) | `render` draws the barrier from `view.sealedEdges()` |
-| Music changes as presentation events | `audio` mixer crossfades and preloads |
+| The music layer and its switches (§5.6), as presentation events | `audio` mixer crossfades and preloads |
 | Boss bar target and label (`view.encounter()`) | `player` HUD draws the bar |
 
 ---
@@ -540,6 +611,8 @@ LoreEngine's runtime is headless; the renderer, HUD and mixer are clients that r
 | Combat tracker | One pass over the entity target array: ≤ 0.02 ms at 300 entities | A few scalars | None |
 | Incapacitation | Inside the existing health pass; no extra pass | Per entity: ticks left (Int32) and rule index (Uint16), 48 KB at 8,192 entities | None |
 | Encounter check | O(participants) plus one region lookup, ≤ 0.01 ms at 256 participants | Participant buffer, Int32 × 256, per map | None per tick. Start and end allocate nothing; buffers are made when the map opens. |
+| Music layer | Zero per tick; work only on combat and encounter transitions | One byte | None |
+| EXP once | One bit test on incapacitation or death (Phase 9's code) | One bit per entity | None |
 | Seal | Zero per tick. Start and end: O(boundary edges) | Held-aside buffer, ≤ 4,096 × 5 bytes, per map that has a sealing encounter | None after map open |
 
 **Caps:** 64 encounters per map; 256 participants per encounter; 4,096 sealed directed edges per encounter; one active encounter.
@@ -566,7 +639,7 @@ LoreEngine's runtime is headless; the renderer, HUD and mixer are clients that r
   - the four action lists. The `onFled` hint says it does not run when the player leaves the map.
 - **New encounter** creates the encounter and a map trigger "player enters *region* → `start-encounter`", selected so the author sees it. It is an ordinary trigger, editable or removable.
 - **Canvas overlay:** selecting an encounter highlights its region and draws the edges a seal would close, dashed, in the blocked-edge overlay's color.
-- **Settings:** `combat.lingerMs` in the project settings form.
+- **Settings:** `combat.lingerMs` and a **Combat music** toggle with a track picker and fade in the project settings form. The map inspector gets the same toggle as an override: "Project default", "Off on this map", or a track of its own.
 
 ### 13.2 Playtest
 
@@ -576,7 +649,7 @@ The readout gains `combat: yes/no` and the active encounter's name. The existing
 
 - **Boss bar:** top center, label above, health fraction. HUD skin per D203.
 - **Player incapacitated:** the screen dims over about 0.6 s with the label "Knocked out", and brightens when the player stands.
-- **No combat indicator** by default (Q5).
+- **No combat indicator** (D209). Combat music is the signal.
 
 ---
 
@@ -588,7 +661,7 @@ The readout gains `combat: yes/no` and the active encounter's name. The existing
   - region `arena`; participants: placement `warden`; `seal: true`, which closes the one gate cell at (34, 22);
   - boss bar on the warden with label "Ember Warden";
   - `onWon: end-session victory`.
-- **No music in the fixture,** since Emberfall has one track; the music path is tested with a test-local asset reference.
+- **No encounter or combat music in the fixture,** since Emberfall has one track. Both music paths are tested with test-local asset references.
 - **`enter-arena`** gains `start-encounter warden-fight` after its message.
 - **`warden-dies`** is removed; `onWon` replaces it.
 - **The player-facing result is unchanged:** killing the warden still ends the session in victory. The existing victory test now passes through the encounter.
@@ -606,8 +679,10 @@ Not in the shipped fixture, to keep it small:
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **16A Combat state and incapacitation** | The `combat` tick slot and `CombatTracker`; `noteHit` in `Combat.hit`; `F_INCAPACITATED`, `resolveZeroHealth`, recovery, the six opt-outs; `revive`, `kill`; the 16A vocabulary; `ProjectSettings.combat`, `ComponentData.incapacitate`, `stateClips.incapacitated`, `RegionDef.incapacitatePlayer`; the save additions; the HUD dim; the playtest readout; reader-manifest rows; tests. | Useful on its own. Rest and travel refusals, and subdue quests, need only this. |
+| **16A Combat state and incapacitation** | The `combat` tick slot and `CombatTracker`; `noteHit` in `Combat.hit`; `F_INCAPACITATED`, `resolveZeroHealth`, recovery, the six opt-outs; `revive`, `kill`; the `Music` layer and combat music; the 16A vocabulary; `ProjectSettings.combat`, `MapDef.combatMusic`, `ComponentData.incapacitate`, `stateClips.incapacitated`, `RegionDef.incapacitatePlayer`; the save additions; the HUD dim; the playtest readout; reader-manifest rows; tests. **Edits to systems built before it:** Phase 9's EXP award also hears `entity-incapacitated` and keeps `expAwarded`; Phase 10's projectile hits note the exchange; Phase 11's autosave waits for `combat-ended`. | Useful on its own. Rest and travel refusals, subdue quests and combat music need only this. |
 | **16B Authored encounters** | `MapDef.encounters`; the `Encounters` system in the combat slot; the seal in `World`; music and preload; boss bar in the view and HUD; the 16B vocabulary; the encounter rules in `resolveZeroHealth`; the save block; the editor's Encounters list, template trigger and overlay; lint; Emberfall re-authored; tests. | Builds on 16A's slot and incapacitation. Nothing earlier depends on it. |
+
+Phase 16 is built after Phases 6–12 (D209), which is why 16A reaches into Phases 9, 10 and 11. Each of those edits is small and is listed in §18.
 
 Each chunk passes F §9.6's gates: types, builds, boundaries, its own tests, every earlier test, replay determinism, leak gates and benches.
 
@@ -633,6 +708,10 @@ Each chunk passes F §9.6's gates: types, builds, boundaries, its own tests, eve
 
 - **Corpse parity:** a table-driven test over every `F_DEAD` reader not in §6.3. In each, an incapacitated entity behaves exactly like a dead one: movement, solidity, attack start, contact, dodge, jumps, acquisition, sight, terrain contact, brains, click-to-attack, HUD bars. A grep step fails if a new `F_DEAD` reader appears in `runtime/src` without a row.
 - **Rule order:** each row of §6.1 beats the rows below it, for the player and for others.
+- **Combat music,** one test per row of §5.6's table: the combat track starts on `combat-started` and the map's returns on `combat-ended`; a map set to off plays nothing new; an encounter's track outranks it; after an encounter ends mid-linger the map's track plays and combat music waits for the next start; a trigger's `change-bgm` holds until the next transition; the layer survives save and load.
+- **EXP once:** knock an enemy down, let it recover, knock it down again, then `kill` it: EXP is awarded exactly once. An enemy downed by an ally or a trap gives none.
+- **Scripted looting:** the §6.7 recipe moves the named items and currency from an incapacitated NPC to the player, works only while it is incapacitated, and leaves its loadout unchanged.
+- **Autosave waits:** a level-up autosave requested in combat is written at `combat-ended`, once; a manual save and a quicksave in combat are written at once.
 - **`revive`:** stands an incapacitated entity without `onRecover`; does nothing to standing or dead ones.
 - **`kill`:** ignores every rule.
 - **`skipTime`:** across a recovery, the entity stands at the end of the skip, with its event.
@@ -665,6 +744,7 @@ Each chunk passes F §9.6's gates: types, builds, boundaries, its own tests, eve
 | Field | Reader | Test id |
 | --- | --- | --- |
 | `ProjectSettings.combat.lingerMs` | `runtime/combat-state` | `16A.combat.linger` |
+| `ProjectSettings.combat.music`, `MapDef.combatMusic` | `runtime/music`, `audio/preload` | `16A.music.combat` |
 | `ComponentData.incapacitate.*` | `runtime/health` | `16A.health.incapacitate`, `16A.health.recover` |
 | `AnimationSetDef.stateClips.incapacitated` | `runtime/animator` | `16A.animator.incapacitated` |
 | `RegionDef.incapacitatePlayer` | `runtime/health` | `16A.health.knockout-zone` |
@@ -683,7 +763,8 @@ Every earlier test passes unchanged, except Emberfall's victory test, which now 
 
 ## 17. Decisions locked
 
-- Combat is action, in place. No arena maps, transitions or reconciliation; no turn-based fields reserved.
+- Phase 16 is built right after Phase 12, before Phase 13.
+- Combat is action, in place. No arena maps, transitions or reconciliation; no turn-based fields reserved. Turn-based combat and arena staging are later, not now: LoreEngine focuses on action RPG.
 - The player is in combat while any entity's acquisition target is the player, and for `lingerMs` (default 4,000) after the last such tick or the last hit traded with a hostile.
 - The combat state is the player's alone. It has its own tick slot right after health and deaths.
 - Non-lethal defeat is a per-character `incapacitate` component. Encounters and regions can override it, and the narrowest scope wins.
@@ -691,6 +772,10 @@ Every earlier test passes unchanged, except Emberfall's victory test, which now 
 - Incapacitated entities are alive for `alive` and `count-alive`. They take no damage and no healing, can be interacted with, and are never attacked.
 - Recovery restores `healthFraction` of max, resets the brain to its initial state, runs `onRecover`, and raises `entity-recovered`. `revive` does the same without `onRecover`. `kill` bypasses every rule.
 - Game over is the default. A knockout comes only from an encounter's or a region's `incapacitatePlayer`, which must have a recovery time.
+- EXP is awarded once per entity, on the first of incapacitation or death by the player. Loot rolls on death only.
+- Unconscious NPCs are looted only by script, with Phase 8's item and currency actions, non-equipped items only. No new action, no loot screen.
+- Manual saves and quicksaves are allowed in combat; an autosave waits for `combat-ended`.
+- No combat indicator. While in combat the combat track plays, from project settings with a per-map override; null at either level is off. One `Music` owner switches between the map, combat and encounter layers, and an encounter's track outranks combat music.
 - Encounters start only through `start-encounter`. One is active at a time. Outcomes are lost, then won, then fled.
 - Participants are fixed at the start, plus matching spawns inside the region; never the player.
 - An encounter cannot outlive its map. Leaving the map ends it as fled, without running `onFled`.
@@ -709,12 +794,14 @@ Every earlier test passes unchanged, except Emberfall's victory test, which now 
 | Phase 13 | §7.3b | The interim definition: "turn-based selected and at least one hostile has acquired the player" | "In combat" is Phase 16's `in-combat` (§5). The turn-based row waits for the turn-based phase. |
 | Phase 13 | §13 G1 | "Interim call accepted, flagged for Phase 16", with the distant-archer edge | Resolved by Phase 16 v1. The interim rule is deleted, not maintained. |
 | Phase 13.5 | §R.5, §2 bullet, §9 bullet | Non-lethal defeat "owned by Phase 16"; subdue "expressible only as a `maintain` objective" | Phase 16 v1 adds `entity-incapacitated`, `incapacitated`, `revive` and `kill`. A subdue objective completes on `entity-incapacitated` and fails on `entity-died`. |
+| Phase 9 | R.4 (v2) | "On `entity-died`, EXP is awarded only when `lastHitBy` is the player" | Once per entity, on the first of `entity-incapacitated` or `entity-died` by the player; loot still on death only (D209). |
+| Phase 11 | §7.1 (v2) | Autosave "written on map transition and on level-up" | An autosave requested in combat waits for `combat-ended`; manual saves and quicksaves are allowed in combat (D209). |
 | Phase 14 | R.2 | `skipTime` advances "active effects, cooldowns, timers, respawn, restock" | Also incapacitation recovery (Phase 16 §6.4). |
 | Phase 14 | §7.1 | "Uses Phase 13 §13's interim combat definition until Phase 16 replaces it" | Reads Phase 16's `in-combat`. Notes that the interim rule never applied in action mode. |
 | Phase 15 | §1 table, §6.2, §7, §15 | Interim rule "extended to action mode"; "`in-combat` stays unowned until Phase 16"; "Phase 16 replaces the travel combat block" | Reads Phase 16's `in-combat`. The amendment row is marked done. |
 | `V0.2_PLAN.md` | "In parallel" | "the first question for that doc is which of its four cells E wants" | Answered on 3 Dec: action, in place. Design v1 written. |
-| `DECISIONS_LOG.md` | New entry D208 | — | E's four answers. |
-| `PROGRESS.md` | Status table | — | A row for this design. |
+| `DECISIONS_LOG.md` | New entries D208 (v1) and D209 (v2) | — | E's answers of 3 and 6 Dec. |
+| `PROGRESS.md` | Status table | — | A row for this design, updated for v2. |
 
 **Outstanding**, to apply when the code lands or when E answers:
 
@@ -723,24 +810,33 @@ Every earlier test passes unchanged, except Emberfall's victory test, which now 
 | F §5.4 | Add the `combat` slot after step 8; the tick lists Phase 6's and Phase 16's added slots. | With 16A. F describes shipped code; editing it earlier would make it wrong about v0.2. |
 | F §4.5, §5.10 | The schema and save additions in §4 and §9; the comment "later phases add blocks" gains Phase 16. | With 16A and 16B |
 | F §7.10 | "At zero" gains: unless an incapacitate rule applies (Phase 16). Note the corpse rule. | With 16A |
-| F §6.10 | The map preload set includes its encounters' tracks. | With 16B |
+| F §6.10 | The map preload set includes its combat track (16A) and its encounters' tracks (16B). | With 16A and 16B |
 | F §9.2 | Caps: 64 encounters per map, 256 participants, 4,096 sealed edges. | With 16B |
 | `entities.ts` comment on `F_DEAD` | "health reached zero" becomes "out of play: dead or incapacitated". | With 16A |
-| Phase 9 R.4 and R.6 | EXP and loot on incapacitation | When E answers Q2 |
-| Phase 10 | Projectile hits must reach `Combat.hit()`, or call the tracker's `noteHit`, so ranged fights count (L6). | With 16A, or with Phase 10 if it is built later |
-| Phase 11 | Saving and autosaving during combat | When E answers Q3 |
+| Phase 8 R.1 | **Check:** if equipping leaves an item in the inventory, `take-item` must skip the equipped copy, so unconscious looting stays "non-equipped only" (§6.7). | At Phase 8's build |
+| Phase 8 R.1 and Phase 9 R.6 | **Unowned, flagged:** Phase 8 says NPCs "carry loot" in `inventory` and `wallet`; Phase 9 drops only the rolled `loot` table on death. Whether an NPC's carried inventory also drops on death is decided nowhere. Phase 9's to answer. | Phase 9's build |
+| Phase 10 | Projectile hits must reach `Combat.hit()`, or call the tracker's `noteHit`, so ranged fights count (L6). | With 16A (Phase 10 is built first) |
+| Turn-based parts of other phases | Phase 6 §5.3 (ATB), Phase 8 and 9 `autoCollect` rationale, Phase 10 (`msPerTurn`, `actionPointCost`, `*Turns`, analytic projectiles), Phase 12 `turnNumber`, Phase 13 §6.2b and §7.3b turn costs, Phase 14 R.3 `turnBasedCombat`. With turn-based combat later, not now (D209), building them would add fields nothing reads. **Each phase skips its turn-based parts at build time**, and they return with the turn-based phase. | Each phase's reconciliation before its build |
 | Phase 18 | Hostiles acquiring whoever strikes them (unowned in F). Temporary hostility for brawls. | Phase 18's design |
 | Phase 20.5 | Downed companions use `incapacitate`. A party's combat state extends §5. | Phase 20.5's design |
 | `ART_CONTRACT.md` | Optional `incapacitated` clip (falls back to the death clip held). A get-up clip only when asked. | With 16A; not now, to keep Lexie's current brief stable |
-| LoreEngine `ROADMAP.md` (owed) | Phase 16 retitled "Combat Encounters & Non-Lethal Defeat"; Effort High; two chunks; depends on F only; placed before Phase 13 (Q1). A new phase for turn-based combat and arena staging (Q4). | When the roadmap is written |
+| LoreEngine `ROADMAP.md` (owed) | Phase 16 retitled "Combat Encounters & Non-Lethal Defeat"; Effort High; two chunks; depends on F only; placed after Phase 12, before Phase 13 (D209). Turn-based combat and arena staging listed as later, unplaced. | When the roadmap is written |
 | `ROADMAP_v0.md` | Nothing. It is frozen. | — |
 
-## 19. Open questions
+## 19. Questions
+
+All of v1's questions are answered (D209, §0.1).
+
+| # | Question | Answer |
+| --- | --- | --- |
+| Q1 | Move Phase 16 ahead of Phase 13? | **Yes,** right after Phase 12. |
+| Q2 | EXP and loot on incapacitation? | **EXP once; loot on the dead body; unconscious looting by script, non-equipped items only, cheapest build** (§6.7). |
+| Q3 | Saving during combat? | **Manual saves yes; autosave waits for the fight to end.** |
+| Q4 | Turn-based combat and arena staging? | **Later, not now.** LoreEngine focuses on action RPG. |
+| Q5 | A combat indicator? | **No icon. Combat music while in combat, with a toggle** (§5.6). |
+
+One new question, from Q5:
 
 | # | Question | My lean |
 | --- | --- | --- |
-| Q1 | Move Phase 16 ahead of Phase 13? | **Yes, the whole phase, right after Phase 12.** 16A has three consumers in Phases 13–15, and each was written against a stand-in that would be built and then torn out. 16B is small and self-contained, and splitting one phase across the roadmap costs more context than it saves. |
-| Q2 | Does incapacitating an enemy give EXP and loot? | **EXP yes, once; loot no.** Award EXP on the first of `entity-incapacitated` or `entity-died` whose `lastHitBy` is the player, never twice. Otherwise non-lethal play is punished for being merciful. Loot stays on death, since a subdued bandit has not dropped anything; looting the unconscious is Phase 8 and 9 work if a game wants it. |
-| Q3 | Saving during combat | **Manual saves allowed; autosave waits for `combat-ended`.** Everything in combat serializes (§9), so manual saves are safe. An autosave in the middle of a losing fight can trap a player with three rolling slots. Phase 11 owns the rule. |
-| Q4 | Where do turn-based combat and arena staging go? | **One later phase in the LoreEngine roadmap, after Phase 20.5, unscheduled until a game needs it.** F keeps the stepped clock, so the engine does not close the door. Nothing is reserved now. |
-| Q5 | A combat indicator in the HUD? | **No, by default.** Diablo shows none, and the boss bar and music already mark authored fights. `view.inCombat()` is there for a game that wants one. |
+| Q6 | Should players also get an option to mute combat music, beside the volume sliders in Phase 11's Options? | **Not now.** The author's toggle covers the design choice. A player option is one more row in Options, so add it when a playtester asks. |

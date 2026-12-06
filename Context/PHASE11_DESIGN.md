@@ -389,8 +389,8 @@ interface ShopState {
 | kind | policy |
 |---|---|
 | **manual** | **Unlimited, per E.** Never auto-pruned. The player owns these. |
-| **auto** | Rolling window per playthrough, default **3**, oldest evicted. Written on map transition and on level-up. |
-| **quick** | Exactly one per playthrough, overwritten. Bound to an input action. |
+| **auto** | Rolling window per playthrough, default **3**, oldest evicted. Written on map transition and on level-up. **An autosave requested while in combat waits and is written at the next `combat-ended`; at most one waits** (Phase 16 v2, D209). Leaving a map ends combat, so map-transition autosaves are unaffected. |
+| **quick** | Exactly one per playthrough, overwritten. Bound to an input action. Allowed in combat, like manual saves (D209). |
 
 **Under permadeath (§5.1) this table changes:** auto and quick are disabled entirely, and a manual save is **consumed on load** — it suspends a session, it never rewinds one.
 
