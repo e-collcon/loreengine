@@ -13,7 +13,7 @@
 
 All of them are built before this phase (D209 order: 6–12, 16, 13, 13.5, 14, 15, then 17).
 
-**Blocks:** the perk-tree phase (§2), which spends proficiency levels.
+**Blocks:** Phase 20.19 (Perk Trees, §2), which spends proficiency levels.
 
 **Stage:** Stage 1 · **Effort:** High · **Chunks:** two. 17A Runtime; 17B Authoring and presentation.
 
@@ -82,7 +82,7 @@ At the end of this phase a game can define its own skills, called proficiencies 
 
 | Deferred | Owner |
 | --- | --- |
-| **Perk trees** (Skyrim-style perks bought with points at proficiency thresholds) | **A separate perk-tree phase** (E, 6 Dec), unplaced until the LoreEngine `ROADMAP.md` places it. No perk points or perk fields are reserved here; milestones (§7.2) are the seam it will build on. |
+| **Perk trees** (Skyrim-style perks bought with points at proficiency thresholds) | **Phase 20.19 (Perk Trees), a separate phase before Phase 21** (E, 6 Dec), unplaced until the LoreEngine `ROADMAP.md` places it. No perk points or perk fields are reserved here; milestones (§7.2) are the seam it will build on. |
 | An engine skill list (Skyrim's eighteen) | Never. Proficiencies are content. Emberfall's set is a test fixture (§14). |
 | Weapon and armor taxonomies in the engine | Never. `EquipmentDef.tags` carry them (§0.2). |
 | Jump training | Never; there is no jump input (F Q7). |
@@ -337,7 +337,7 @@ Rules:
 - **NPC levels never change,** so NPC milestones never fire.
 - **`proficiency-leveled`** is raised for every level, so global triggers and Phase 13.5 quests can react without a milestone.
 
-The perk-tree phase builds on this seam (§2).
+Phase 20.19 (Perk Trees) builds on this seam (§2).
 
 ### 7.3 Choosing starting proficiencies (E, Q1)
 
@@ -554,7 +554,7 @@ Every earlier test passes unchanged. The only behavior change outside this phase
 - Milestones fire on reaching a level in play, and once at new-game begin for starting levels, without events or character EXP.
 - Character creation can let players buy starting levels, reusing Phase 11's allocation step.
 - No decay; no engine limits on trainers or books.
-- Perk trees are a separate phase. Nothing is reserved for them.
+- Perk trees are a separate phase, 20.19. Nothing is reserved for them.
 
 ## 18. Amendments this requires elsewhere
 

@@ -430,3 +430,28 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Q3:** only marked crowd templates promote to full NPCs. **Every other agent still answers a click with a one- or two-line remark** (optional voice, captioned), with no further interaction. It is presentation only.
   - **Q4:** crowds scatter on violence by default. **Crowd scripting is a future phase, not now:** an agent spawning as a full NPC through a script, an aligned crowd turning hostile because its faction is hostile, and so on. Listed as later work in `ROADMAP.md`; gap G7.
   - *(`PHASE20_DESIGN.md` v2)*
+
+## Phase numbering (7 Dec 2026)
+
+- **D218 — Crime & Bounty is Phase 20.18; Perk Trees is Phase 20.19.** E, 7 Dec 2026.
+  - **Version-style numbers.** The part after the point is a whole number, so the order is 20.5 < 20.18 < 20.19, matching the build order: Companions, then Crime & Bounty, then Perk Trees.
+  - **Sorting.** Read as plain decimals, 20.18 would sort before 20.5, so tools and file listings must sort the part after the point numerically.
+  - **Where it applies.** Forward-looking references in `ROADMAP.md`, `ROADMAP_GAP.md` and Phases 17–20 use the new numbers. Earlier entries in this log keep their wording as history.
+
+## Phase 20.5 design (7 Dec 2026, Claudia)
+
+- **D219 — Phase 20.5 v1: companions and followers.** E, 7 Dec 2026: "conjure a Phase 20.5 Companions & Followers design, with future-proof scalability in mind."
+  - **E's answers:**
+    - **Switch control:** the player can take direct control of any companion, Baldur's Gate style. (Claudia leaned toward AI plus quick orders; switch control is the larger build.)
+    - **Own packs:** each companion carries its own items, with a trade screen.
+    - **Defeat:** companions are knocked out and stand up when combat ends; a game can mark one mortal.
+    - **Kinds now:** companions, escorts, summons and pets. **Hirelings are not built;** they are later, unplaced work (`ROADMAP.md` §4, gap G8).
+  - **Claudia's design calls, open to E's veto:**
+    - **Two roles:** the protagonist (`playerControlled`, what `by: 'player'` means to every trigger and quest) and the controlled character (a saved pointer that input, camera, HUD and listener follow). This changes F's "input drives every `playerControlled` entity".
+    - **Switching is a command;** default bindings F1–F6, leaving the number keys to the hotbar. Character commands gain `actor?`; the hotbar becomes one per character.
+    - **One follower framework, four kinds;** `follow` with formation and catch-up teleport; stances and orders as commands.
+    - **The party's combat state** replaces the player's. Knocked-out companions use a party rule third in Phase 16's rule order and stand up through `revive` on `combat-ended`.
+    - **Packs:** companions equip from their own; one party wallet; quest items always go to the protagonist.
+    - **A placed entity gives up its placement when it joins,** fixing a duplicate on return found in `leaveMap()`. Summons are dismissed before a map is captured.
+    - **Effort:** Extra High, three chunks (20.5A party and followers, 20.5B switch control, 20.5C packs, summons and pets).
+  - *(`PHASE20.5_DESIGN.md` v1; open: P20.5-Q1 to Q7)*

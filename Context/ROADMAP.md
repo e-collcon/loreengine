@@ -1,13 +1,17 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v1.3, 6 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v1.5, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
-**Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`). New phases stay unnumbered until then.
+**Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`).
+
+**Numbers after the point are version-style, not decimals (D218).** 20.18 and 20.19 come *after* 20.5: read them as 20.5 < 20.18 < 20.19. Anything that sorts phase numbers as plain decimals puts 20.18 and 20.19 *before* 20.5, so tools and file listings must sort by the part after the point as a whole number.
 
 ### Revision history
 
 | | Change | Why |
 | --- | --- | --- |
+| v1.5 | Phase 20.5 designed (D219): effort Extra High, three chunks, larger than v0's estimate because of switch control. Hirelings added as later, unplaced work. Phase 19's row corrected to v2. | `PHASE20.5_DESIGN.md` v1 |
+| v1.4 | Crime & Bounty named **Phase 20.18** and Perk Trees **Phase 20.19**; version-style numbering noted (D218). | E, 7 Dec 2026 |
 | v1.3 | Crowd scripting added as later, unplaced work (D217). | E, 6 Dec 2026 |
 | v1.2 | Phase 20 designed. **Perk Trees placed before Phase 21**, as the last phase of Stage 1 (D216). | E, 6 Dec 2026; `PHASE20_DESIGN.md` v1 |
 | v1.1 | Phase 19 designed (D214): effort Extra High, two chunks. | `PHASE19_DESIGN.md` v1 |
@@ -49,20 +53,20 @@ Every phase below has a design document except where marked. Effort is the desig
 | 12 | 15 | World Map, Interiors & Fast Travel | v1 | High | Two open questions |
 | 13 | 17 | Proficiencies: Skills That Grow by Use (TEA) | v2 | High | |
 | 14 | 18 | Faction Relations, Standing & Friendly Fire | v2 | Extra High | |
-| 15 | 19 | Audio | v1 | Extra High | F built the basic mixer; Phase 19 makes sound positional, streams music, adds ambience, voice and UI sounds, and prepares every later phase's audio |
-| 16 | 20 | NPC Schedules & Crowds | v1 | Extra High | Residents, crowds as a pure function; seams for 20.5, Crime & Bounty, 21–23 |
-| 17 | 20.5 | Companions & Followers | Not designed | Extra High (v0) | Reuses Phase 16's incapacitation and Phase 18's relations |
-| 18 | — | **Crime & Bounty** (new) | Not designed | — | See §3 |
-| 19 | — | **Perk Trees** (new) | Not designed | — | Spends Phase 17 proficiency levels; placed before Phase 21 (D216) |
+| 15 | 19 | Audio | v2 | Extra High | F built the basic mixer; Phase 19 makes sound positional, streams music, adds ambience, voice and UI sounds, and prepares every later phase's audio |
+| 16 | 20 | NPC Schedules & Crowds | v2 | Extra High | Residents, crowds as a pure function; seams for 20.5, 20.18, 21–23 |
+| 17 | 20.5 | Companions & Followers | v1 | Extra High; three chunks | Switch control (the protagonist and the controlled character are separate roles), packs, escorts, summons and pets. Reuses Phase 16's incapacitation, Phase 18's relations and Phase 20's residents. Makes Phase 13.5's escort objectives playable |
+| 18 | **20.18** | **Crime & Bounty** | Not designed | — | See §3 |
+| 19 | **20.19** | **Perk Trees** | Not designed | — | Spends Phase 17 proficiency levels; placed before Phase 21 (D216) |
 
 ### Why this order
 
 - **Phase 16 before Phase 13.** Phases 13, 14 and 15 consume "in combat"; Phase 16 needs only the foundation (D209).
 - **Phase 13 builds part of Phase 18.** Its `provoke` writes a grudge, so the resolver pieces it needs come with it (D213).
-- **Perk Trees before Phase 21.** E's call (D216). Perk trees need only Phase 17, so they close Stage 1.
+- **Phase 20.19 Perk Trees before Phase 21.** E's call (D216). Perk trees need only Phase 17, so they close Stage 1.
 - **Everything else** keeps Roadmap v0's order.
 
-## 3. New phase: Crime & Bounty
+## 3. New phase: 20.18 Crime & Bounty
 
 **Decided by E on 6 Dec 2026 (P18-Q4, D213): a separate phase, added on top of the current ones.**
 
@@ -84,6 +88,7 @@ Placed after Phase 20.5 for that last dependency.
 | Crowd scripting | A future phase (E): scripts that promote crowd agents to full NPCs, faction-aligned crowds that turn hostile together, other crowd-driven events | Phase 20 (promotion), Phase 18 (factions) | D217; gap G7 |
 | Jump links in pathfinding | Backlog | — | F §7.9c; gap G4 |
 | Entity occluders (doors that block movement and sight) | Backlog, tied to P15-Q1 | — | Gap G5 |
+| Hirelings: paid followers with contracts and wages | Unplaced (E left them out of Phase 20.5) | Phase 20.5 (followers), Phase 23 (economy) | D219; gap G8 |
 
 ## 5. Stages 2 and 3, from Roadmap v0
 

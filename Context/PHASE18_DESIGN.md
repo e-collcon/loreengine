@@ -84,7 +84,7 @@ At the end of this phase, who fights whom can change during play: an author can 
 | Deferred | Owner |
 | --- | --- |
 | Standing decay over time | Not built (E, 6 Dec). |
-| A crime and bounty system (fines, jail, guards arresting) | **Crime & Bounty**, a separate phase after Phase 20.5 in the LoreEngine `ROADMAP.md` (D213). It builds on this phase's witnesses and standing. |
+| A crime and bounty system (fines, jail, guards arresting) | **Phase 20.18 (Crime & Bounty)**, a separate phase after Phase 20.5 in the LoreEngine `ROADMAP.md` (D213, D218). It builds on this phase's witnesses and standing. |
 | Standing between NPC factions, or between the player's companions and factions | Not built. Standing is the player's; faction-to-faction stance is the relation grid. Companions are Phase 20.5. |
 | A faction-level friendly-fire override (Roadmap v0's fourth level) | Not built (D213): universal and per source only. |
 | Friendly fire as a player difficulty option | Not built (D213): the universal toggle is the game's setting. |
@@ -498,7 +498,7 @@ No Emberfall faction was one-way hostile before this phase; if the fixture audit
 
 - Relations resolve in one function, in three layers: grudge, then standing band, then the runtime grid. Each layer has one writer. The grudge and grid layers, mutual hostility and the acquisition change are built with Phase 13.
 - `provoke` writes a grudge; `provokedFaction` is gone. On a faction with standing, `propagateToFaction` drops standing into Hostile, and pacifying lifts it to the next band.
-- No player difficulty option and no faction-level override for friendly fire. Crime and bounty is its own later phase.
+- No player difficulty option and no faction-level override for friendly fire. Crime and bounty is its own later phase, 20.18.
 - Hostility is mutual for fighting; alliance stays one-way.
 - `set-relation` changes the grid in play; only differences from the authored grid are saved. Standing owns its cells.
 - A neutral struck by anyone gains a grudge against the attacker's faction. A victim with no target retaliates at once. Acquisition drops targets that are no longer hostile.
