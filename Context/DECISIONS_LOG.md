@@ -455,3 +455,14 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **A placed entity gives up its placement when it joins,** fixing a duplicate on return found in `leaveMap()`. Summons are dismissed before a map is captured.
     - **Effort:** Extra High, three chunks (20.5A party and followers, 20.5B switch control, 20.5C packs, summons and pets).
   - *(`PHASE20.5_DESIGN.md` v1; open: P20.5-Q1 to Q7)*
+- **D220 — Phase 20.5's open questions answered, plus Baby Mode.** E, 7 Dec 2026: "let's go for all your recommendation. For 7, though, add a Baby Mode toggle, where companions can still fight when the hero falls, and the game is over when everyone in the party is down."
+  - **Q1–Q6 as leaned:** a tactical pause; companion kills give the protagonist EXP once per entity; whichever character acts trains; party harm counts for standing; companions level with the protagonist plus authored growth; summons and pets are not controlled.
+  - **Q7:** game over when the protagonist falls stays the default. **Baby Mode** is added:
+    - The protagonist is knocked out instead while a companion stands.
+    - When none stands, `kill` commits his death, and the existing game-over and permadeath paths run.
+  - **Claudia's calls, open to E's veto:**
+    - **Who turns it on.** Baby Mode follows Phase 11's permadeath pattern (`disabled | optional | forced`). With `optional`, it can be changed in Options, except in a permadeath run. The label is authored, default "Baby Mode".
+    - **Who keeps the run open.** Only the protagonist and companions count. Pets and summons do not.
+    - **The pause key.** The tactical pause's default key is Q.
+  - **Gap fixed.** A party member downed outside a fight now stands up once the linger passes; v1 waited for a `combat-ended` that never comes.
+  - *(`PHASE20.5_DESIGN.md` v2)*
