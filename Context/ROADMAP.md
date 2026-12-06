@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v1, 6 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v1.2, 6 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
 **Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`). New phases stay unnumbered until then.
 
@@ -8,6 +8,7 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v1.2 | Phase 20 designed. **Perk Trees placed before Phase 21**, as the last phase of Stage 1 (D216). | E, 6 Dec 2026; `PHASE20_DESIGN.md` v1 |
 | v1.1 | Phase 19 designed (D214): effort Extra High, two chunks. | `PHASE19_DESIGN.md` v1 |
 | v1 | Created. Build order as decided so far: v0.3 opens with Phase 6 (V1); Phase 16 before Phase 13 (D209); Phase 13 also builds the relation resolver's grudge layer (D213); Crime & Bounty added after Phase 20.5 (D213); perk trees and turn-based combat listed as later work. | E, 6 Dec 2026: "Put in roadmap" (P18-Q4) |
 
@@ -48,14 +49,16 @@ Every phase below has a design document except where marked. Effort is the desig
 | 13 | 17 | Proficiencies: Skills That Grow by Use (TEA) | v2 | High | |
 | 14 | 18 | Faction Relations, Standing & Friendly Fire | v2 | Extra High | |
 | 15 | 19 | Audio | v1 | Extra High | F built the basic mixer; Phase 19 makes sound positional, streams music, adds ambience, voice and UI sounds, and prepares every later phase's audio |
-| 16 | 20 | NPC Schedules & Crowds | Not designed | Extra High (v0) | |
+| 16 | 20 | NPC Schedules & Crowds | v1 | Extra High | Residents, crowds as a pure function; seams for 20.5, Crime & Bounty, 21–23 |
 | 17 | 20.5 | Companions & Followers | Not designed | Extra High (v0) | Reuses Phase 16's incapacitation and Phase 18's relations |
 | 18 | — | **Crime & Bounty** (new) | Not designed | — | See §3 |
+| 19 | — | **Perk Trees** (new) | Not designed | — | Spends Phase 17 proficiency levels; placed before Phase 21 (D216) |
 
 ### Why this order
 
 - **Phase 16 before Phase 13.** Phases 13, 14 and 15 consume "in combat"; Phase 16 needs only the foundation (D209).
 - **Phase 13 builds part of Phase 18.** Its `provoke` writes a grudge, so the resolver pieces it needs come with it (D213).
+- **Perk Trees before Phase 21.** E's call (D216). Perk trees need only Phase 17, so they close Stage 1.
 - **Everything else** keeps Roadmap v0's order.
 
 ## 3. New phase: Crime & Bounty
@@ -76,7 +79,6 @@ Placed after Phase 20.5 for that last dependency.
 
 | Work | Status | Needs | Source |
 | --- | --- | --- | --- |
-| Perk trees | A separate phase (E); not yet placed | Phase 17 | D210; gap G6 |
 | Turn-based combat and arena staging | Later, not now; LoreEngine focuses on action RPG | — | D209 |
 | Jump links in pathfinding | Backlog | — | F §7.9c; gap G4 |
 | Entity occluders (doors that block movement and sight) | Backlog, tied to P15-Q1 | — | Gap G5 |
