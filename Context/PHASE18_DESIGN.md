@@ -1,6 +1,6 @@
-# Phase 18 — Faction Relations, Standing & Friendly Fire · Technical Design (v1)
+# Phase 18 — Faction Relations, Standing & Friendly Fire · Technical Design (v2)
 
-**Status:** v1 — design (no code yet). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the designs of Phases 6–17. Uses Roadmap v0 numbering, like every LoreEngine phase document.
+**Status:** v2 — design (no code yet). Every open question answered (D213). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the designs of Phases 6–17. Uses Roadmap v0 numbering, like every LoreEngine phase document.
 
 **Depends on:**
 - **F:** factions and the relation grid (§4.5, §7.7), `friendlyFire` (§4.5), attack contact (§7.8), sight (§7.6), variables and `variable-changed` (§5.7), the seeded RNG.
@@ -24,6 +24,7 @@ All of them are built before this phase.
 
 | | Change | Why |
 | --- | --- | --- |
+| v2 | Q1–Q5 answered. `provoke` writes a grudge, so the resolver's grudge and grid layers, mutual hostility and the acquisition change are built with Phase 13, their first consumer (§15). On a faction with standing, `propagateToFaction` drops standing into Hostile (§6). Crime and bounty is a separate phase in the new LoreEngine `ROADMAP.md`. No player difficulty option or faction-level override for friendly fire. | E's answers, 6 Dec 2026 (§0.1) |
 | v1 | First design. A runtime relation grid with per-entity grudges; hostility mutual for fighting, alliance one-way. Friendly fire: a universal toggle plus per-source overrides on weapons, attacks and items; spells follow their own targeting. Standing on a 0–100 scale stored in Phase 12's favor variables, with authored bands that drive hostility, shop prices and yield and bribe odds. Standing moves on witnessed harm and rival spillover. | E's answers, 6 Dec 2026 (§0.1) |
 
 ---
@@ -39,6 +40,16 @@ All of them are built before this phase.
 | What standing drives | **Hostility by band, shop prices, yield and bribe odds.** | §7.3, §8, §9. |
 | What moves standing automatically | **Harming members, and rival spillover.** No decay. | §7.4, §7.5 |
 | When harm counts | **Only if witnessed.** | The victim surviving it, or a member who can see it (§7.4). |
+
+Follow-up answers, 6 Dec 2026 (v1's open questions):
+
+| Question | E's decision | What it means here |
+| --- | --- | --- |
+| Q1 `provoke` as a grudge | **Yes.** | Phase 13's `provoke` writes a grudge; `provokedFaction` is gone. Phase 13 is built first, so it builds the grudge layer, mutual hostility and the acquisition change (§15). |
+| Q2 Friendly fire as a player difficulty option | **No.** | Not built. |
+| Q3 Faction-level friendly fire | **No; universal and per source only.** | Not built. |
+| Q4 Crime and bounty | **A separate phase, on top of the current ones, in the roadmap.** | Added to the new LoreEngine `ROADMAP.md` after Phase 20.5. |
+| Q5 `propagateToFaction` on a standing faction | **Yes, drop standing into Hostile.** | §6 |
 
 ### 0.2 Is this the right phase?
 
@@ -56,7 +67,7 @@ Yes. Roadmap v0's Phase 18 is "Faction Relations, Standing & Friendly Fire", wit
 | 6 | Phase 10's `affects` ('enemies', 'allies', 'all', 'self') already decides who a skill can touch. | `PHASE10_DESIGN.md` §5.3 | E's answer: spells follow it. It resolves through this phase's relations. |
 | 7 | Phase 8 items have a `damage` effect that goes through Phase 7's `deal-damage` (the thrown flask). | `PHASE8_DESIGN.md` R.4, §4.3 | A damaging item is a friendly-fire source. |
 | 8 | Phase 12 auto-creates a save-scoped number variable `favor_<factionId>` per faction. Variables have no bounds. | `PHASE12_DESIGN.md` §6.6, R.2; F `VariableDef` | Standing **is** that variable; one store, no copy. Optional `min` and `max` on variables keep it in 0–100 whichever action writes it (§7.1). |
-| 9 | Phase 13's `provoke` swaps an NPC's `faction` to `provokedFaction` (default the seed `hostile` faction), saved as a component patch. `propagateToFaction` switches every member. `pacify` reverses it. | `PHASE13_DESIGN.md` R.3, §6.1–§6.3 | Kept as built. This phase adds grudges for struck neutrals; whether `provoke` should also become a grudge is Q1. |
+| 9 | Phase 13's `provoke` swapped an NPC's `faction` to `provokedFaction` (default the seed `hostile` faction), saved as a component patch. `propagateToFaction` switched every member. `pacify` reversed it. | `PHASE13_DESIGN.md` R.3, §6.1–§6.3 | **Changed by Q1 (D213):** `provoke` now writes a grudge, and Phase 13 builds it. |
 | 10 | Phase 13's hostile tree offers yield and bribe as authored choices; §6.2c planned "a `yield` action that consults standing and the level gap" once standing exists. | `PHASE13_DESIGN.md` §6.2c | `attempt-yield` and `bribe` (§9). |
 | 11 | `ShopDef` names its `merchantId`; buy prices are authored per stock row; sales pay `sellRateMultiplier` × value, and that margin is what keeps Phase 8's no-arbitrage rule. | `PHASE8_DESIGN.md` §5.3; `PHASE13_DESIGN.md` §5.3 | Standing scales buy prices only, never below any sell rate (§8). |
 | 12 | Enemies have no level; only the player's `progression` has one. | `PHASE9_DESIGN.md` §5.2, §7.1 | The level gap in the yield curve reads a fixed `progression.level` on NPCs that have one, and 1 otherwise (§9). |
@@ -73,10 +84,10 @@ At the end of this phase, who fights whom can change during play: an author can 
 | Deferred | Owner |
 | --- | --- |
 | Standing decay over time | Not built (E, 6 Dec). |
-| A crime and bounty system (fines, jail, guards arresting) | Not designed. Standing plus authored dialogue covers it; revisit if a game needs it (Q4). |
+| A crime and bounty system (fines, jail, guards arresting) | **Crime & Bounty**, a separate phase after Phase 20.5 in the LoreEngine `ROADMAP.md` (D213). It builds on this phase's witnesses and standing. |
 | Standing between NPC factions, or between the player's companions and factions | Not built. Standing is the player's; faction-to-faction stance is the relation grid. Companions are Phase 20.5. |
-| A faction-level friendly-fire override (Roadmap v0's fourth level) | Not built: E named universal and per-source only (Q3). |
-| Friendly fire as a player difficulty option | Not built: the universal toggle is the game's setting (Q2). |
+| A faction-level friendly-fire override (Roadmap v0's fourth level) | Not built (D213): universal and per source only. |
+| Friendly fire as a player difficulty option | Not built (D213): the universal toggle is the game's setting. |
 | Multi-faction membership | Not built; Phase 13 §6.4's "one faction, many tags" stands. |
 | Witnesses who report later, or witness memory that killing them erases | Not built. Witnessing is decided at the moment of the act (§7.4). |
 | Stealth and detection beyond line of sight (light, sound, disguise) | Not planned in LoreEngine today. |
@@ -89,14 +100,14 @@ Who regards whom how is decided in exactly one function, `relations.stance(i, j)
 
 | Layer | What it holds | Written by |
 | --- | --- | --- |
-| 1. **Grudge** | This entity is hostile to one faction, whatever its own faction thinks. | Being struck while not hostile (§4.4); `pacify` clears it. |
+| 1. **Grudge** | This entity is hostile to one faction, whatever its own faction thinks. | Phase 13's `provoke`, and being struck while not hostile (§4.4). `pacify` clears it. |
 | 2. **Standing band** | A standing-driven faction's stance toward the player's faction, from the player's band (§7.3). | 18B, on every standing change |
 | 3. **Relation grid** | Each faction's stance toward each other faction: authored, plus runtime changes. | `set-relation` (§4.3) |
 
 Each layer has one writer, and no system reads relations any other way.
 
 The alternatives lose:
-- **Re-swapping factions for every change** (Phase 13's provocation model, applied to struck bystanders). A villager hit by a bandit would join the seed `hostile` faction and might then be welcomed by monsters or attacked by the guards. A grudge changes one stance and nothing else.
+- **Re-swapping factions for every change** (Phase 13's original provocation model). A villager hit by a bandit would join the seed `hostile` faction and might then be welcomed by monsters or attacked by the guards. A grudge changes one stance and nothing else, which is why `provoke` now writes one too (D213).
 - **A separate standing store.** Standing would then live in two places, the favor variable that Phase 12 already ships and a new one. It lives only in the variable.
 
 ### 3.2 Hostility is mutual for fighting; alliance is one-way
@@ -138,6 +149,8 @@ interface ItemDef      { friendlyFire?: 'on' | 'off' }   // Phase 8 — items wi
 `Relations` in `runtime` (`relations.ts`) owns the runtime grid and the grudges. `stance(i, j)`, `hostile(i, j)` and `ally(i, j)` are O(1): one grudge compare, then one grid read.
 
 The resolver replaces `factions.between` at acquisition, contact and click orders. F's `relation` condition (faction to faction) reads the runtime grid, so it sees `set-relation` and standing.
+
+**Who builds what (D213).** Phase 13 builds the resolver with its grudge and grid layers, the three call-site changes, mutual hostility and the acquisition change, because `provoke` needs them first. This phase adds writes to the grid (§4.3), struck-neutral grudges and retaliation (§4.4), and the standing layer (§7).
 
 ### 4.3 Relations that change in play
 
@@ -209,8 +222,9 @@ Projectiles pass through entities their skill does not affect. A friendly-fire f
 
 | Interaction | Rule |
 | --- | --- |
-| Phase 13 `provoke` | Unchanged: swaps the NPC's faction, as designed (Q1 asks whether to switch it to a grudge before Phase 13 is built). |
-| Phase 13 `pacify` | Also clears the grudge. Acquisition then drops the player (§4.4). |
+| Phase 13 `provoke` | Writes a grudge against the provoker's faction (D213). Built with Phase 13. |
+| Phase 13 `pacify` | Clears the grudge; a timed pacify restores it when it ends. Acquisition then drops the player (§4.4). |
+| Phase 13 `propagateToFaction` | Without standing: every current member gets the grudge (Phase 13). **With standing (18B, D213):** the player's standing with the faction drops to the top of the Hostile band, or stays lower if it already is, and the band makes the whole faction a fight. Pacifying that NPC lifts standing to the next band's minimum, the same rule as an accepted yield or bribe (§9). One mechanism for group hostility. |
 | Phase 16 incapacitation | An incapacitated entity is never struck (corpse rule), so it gains no grudge. Recovering keeps any grudge it had. |
 | Phase 16 combat state | Retaliation and mutual hostility start combat through the same targets the tracker reads. |
 | Phase 17 practice | "Hostile counterpart" means `hostile` (§3.2), so fighting an NPC with a grudge trains proficiencies. |
@@ -420,8 +434,9 @@ A fixture that exercises every rule:
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **18A Relations and friendly fire** | Runtime grid and diff save; `set-relation`, `relation-changed`; the resolver and its three call sites; mutual hostility; grudges and retaliation in the hit step; acquisition drops non-hostile targets; `pacify` clears grudges; per-source friendly fire on weapons, attacks and items; spells through `affects`; editor fields; relations overlay; tests. | Useful alone: wars between factions, bystanders who fight back, friendly fire per source. |
-| **18B Standing** | Variable bounds; `FactionDef.standing`, `StandingRules`; bands, owned cells and their events; harm with witnesses; rival spillover; shop prices; `attempt-yield`, `bribe`, `{bribe-price}`; `change-standing`, `standing-band`; Factions screen, toasts, watch panel; Emberfall factions; tests. | Builds on 18A's owned-cell rule and resolver. |
+| **Built earlier, with Phase 13 (D213)** | The resolver's grudge and grid layers and its three call sites; mutual hostility; acquisition drops non-hostile targets; grudges in entity state and the save; `provoke` writes a grudge; `pacify` clears it; `stance-changed`. | Phase 13 is the first consumer. |
+| **18A Relations and friendly fire** | Runtime grid and diff save; `set-relation`, `relation-changed`; struck-neutral grudges and retaliation in the hit step; per-source friendly fire on weapons, attacks and items; spells through `affects`; editor fields; relations overlay; tests. | Useful alone: wars between factions, bystanders who fight back, friendly fire per source. |
+| **18B Standing** | Variable bounds; `FactionDef.standing`, `StandingRules`; bands, owned cells and their events; harm with witnesses; rival spillover; `propagateToFaction` through standing; shop prices; `attempt-yield`, `bribe`, `{bribe-price}`; `change-standing`, `standing-band`; Factions screen, toasts, watch panel; Emberfall factions; tests. | Builds on 18A's owned-cell rule and resolver. |
 
 Each chunk passes F §9.6's gates.
 
@@ -436,6 +451,8 @@ Each chunk passes F §9.6's gates.
 
 ### 16.2 Behavior tests
 
+The resolver, mutual-hostility and acquisition tests are written with Phase 13, which builds those pieces (D213); this phase extends them with the standing layer.
+
 - **Resolver:** the order of the three layers; mutual `hostile` against one-way `ally`; no faction is neutral to all; the diagonal is always ally.
 - **`set-relation`:** one cell and mutual; refused on standing-owned cells and on the diagonal; the diff list round-trips the save; `relation` condition reads it.
 - **Retaliation:** only with `acquisition`, only with no current target, only while hostile; incapacitated victims gain nothing.
@@ -445,6 +462,7 @@ Each chunk passes F §9.6's gates.
 - **Spillover:** first-order only; raw `set-variable` does not spill; losses do not spill.
 - **Shops:** no `merchantId`, a merchant without standing, and a validator test that refuses a `priceFactor` below a shop's sell rate.
 - **Yield:** the chance formula at both level-gap caps; a faction without standing uses Neutral.
+- **Propagation with standing:** provoking a guard with `propagateToFaction` on a standing faction drops standing to the top of Hostile, or leaves it lower; no per-member grudges are written; pacifying lifts standing to the next band's minimum.
 - **Validation and lint:** one test per rule in §11.
 
 ### 16.3 Determinism, isolation, budgets
@@ -478,7 +496,9 @@ No Emberfall faction was one-way hostile before this phase; if the fixture audit
 
 ## 17. Decisions locked
 
-- Relations resolve in one function, in three layers: grudge, then standing band, then the runtime grid. Each layer has one writer.
+- Relations resolve in one function, in three layers: grudge, then standing band, then the runtime grid. Each layer has one writer. The grudge and grid layers, mutual hostility and the acquisition change are built with Phase 13.
+- `provoke` writes a grudge; `provokedFaction` is gone. On a faction with standing, `propagateToFaction` drops standing into Hostile, and pacifying lifts it to the next band.
+- No player difficulty option and no faction-level override for friendly fire. Crime and bounty is its own later phase.
 - Hostility is mutual for fighting; alliance stays one-way.
 - `set-relation` changes the grid in play; only differences from the authored grid are saved. Standing owns its cells.
 - A neutral struck by anyone gains a grudge against the attacker's faction. A victim with no target retaliates at once. Acquisition drops targets that are no longer hostile.
@@ -494,9 +514,11 @@ No Emberfall faction was one-way hostile before this phase; if the fixture audit
 
 | Document | Section | Change |
 | --- | --- | --- |
-| `ROADMAP_GAP.md` | G2; Phase 18 | G2 (hostiles do not acquire whoever hits them) is closed by §4.4. Phase 18's questions are added. |
-| `DECISIONS_LOG.md` | D212 | E's answers. |
-| `PROGRESS.md`, `README.md` | Status row; folder index | This design. |
+| `ROADMAP_GAP.md` | G1, G2; Phase 18 | G2 closed by §4.4. v1 added Phase 18's questions; v2 closes them (D213) and updates G1 now that `ROADMAP.md` exists. |
+| Phase 13 | R.3 note, §3.6b, §6.1, tests, decisions | `provoke` writes a grudge; `provokedFaction` removed; `pacify` clears grudges; propagation by grudge, and from 18B by standing; `faction-changed` renamed `stance-changed`; the resolver's grudge and grid layers, mutual hostility and the acquisition change are built with Phase 13 (D213). |
+| `ROADMAP.md` | New | The LoreEngine roadmap, with Crime & Bounty after Phase 20.5 (D213). |
+| `DECISIONS_LOG.md` | D212, D213 | E's answers. |
+| `PROGRESS.md`, `README.md` | Status row; folder index | This design; `ROADMAP.md`. |
 
 **Outstanding**, to apply when the code lands:
 
@@ -509,16 +531,18 @@ No Emberfall faction was one-way hostile before this phase; if the fixture audit
 | Phase 8 | `ItemDef.friendlyFire`. Shop buy prices use the band factor. | 18A, 18B |
 | Phase 10 | `affects: 'enemies'` uses `hostile` and `'allies'` uses `ally` (§3.2). Projectiles pass through entities their skill does not affect. | With 18A |
 | Phase 12 | The Variables editor shows bounds; favor variables of standing factions get 0–100. | With 18B |
-| Phase 13 | `pacify` also clears grudges. The runner substitutes `{bribe-price}`. `attempt-yield` and `bribe` join the hostile tree's actions. | 18A, 18B |
-| Phase 13 (Q1) | Should `provoke` write a grudge instead of swapping the faction? | When E answers Q1, before Phase 13 is built |
-| Phase 13 (Q5) | `propagateToFaction` on a standing faction: drop standing into Hostile instead of patching every member. | When E answers Q5 |
+| Phase 13 | The runner substitutes `{bribe-price}`. `attempt-yield` and `bribe` join the hostile tree's actions. `propagateToFaction` switches to standing on standing factions. | With 18B |
 
-## 19. Open questions
+## 19. Questions
 
-| # | Question | My lean |
+All of v1's questions are answered (D213, §0.1).
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Should Phase 13's `provoke` write a grudge against the provoker's faction instead of swapping the NPC's faction to `provokedFaction`? | **Yes, decided before Phase 13 is built.** One mechanism for "this one turned on you", without the side effect of a provoked guard joining the monsters' faction. `provokedFaction` would go. |
-| Q2 | Friendly fire as a player difficulty option, beside the game's universal toggle? | **No.** It changes the authored balance; a game that wants it can expose a variable and author around it. |
-| Q3 | A faction-level friendly-fire override, between universal and per source? | **No.** You named universal and per source; it adds a fourth precedence level for a rare case. |
-| Q4 | A crime and bounty system (fines, jail, guards demanding payment)? | **Not now.** Standing, witnesses, bribes and authored dialogue cover the common cases. |
-| Q5 | On a faction with standing, should Phase 13's `propagateToFaction` drop standing into the Hostile band, instead of patching every member's faction? | **Yes.** Group hostility then has one mechanism, and pacifying, yielding or paying can lift it again. |
+| Q1 | Should `provoke` write a grudge instead of swapping the faction? | **Yes.** Built with Phase 13. |
+| Q2 | Friendly fire as a player difficulty option? | **No.** |
+| Q3 | Faction-level friendly-fire override? | **No;** universal and per source only. |
+| Q4 | Crime and bounty? | **A separate phase,** after Phase 20.5 in `ROADMAP.md`. |
+| Q5 | `propagateToFaction` on a standing faction drops standing into Hostile? | **Yes** (§6). |
+
+Nothing outstanding for E in this document.

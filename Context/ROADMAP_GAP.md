@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v4, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v5, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -18,6 +18,7 @@ The question itself still lives in its phase document. This register points to i
 | v2 | Phase 17 added: four questions, the perk-tree phase as gap G6, and two checks owed at Phase 10's build (C2, C3). | `PHASE17_DESIGN.md` v1 |
 | v3 | P17-Q1 to Q4 closed (D211). | E, 6 Dec 2026 |
 | v4 | Phase 18 added: five questions. G2 closed by Phase 18 §4.4. | `PHASE18_DESIGN.md` v1 |
+| v5 | P18-Q1 to Q5 closed (D213). G1 narrowed: `ROADMAP.md` now exists; only renumbering is pending. | E, 6 Dec 2026 |
 
 ### How to keep it current
 
@@ -32,7 +33,7 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 14 |
+| Phase questions waiting on E | 9 |
 | Release and art questions waiting on E | 4 |
 | Unowned gaps | 5 |
 | Checks owed before a build | 3 |
@@ -122,15 +123,9 @@ Built right after Phase 12 (D209).
 
 None. All four answered (D211); see §6.
 
-### Phase 18 — Faction Relations, Standing & Friendly Fire (v1)
+### Phase 18 — Faction Relations, Standing & Friendly Fire (v2)
 
-| Id | Question | Lean | Source |
-| --- | --- | --- | --- |
-| P18-Q1 | Should Phase 13's `provoke` write a grudge instead of swapping the NPC's faction? Decide before Phase 13 is built. | **Yes.** One mechanism for "this one turned on you", without the provoked guard joining the monsters' faction. | `PHASE18_DESIGN.md` §19 |
-| P18-Q2 | Friendly fire as a player difficulty option too? | **No.** The universal toggle is the game's setting. | `PHASE18_DESIGN.md` §19 |
-| P18-Q3 | A faction-level friendly-fire override between universal and per source? | **No.** You named universal and per source only. | `PHASE18_DESIGN.md` §19 |
-| P18-Q4 | A crime and bounty system (fines, jail, guards demanding payment)? | **Not now.** Standing, witnesses, bribes and dialogue cover the common cases. | `PHASE18_DESIGN.md` §19 |
-| P18-Q5 | On a standing faction, should `propagateToFaction` drop standing into Hostile instead of patching every member? | **Yes.** One mechanism for group hostility, which yield and bribe can lift. | `PHASE18_DESIGN.md` §19 |
+None. All five answered (D213); see §6.
 
 ### Phases 19–30
 
@@ -159,12 +154,12 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 
 | Id | Gap | Found in | Proposed home | When it starts to matter |
 | --- | --- | --- | --- | --- |
-| G1 | **The LoreEngine `ROADMAP.md` does not exist.** Only the frozen `ROADMAP_v0.md` does. Decisions that change the order live only in their own records, such as Phase 16 being built after Phase 12 (D209). | F Q10 ("renumber once after the foundation lands"); `PHASE16_DESIGN.md` §18 | Claudia, before v0.3 starts | Before Phase 6 is built |
+| G1 | **Integer renumbering of the roadmap is pending.** `ROADMAP.md` now exists (v1, 6 Dec 2026) and records the build order and new phases, still in Roadmap v0 numbers. Renumbering to integers (F Q10) is the remaining work, as its own change. | F Q10; D213 | Claudia | Before Phase 6 is built, or whenever E wants it |
 | ~~G2~~ | ~~**Hostiles do not acquire whoever hits them.**~~ **Closed** by Phase 18 §4.4: a victim with no target retaliates at once, and a struck neutral gains a grudge. | `PHASE16_DESIGN.md` §2 | Phase 18 | — |
 | G3 | **Turn-based parts of other phases.** Turn-based combat is later, not now (D209). These parts would add fields nothing reads: Phase 6 §5.3 (ATB); the `autoCollect` rationale in Phases 8 and 9; Phase 10's `msPerTurn`, `actionPointCost`, `*Turns` fields and analytic projectiles; Phase 12 §8.3 `turnNumber`; Phase 13 §6.2b and §7.3b turn costs; Phase 14 R.3 `turnBasedCombat`. | D209; `PHASE16_DESIGN.md` §18 | Each phase skips them at its pre-build reconciliation; they return with the turn-based phase | At each of those phases' builds |
 | G4 | **Jump links in pathfinding.** Clicking across a gap walks to the nearest reachable point instead of jumping. E put it on the backlog on 17 Nov. | F §7.9c, "Known limit" | A traversal phase (v0 Phase 21) or a small item in the roadmap | When a game uses scripted jumps across gaps |
 | G5 | **Entity occluders.** An entity that can block movement and sight and be toggled, for doors and gates. F's sight test reads terrain only. | `PHASE15_DESIGN.md` §14, Q1 | Undecided; tied to P15-Q1 | When doors are wanted |
-| G6 | **A perk-tree phase.** E split perk trees out of Phase 17 (D210). Phase 17's milestones are its seam; no perk points or fields are reserved. | `PHASE17_DESIGN.md` §2 | A new phase after Phase 17, placed by the LoreEngine `ROADMAP.md` | When a game wants perks |
+| G6 | **A perk-tree phase.** E split perk trees out of Phase 17 (D210). Phase 17's milestones are its seam; no perk points or fields are reserved. | `PHASE17_DESIGN.md` §2 | Listed as later work in `ROADMAP.md` §4; not yet placed | When a game wants perks |
 
 ### 4.2 Checks owed before a build
 
@@ -202,7 +197,8 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 15 World map, interiors, fast travel | v1 | 2 | G5 |
 | 17 Proficiencies (TEA) | v2 | 0 | G6; depends on C2, C3 |
 | Perk trees | — | — | Not designed; gap G6 |
-| 18 Faction relations, standing, friendly fire | v1 | 5 | Closes G2 |
+| 18 Faction relations, standing, friendly fire | v2 | 0 | Closes G2 |
+| Crime & Bounty (new, after 20.5) | — | — | Not designed; added by D213 |
 | 19 Audio playback | — | — | Not designed. Mostly absorbed by F Phase 3 (mixer, music, sounds). |
 | 20 NPC schedules and crowds | — | — | Not designed |
 | 20.5 Companions | — | — | Not designed |
@@ -224,5 +220,10 @@ Rows move here when E answers, with the decision that closed them.
 | P17-Q2 | Should unused proficiencies decay? | No | D211 | 6 Dec 2026 |
 | P17-Q3 | Engine limits on trainers and skill books? | No; authored with variables | D211 | 6 Dec 2026 |
 | P17-Q4 | Per-weapon bonuses when dual-wielding? | Yes, for damage: a weapon-gated `physDamage` bonus lands only on that weapon's hits | D211 | 6 Dec 2026 |
+| P18-Q1 | Should Phase 13's `provoke` write a grudge? | Yes; built with Phase 13 | D213 | 6 Dec 2026 |
+| P18-Q2 | Friendly fire as a player difficulty option? | No | D213 | 6 Dec 2026 |
+| P18-Q3 | Faction-level friendly-fire override? | No; universal and per source only | D213 | 6 Dec 2026 |
+| P18-Q4 | Crime and bounty system? | A separate phase, after Phase 20.5 in `ROADMAP.md` | D213 | 6 Dec 2026 |
+| P18-Q5 | `propagateToFaction` on a standing faction drops standing into Hostile? | Yes | D213 | 6 Dec 2026 |
 
 Answers from before the register started are in each phase document and in `DECISIONS_LOG.md`.

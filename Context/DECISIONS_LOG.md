@@ -387,3 +387,9 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - Struck neutrals gain a grudge, and victims retaliate (closes gap G2).
     - Standing is Phase 12's favor variable, bounded 0–100.
   - *(`PHASE18_DESIGN.md` v1; open: P18-Q1 to Q5)*
+- **D213 — Phase 18's open questions answered.** E, 6 Dec 2026:
+  - **`provoke` writes a grudge,** not a faction swap; `provokedFaction` is removed. Phase 13 is built first, so it builds the resolver's grudge and grid layers, mutual hostility for fighting, and acquisition dropping targets that are no longer hostile. `faction-changed` becomes `stance-changed`.
+  - **No player difficulty option and no faction-level override** for friendly fire: universal and per source only.
+  - **Crime and bounty is a separate phase,** added on top of the current ones. It is placed after Phase 20.5 in the new `ROADMAP.md`, which is created for it.
+  - **`propagateToFaction` on a faction with standing** drops the player's standing into the Hostile band; pacifying lifts it to the next band's minimum.
+  - *(`PHASE18_DESIGN.md` v2; Phase 13 R.3, §3.6b, §6.1 and tests amended; `ROADMAP.md` v1)*

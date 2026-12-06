@@ -40,7 +40,7 @@
 | v3 field | Now |
 |---|---|
 | `NPCSprite.dialogueTreeId`, `hostileDialogueTreeId` | A **`dialogue` component** `{ treeId?, hostileTreeId? }` |
-| `provokable`, `provokedFaction`, `propagateToFaction`, `onProvoked` | A **`provocation` component** |
+| `provokable`, `provokedFaction`, `propagateToFaction`, `onProvoked` | A **`provocation` component**, without `provokedFaction` (D213: provoking writes a grudge) |
 | `Destructible` on props and doodads | A **`destructible` component** on any archetype |
 
 Interacting with an entity that has a `dialogue` component opens its tree; F's `interacted` event still fires for triggers.
@@ -50,6 +50,19 @@ Interacting with an entity that has a `dialogue` component opens its tree; F's `
 `provoke` and `pacify` change the entity's `faction` component. The save records it as a `changed` patch on that placement (F §5.10), which is what Phase 11's `factionOverrides` becomes (Phase 11 §R.3). Propagation writes one patch per affected entity, on whichever maps they are. "Hostile to the player" means the entity's faction regards the player's faction as `hostile` in F's relation matrix.
 
 Actions added here: `open-shop`, `provoke`, `pacify`. Events added here: `dialogue-choice-taken`, `dialogue-node-reached`, `dialogue-ended`, `shop-transaction`, `faction-changed`.
+
+> **Phase 18 v2, D213, 6 Dec 2026: provocation is a grudge, not a faction swap.** This supersedes the faction-patch model above and in §6.
+> - **`provoke`** gives the NPC a **grudge** against the provoker's faction. Its own faction never changes. The grudge is saved in the entity's state (a `changed` patch for placements). `provokedFaction` is removed.
+> - **`pacify`** clears the grudge. A timed pacify holds the grudge aside and restores it when the duration ends.
+> - **`propagateToFaction`** gives every current member of the NPC's faction the same grudge, one patch per entity on whichever maps they are. From Phase 18B, on a faction with standing, it instead drops the player's standing into the Hostile band, and pacifying lifts it to the next band's minimum.
+> - **"Hostile to the player"** means `hostile(npc, player)` from the relation resolver: hostile if either side regards the other as hostile.
+> - **`faction-changed` is renamed `stance-changed`**, raised when an entity gains or loses a grudge.
+> - **Built with this phase,** because it is the first consumer (`PHASE18_DESIGN.md` §3, §4.2, §4.4):
+>   - the resolver's grudge and grid layers;
+>   - mutual hostility for acquisition and click-to-attack;
+>   - acquisition dropping a target that is no longer hostile.
+>
+>   Phase 18 adds struck-neutral grudges, retaliation, `set-relation`, friendly fire per source, and standing.
 
 ### R.4 Schema additions
 
@@ -259,7 +272,7 @@ dialogueTreeId?: UUID;          // used when NOT hostile to the player
 hostileDialogueTreeId?: UUID;   // used when hostile — yield, bribe, surrender (§6.2)
 ```
 
-Which one opens is decided by the runner from the NPC's *current* faction, including any `factionOverrides` from the save. If the relevant slot is empty, interacting does nothing — so a monster with no `hostileDialogueTreeId` simply cannot be talked to mid-fight, which is the correct default.
+Which one opens is decided by the runner from whether the NPC is currently hostile to the player: `hostile(npc, player)`, which includes its grudge (D213). If the relevant slot is empty, interacting does nothing — so a monster with no `hostileDialogueTreeId` simply cannot be talked to mid-fight, which is the correct default.
 
 This is what makes E's answer to §12 Q4 buildable. Yielding and bribing are not new mechanisms; they are choices in the hostile tree, which the player reaches by interacting with an enemy instead of attacking it. And it means the `provoke` choice never needs a "is he already hostile" guard — it lives in the friendly tree, which a hostile NPC never opens.
 
@@ -391,7 +404,7 @@ Phase 8 §7.4 authored the three modes; Phase 11 §6.2 stores the state. Phase 1
 ```ts
 // NPCSprite
 provokable: boolean;                 // default FALSE
-provokedFaction?: FactionId;         // default 'hostile'
+provokedFaction?: FactionId;         // REMOVED (D213) — provoking writes a grudge instead
 propagateToFaction: boolean;         // default FALSE — §6.3
 onProvoked?: TriggerAction[];        // a parting line, a variable, an alarm
 
@@ -611,9 +624,9 @@ Split there because 13A is one deep system with a hard editor, and 13B is three 
 - **★ Replay policies:** `always` reopens; `once` refuses after completion; `entry-controlled` reopens at a different entry as flags change.
 - **★ Widened actions:** a single choice sets a variable, grants an item, and advances a counter — all three land, in order.
 - **Shops:** an accepted currency prices normally; a rejected one is disabled with the authored refusal text; a devalued one prices at its override. `finite` depletes and disables at zero; `restocking` refills after elapsed play; `infinite` writes no save state. Selling pays `sellRateMultiplier`; a shop with `buysCategories` refuses out-of-category items; `sellRateMultiplier >= 1.0` warns in the editor.
-- **★ Provoke:** flips the entity's faction, writes `factionOverrides`, survives reload, and triggers acquisition with no combat-specific code path. A non-`provokable` NPC cannot be provoked by any route.
-- **★ Pacify, three routes:** a yield choice, a bribe choice, and a skill effect each remove the override and survive reload. A timed `pacify` reverts to hostile when `durationMs` expires. Pacifying an unprovoked NPC is a no-op rather than an error.
-- **Propagation:** with `propagateToFaction: true`, provoking one guard writes an override for every entity of that faction; pacifying the same NPC reverses the whole group. With it false, exactly one entry is written.
+- **★ Provoke:** gives the entity a grudge against the provoker's faction (its faction unchanged, D213), survives reload, and triggers acquisition with no combat-specific code path. A non-`provokable` NPC cannot be provoked by any route.
+- **★ Pacify, three routes:** a yield choice, a bribe choice, and a skill effect each clear the grudge and survive reload. A timed `pacify` reverts to hostile when `durationMs` expires. Pacifying an unprovoked NPC is a no-op rather than an error.
+- **Propagation:** with `propagateToFaction: true`, provoking one guard gives every entity of that faction the grudge; pacifying the same NPC clears the whole group. With it false, exactly one grudge is written. (From Phase 18B, a faction with standing drops into Hostile instead, D213.)
 - **★ Two trees:** a friendly NPC opens `dialogueTreeId`; the same NPC once provoked opens `hostileDialogueTreeId`; an NPC with no hostile tree cannot be talked to while hostile.
 - **★ Parley requires block:** interacting with a hostile NPC while *not* blocking does nothing; while blocking it opens the hostile tree; stamina continues to drain throughout, and a guard break during parley ends it.
 - **★ Save mid-conversation:** saving during dialogue, reloading, and re-interacting routes to the correct entry point given the flags already set; a `replay: 'once'` tree saved mid-conversation is still completable after reload.
@@ -632,7 +645,7 @@ Split there because 13A is one deep system with a hard editor, and 13B is three 
 - **Dialogue state in the save is two id lists.** Everything else is a Phase 12 variable, so a quest, a door, and a shop can all read the same fact.
 - **The `DialogueRunner` is pure and event-emitting**, with `DialogueView` as the render seam.
 - **Destructibility is a shared trait** on props and doodads, with a state list rather than a boolean, damage through `resolveDamage`, and `requiredTags` as the tool gate.
-- **`provokable` defaults to false.** Provocation writes `factionOverrides`; **`pacify` reverses it** via yield, bribe, or a Phase 10 skill effect. `propagateToFaction` (default false) decides duel versus town.
+- **`provokable` defaults to false.** Provocation writes a grudge (D213); **`pacify` clears it** via yield, bribe, or a Phase 10 skill effect. `propagateToFaction` (default false) decides duel versus town.
 - **Two dialogue slots per NPC** — a friendly tree and a hostile tree. Which opens is decided by current faction, which is what makes yield and bribe ordinary dialogue rather than new mechanisms.
 - **Parley is block-then-interact** (§6.2b). Blocking already costs stamina, cuts movement, and forbids attacking, so the vulnerability is paid for by a mechanic that already exists. Costs a turn in turn-based combat.
 - **Yield and bribe are authored conditions, not a hidden curve.** Visible, debuggable, and explainable to the player. The curve arrives with faction standing (§6.5).
