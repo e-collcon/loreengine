@@ -406,3 +406,10 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Audio never touches the simulation.**
   - **Phase 11** §9's volume names were annotated to F's (X2).
   - *(`PHASE19_DESIGN.md` v1; open: P19-Q1 to Q5)*
+- **D215 — Phase 19's open questions answered.** E, 6 Dec 2026:
+  - **Loudness:** measured at import (ITU-R BS.1770) and evened out to a project target, ±12 dB at most.
+  - **Intro-then-loop music:** not now.
+  - **Footsteps:** everyone within range; if cheap, the range scales with a skill. It is cheap, so `ProjectSettings.hearing` scales footstep range with one authored proficiency or attribute (Perception, Detection), capped.
+  - **Base music:** resumes after combat within 2 minutes.
+  - **Captions like Half-Life 2:** one setting (off, subtitles, closed captions; default subtitles); a bottom-center caption box of up to 4 lines; speaker colors; bracketed sound captions; no repeats within a window.
+  - *(`PHASE19_DESIGN.md` v2)*

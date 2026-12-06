@@ -1,6 +1,6 @@
-# Phase 19 — Audio · Technical Design (v1)
+# Phase 19 — Audio · Technical Design (v2)
 
-**Status:** v1 — design (no code yet). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the mixer in `packages/audio`, and the designs of Phases 6–18. Uses Roadmap v0 numbering; `ROADMAP_v0.md` calls this phase "Audio Playback".
+**Status:** v2 — design (no code yet). Every open question answered (D215). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the mixer in `packages/audio`, and the designs of Phases 6–18. Uses Roadmap v0 numbering; `ROADMAP_v0.md` calls this phase "Audio Playback".
 
 **Depends on:**
 - **F:** §6.9 feedback and presentation events, §6.10 the mixer, the animator's clip cues, regions.
@@ -27,6 +27,7 @@ All of them are built before this phase.
 
 | | Change | Why |
 | --- | --- | --- |
+| v2 | Q1–Q5 answered. Loudness is measured at import and evened out (§4.6). Footstep hearing range can scale with an authored proficiency or attribute, such as Perception (§6). Base music resumes within 2 minutes. Captions work like Half-Life 2's closed captions: one setting (off, subtitles, full captions), a caption box, speaker colors, sound captions in brackets, no repeats (§8). No intro-then-loop music. | E's answers, 6 Dec 2026 (§0.4) |
 | v1 | First design. Mixer v2 with five buses, priority voices, positional sound, streamed music and a decoded-sound budget. Sound definitions with variation. Engine UI cues. Terrain footsteps from clip cues. Layered ambience with emitters and interior muffling. Region and night music in Phase 16's music owner. Dialogue voice, barks and subtitles. An audit of every phase's audio needs (§2). | E, 6 Dec 2026: "generate Phase 19 design… note everything that would require audio in the following phases… and anticipate them" |
 
 ---
@@ -72,6 +73,16 @@ F absorbed most of Roadmap v0's Phase 19. Verified in `packages/audio/src/mixer.
 | 5 | Phase 15's `interior` flag already changes cutaway, light, fast travel, weather and the area map. | Audio becomes one more reader: outdoor sound is muffled inside (§7.3). |
 | 6 | **Cross-document inconsistency X2:** Phase 11 §9 lists `volumes: { master; music; sfx }` "reserved, no-op mixer", while F's `PlayerPrefs.volumes` is `{ master; music; effects }` and live (Phase 11 R.5). | Phase 11 is annotated to F's names (§18). This phase adds three more buses. |
 
+### 0.4 E's decisions (6 Dec 2026, v1's open questions)
+
+| Question | E's decision | What it means here |
+| --- | --- | --- |
+| Q1 Even out loudness at import | **Yes.** | §4.6 |
+| Q2 Intro-then-loop music | **Not now.** | Loops baked into one file (§3). |
+| Q3 Whose footsteps are heard | **Everyone within range. If cheap, tie the range to a skill such as Perception or Detection.** | Cheap: the client already reads the player's proficiency levels and attributes, so the range scales with one authored proficiency or attribute (§6). |
+| Q4 Map music resumes after combat | **Yes, within 2 minutes.** | §7.4, unchanged. |
+| Q5 Sound captions | **Yes, like Half-Life 2's closed captions.** | §8 |
+
 ---
 
 ## 1. Goal
@@ -100,7 +111,7 @@ E asked for every audio need in the roadmap, anticipated. **Built** means this p
 | 10 Spells | Cast windup, impact, a projectile's hum in flight | Windup and impact feedback; **a projectile carries a looping emitter** (§7.2; amendment) |
 | 11 Shell | Menus, the title screen, saving, Options | UI cues `menu-open`, `menu-close`, `hover`, `confirm`, `cancel`, `error`, `save`; `titleMusic`; Options gains three sliders and three toggles (§8) |
 | 12 Variables | `fire-event` sounds | Authored with `play-sfx` |
-| 13 Dialogue, shops | A line advancing; buying and selling; voiced lines; speaker blips | `dialogue-advance`, `shop-buy`, `shop-sell`; **dialogue voice and blips** (§7.5) |
+| 13 Dialogue, shops | A line advancing; buying and selling; voiced lines; speaker blips | `dialogue-advance`, `shop-buy`, `shop-sell`; **dialogue voice and blips** (§7.5); captions (§8.1) |
 | 13.5 Quests | Started, completed, failed | `quest-started`, `quest-completed`, `quest-failed`: stingers on the music bus (§4.2) |
 | 14 Clock | Day and night | **Night music and night ambience**, crossfaded at dawn and dusk (§7.1, §7.4) |
 | 15 World map | Travel, discovery, interiors | `travel`, `map-discovered`; **interior muffling** (§7.3) |
@@ -160,7 +171,7 @@ interface SoundDef {                       // Project.sounds — NEW, at most 1,
   priority: number;                        // 0..255; higher survives voice stealing
   maxInstances: number;                    // copies playing at once; default 4
   minIntervalMs: number;                   // a restart within this is dropped; default 30
-  caption?: string;                        // shown when the player turns sound captions on (§8)
+  caption?: { text: string; color?: string; lengthMs?: number; noRepeatMs?: number };   // §8.1
 }
 
 /** Everywhere a sound is chosen. The asset form is F's shape, kept as shorthand. */
@@ -212,6 +223,14 @@ master ─┬─ music ──── sting        (stingers duck the music track 
   - when the client pauses or a menu opens, world buses (`effects`, `ambience`, `voice`) fall to −18 dB over 200 ms, and return when it closes;
   - `music` and `ui` continue.
 - **A hidden tab** suspends the audio context; it resumes when the tab is visible again.
+
+### 4.6 Loudness, evened out at import (E, Q1)
+
+- **Measuring.** When an audio asset is imported, the editor decodes it once offline and measures its integrated loudness: K-weighted and gated, per ITU-R BS.1770. That is two biquad filters and a gated mean square. The result is stored on the asset: `AssetRef.loudness` (LUFS, new optional field).
+- **Applying.** The mixer gives every sound and stream a normalization gain of `settings.audio.loudnessTarget − loudness`, clamped to ±12 dB, before the sound's own `volume`.
+  - `loudnessTarget` defaults to −18 LUFS.
+  - A quiet footstep recording and a loud explosion recording now start level; `volume` and the bus sliders are left for artistic balance.
+- **Assets imported before this phase** have no measurement and get no correction. The editor offers "Measure loudness" over all of them at once.
 
 ---
 
@@ -282,7 +301,24 @@ ComponentData.footsteps?: { variant: string }       // NEW: 'boots' (default), '
 sound = terrain.footsteps[entity.variant] ?? terrain.footsteps.default ?? settings.defaultFootstep
 ```
 
-- **Who is heard:** only entities within **8 hexes** of the listener, at most 6 footsteps playing at once, at priority 16, the lowest. A crowd of feet never crowds out a sword.
+- **Who is heard (E, Q3):** everyone within the player's **hearing range**, at most 6 footsteps playing at once, nearest first, at priority 16, the lowest. A crowd of feet never crowds out a sword.
+- **The hearing range** is authored, and can grow with a skill:
+
+  ```ts
+  ProjectSettings.hearing: {                         // NEW
+    baseHexes: number;                               // default 8
+    maxHexes: number;                                // default 20
+    scaling?: {
+      by: { proficiencyId: Id<'proficiency'> } | { attributeId: Id<'attribute'> };   // Perception, Detection…
+      hexesPerPoint: number;                         // + this many hexes per level or attribute point
+    };
+  }
+  range = clamp(baseHexes + points × hexesPerPoint, 0, maxHexes)
+  ```
+
+  - **Where the points come from.** The client reads the player's level in a Phase 17 proficiency, or the player's effective attribute from Phase 6, from the same view the Character screen uses. That is one lookup per frame, so it is cheap.
+  - **Attenuation.** A footstep fades from full at 1 hex to silence at the edge of the range, so a perceptive player hears distant steps faintly rather than loudly.
+  - **Effect on play.** It changes what the player hears and nothing in the simulation. An enemy's footsteps are information, never a mechanic.
 - **Airborne entities** are silent, which covers scripted jumps.
 - **Phase 21** adds swimming and flying as variants keyed by movement mode, and mounts by their own variant. No new mechanism.
 
@@ -380,37 +416,60 @@ The combat and encounter rows of Phase 16 §5.6 are unchanged; this is one more 
 **Dialogue lines** (Phase 13):
 ```ts
 DialogueNode.voice?: SoundRef               // NEW: a voiced line, on the voice bus, non-spatial
-ComponentData.voiceBlip?: SoundRef          // NEW: a speaker's short "hm" when a node has no voice line
+ComponentData.voice?: {                     // NEW: how a character sounds and is captioned
+  blip?: SoundRef;                          //   a short "hm" when a node has no voice line
+  captionName?: string;                     //   default: the archetype's name
+  captionColor?: string;                    //   '#rrggbb'; default white
+}
 ```
 - A voiced line starts when its node shows and stops when the player advances.
 - Music and ambience duck under it (§4.2).
-- The subtitle is the node's text, already on screen.
+- The dialogue window already shows the node's text, so it gets no caption.
 
 **Barks** (companions, guards, enemies):
 ```ts
 | { type: 'speak'; who: EntityMatch; sound: SoundRef; subtitle?: string; cooldownMs: number }   // NEW action
 ```
 - The line plays positionally from the speaker, on the voice bus.
-- A subtitle shows above the speaker, or at the screen edge when the speaker is off screen.
+- Its `subtitle` goes to the caption box (§8) as "Name: text" in the speaker's color, whether or not the speaker is on screen.
 - A per-speaker cooldown stops a guard from shouting every tick.
-- The voice pool of 2 means a third line waits for neither: it is dropped, and the subtitle still shows.
+- The voice pool of 2 means a third line waits for neither: it is dropped, and its caption still shows.
 
 **Localization (Phase 24).** All voice goes through `SoundRef`. Phase 24 swaps a `SoundDef`'s clips by locale in one place.
 
 ---
 
-## 8. Player options (19A, in Phase 11's Options)
+## 8. Captions and player options (19A, in Phase 11's Options)
+
+### 8.1 Captions, as Half-Life 2 does them (E, Q5)
 
 ```ts
 PlayerPrefs.volumes: { master; music; effects; ambience; ui; voice }   // three added, defaulting to effects
 PlayerPrefs.audio: {                                                   // NEW
-  subtitles: boolean;      // default true: voice lines and barks
-  captions: boolean;       // default false: a SoundDef's caption appears for 2 s when it plays nearby
-  mono: boolean;           // default false: a channel merge at the master bus
+  captions: 'off' | 'subtitles' | 'closed-captions';   // default 'subtitles'
+  mono: boolean;                                       // default false: a channel merge at the master bus
+}
+
+SoundDef.caption?: {                       // NEW shape (replaces the plain string)
+  text: string;                            // 'Alarm bell'; shown in brackets as [Alarm bell]
+  color?: string;                          // '#rrggbb'; default a neutral gray
+  lengthMs?: number;                       // how long it shows; default the clip's length
+  noRepeatMs?: number;                     // the same caption again within this is not shown; default 2000
 }
 ```
 
-Captions name the sound and its side ("[Alarm bell, left]"), so a player who cannot hear it can still act on it.
+**One setting, three levels,** like Half-Life 2's closed captions and subtitles:
+- **`off`:** nothing.
+- **`subtitles`:** speech only. `speak` lines show as "Name: text" in the speaker's color.
+- **`closed-captions`:** speech, plus every sound that has a caption, as "[Alarm bell]" in the caption's color.
+
+**The caption box:**
+- **Place:** bottom center of the screen, over the HUD but under menus, on a translucent panel.
+- **Lines:** at most 4. A new line pushes the oldest out.
+- **How long a line stays:** its sound's length, or `lengthMs`, plus 0.5 s of linger.
+- **No repeats:** the same caption text within its `noRepeatMs` is not added again, so ten arrows make one "[Arrow impact]".
+- **Only sounds that play:** a sound culled for distance gets no caption. A sound that started and was later stolen keeps its caption to the end.
+- **Authoring:** a caption is written once on the `SoundDef`. Authors caption only what matters, such as alarms, roars, footsteps behind you and a door unlocking, as Half-Life 2 did.
 
 ---
 
@@ -423,8 +482,10 @@ Captions name the sound and its side ("[Alarm bell, left]"), so a player who can
 | `ClipDef.cues` footstep variant; `TerrainDef.footsteps`; `ComponentData.footsteps` | F §4.5 | 19A |
 | `AmbienceDef`, `Project.ambiences`; `MapDef.ambienceId`, `bgmNight`; `RegionDef.ambienceId`, `music` | F §4.5 | 19B |
 | `ComponentData.soundEmitter`; `set-sound-emitter` | F §4.5 | 19B |
-| `DialogueNode.voice`; `ComponentData.voiceBlip`; `speak` | Phase 13; F §4.5 | 19B |
-| `PlayerPrefs.volumes` (three more), `PlayerPrefs.audio` | F prefs | 19A |
+| `DialogueNode.voice`; `ComponentData.voice`; `speak` | Phase 13; F §4.5 | 19B |
+| `PlayerPrefs.volumes` (three more), `PlayerPrefs.audio`; `SoundDef.caption` | F prefs; F §4.5 | 19A |
+| `AssetRef.loudness`; `ProjectSettings.audio.loudnessTarget` | F §4.5 | 19A |
+| `ProjectSettings.hearing` | F §4.5 | 19A |
 
 All are minor, additive schema revisions (L3), behind the E-gated hot file (L4). **Nothing is saved except emitter `enabled`.** Audio is presentation. Phase 16's saved music layer already covers the music.
 
@@ -446,12 +507,16 @@ All are minor, additive schema revisions (L3), behind the E-gated hot file (L4).
 - `activeHours` outside 0..23.
 - A `uiSounds` key that is not a known cue.
 - A `bgmNight` or region music that is not audio.
+- A caption or speaker color that is not `#rrggbb`; caption `text` empty.
+- `hearing`: `baseHexes` < 0, `maxHexes` < `baseHexes`, a `scaling` source that does not exist, `hexesPerPoint` < 0.
+- `loudnessTarget` outside −40..−6 LUFS.
 
 **Lint warnings:**
 - Music or ambience over 20 seconds stored as uncompressed WAV, or any audio asset over 10 MB. Compressed formats keep a game small.
 - A `SoundDef` never referenced.
 - A footstep cue on a clip whose archetype stands on terrains with no footsteps and no project default.
 - A region ambience or music on a region nobody can enter.
+- An audio asset with no `loudness` measurement (offers "Measure loudness").
 
 **Preload.** `soundsForMap` (F) gains:
 - the map's `SoundDef` clips from feedback, emitters, footsteps of its terrains, sprinkles, `play-sfx` in its triggers;
@@ -472,7 +537,15 @@ All are minor, additive schema revisions (L3), behind the E-gated hot file (L4).
 
 **Playtest audio overlay:** active voices by pool, culled and skipped counts, decoded megabytes against the budget, live streams, and emitter radii on the map.
 
-**Player:** Options gains the three volume sliders and the three toggles of §8.
+**Player:**
+- Options gains the three volume sliders, the captions setting (off, subtitles, closed captions) and mono.
+- The caption box of §8.1.
+
+**Editor additions for v2:**
+- Each sound's caption fields with a live preview of the box.
+- Speaker caption name and color on the archetype's `voice` section.
+- The hearing settings with a range preview ring around the player in playtest.
+- Measured loudness shown on each audio asset.
 
 ## 13. Resource budgets
 
@@ -498,6 +571,8 @@ A fixture exercising every rule:
 - **Music:** a village district with region music and night music.
 - **Voice:** a voiced dialogue node, and a guard who barks with `speak`.
 - **UI:** every UI cue mapped to a tone.
+- **Hearing:** a Perception proficiency, trained by script, scales hearing by 0.5 hexes per level (base 8, max 20).
+- **Captions:** captions on the alarm bell, the wolf howl and the guard's bark, with the guard's speaker color.
 
 Test audio is generated tones and noise, so the fixture ships no licensed audio. The memory test of §16.1 uses a long generated track to stand in for music.
 
@@ -505,8 +580,8 @@ Test audio is generated tones and noise, so the fixture ships no licensed audio.
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **19A Playback core** | `SoundDef` and `SoundRef`; buses and preferences; pools, priority, limits; positional voices and the listener; streaming and the decoded budget; pause, menus, hidden tab; `play-sfx { at }`; UI cues and their raises in Phases 8–18; footsteps; `guardBreak`; the Sounds database; the audio overlay; Options; tests | Every existing sound gets better at once; nothing needs new content to work |
-| **19B World audio** | Ambience defs and layers; emitters and `set-sound-emitter`; interior and knockout muffling; region and night music in Phase 16's `Music`; `titleMusic`; dialogue voice, blips, `speak`, subtitles and captions; the remaining editor forms; Emberfall's audio; tests | Builds on 19A's buses, pools and streaming |
+| **19A Playback core** | `SoundDef` and `SoundRef`; buses and preferences; pools, priority, limits; positional voices and the listener; streaming and the decoded budget; loudness measured at import and applied; pause, menus, hidden tab; `play-sfx { at }`; UI cues and their raises in Phases 8–18; footsteps and the hearing range; the caption box and modes; `guardBreak`; the Sounds database; the audio overlay; Options; tests | Every existing sound gets better at once; nothing needs new content to work |
+| **19B World audio** | Ambience defs and layers; emitters and `set-sound-emitter`; interior and knockout muffling; region and night music in Phase 16's `Music`; `titleMusic`; dialogue voice, the `voice` component, `speak` and its captions; the remaining editor forms; Emberfall's audio; tests | Builds on 19A's buses, pools and streaming |
 
 ## 16. Testing
 
@@ -522,6 +597,7 @@ All mixer tests use the fake `AudioContextLike` F's tests already use. A short b
    - A sword hit at 1, 10 and 25 hexes plays at the gains of §5.1, and is culled at 25 with `outer` 20.
    - A sound left of the player pans left.
    - The footsteps of a goat on stone use the `hooves` clip.
+   - With Perception 0 the player hears footsteps out to 8 hexes; at Perception 10, out to 13; never beyond 20.
    - With 24 world voices busy, a priority-200 roar steals a footstep and a priority-10 sound is not started.
 3. **★ Never in the simulation** (19A, 19B). An Emberfall replay with audio on, with audio off, and with every jitter at its maximum produces the same runtime state hash on every tick.
 4. **★ The world sounds right** (19B).
@@ -530,6 +606,12 @@ All mixer tests use the fake `AudioContextLike` F's tests already use. A short b
    - The forge falls silent at 18:00.
    - A fight interrupts the village music; it resumes where it left off after `combat-ended` within 2 minutes.
    - A voiced line ducks music by 6 dB and stops when the player advances.
+5. **★ Captions like Half-Life 2** (19A, 19B).
+   - In `subtitles` mode the guard's bark shows as "Guard: Halt!" in his color, and the alarm bell shows nothing.
+   - In `closed-captions` mode the bell also shows "[Alarm bell]".
+   - Ten arrow impacts in one second show one "[Arrow impact]".
+   - A fifth line pushes out the oldest.
+   - A culled sound shows nothing.
 
 ### 16.2 Behavior tests
 
@@ -541,7 +623,10 @@ All mixer tests use the fake `AudioContextLike` F's tests already use. A short b
 - **Emitters:** in and out of range; intermittent timing within `everyMs`; `set-sound-emitter` survives a save.
 - **Ambience:** region over map; layer intensity scales volume (tested by setting `crowd` and `weather` directly).
 - **Barks:** a `speak` cooldown per speaker; a third simultaneous line is dropped but its subtitle shows.
-- **Captions and mono** behave as §8 says.
+- **Captions:** each mode of §8.1; linger and `lengthMs`; `noRepeatMs`; a dropped bark still captioned; dialogue-window lines not captioned.
+- **Mono** behaves as §8.1 says.
+- **Loudness:** a −30 LUFS and a −10 LUFS test tone play at the same level after normalization; the ±12 dB clamp holds; an unmeasured asset gets no correction.
+- **Hearing:** an attribute-scaled range reads Phase 6's effective attribute; a missing scaling source fails validation.
 - **Preload:** the extended set of §11.
 - **Validation and lint:** one test per rule in §11.
 
@@ -566,7 +651,10 @@ Every field in §9 gets a reader and a test id, `19A.*` or `19B.*`, in `schema/s
 - Emitters are a component that follows its entity.
 - Interiors and knockouts muffle with one low-pass.
 - Region and night music are inputs to Phase 16's `Music`; base tracks resume within 2 minutes.
-- Voice: dialogue lines, speaker blips, `speak` barks, subtitles on by default, captions and mono optional.
+- Voice: dialogue lines, speaker blips, `speak` barks.
+- Captions follow Half-Life 2: one setting (off, subtitles, closed captions; default subtitles), a bottom-center box of up to 4 lines, speaker colors, bracketed sound captions, no repeats within a window, captions only for sounds that play.
+- Loudness is measured at import (BS.1770) and evened out to a project target, ±12 dB at most.
+- Footsteps are heard out to a hearing range that can scale with an authored proficiency or attribute, capped. No intro-then-loop music.
 
 ## 18. Amendments this requires elsewhere
 
@@ -579,7 +667,7 @@ Every field in §9 gets a reader and a test id, `19A.*` or `19B.*`, in `schema/s
 | Phase 16 | §5.6 | A note: region and night music become inputs to `Music` (Phase 19 §7.4). |
 | `ROADMAP.md` | Phase 19 row | Designed, v1; effort Extra High, two chunks. |
 | `ROADMAP_GAP.md` | Phase 19; X2 | This phase's questions; X2 resolved. |
-| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | — | D214; status row; folder index. |
+| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | — | D214 (v1) and D215 (v2); status row; folder index. |
 
 **Outstanding**, to apply when the code lands:
 
@@ -590,7 +678,8 @@ Every field in §9 gets a reader and a test id, `19A.*` or `19B.*`, in `schema/s
 | Phases 8, 11, 13, 13.5, 15, 17, 18 | Each raises its UI cues (§5.4): one presentation raise per cue | With 19A |
 | Phase 7 R.7 | `combatFeedback.guardBreak` | With 19A |
 | Phase 10 | A projectile may carry a `soundEmitter`, which follows it in flight | With 19B |
-| Phase 13 | `DialogueNode.voice`; the speaker's `voiceBlip` | With 19B |
+| Phase 13 | `DialogueNode.voice`; the speaker's `voice` component | With 19B |
+| F P5 asset import | Measures and stores `AssetRef.loudness`; "Measure loudness" for older assets | With 19A |
 | Phase 16 §5.6 | Region and night inputs to `Music`; base-track resume | With 19B |
 | Phase 20 | Sets the `crowd` ambience layer; toggles emitters from schedules | Phase 20's design |
 | Phase 20.5, Crime & Bounty | Barks through `speak` | Their designs |
@@ -599,12 +688,16 @@ Every field in §9 gets a reader and a test id, `19A.*` or `19B.*`, in `schema/s
 | Phase 24 | Per-locale clips on `SoundDef` | Phase 24's design |
 | Phase 30 | Lower budgets and voice caps on phones | Phase 30's design |
 
-## 19. Open questions
+## 19. Questions
 
-| # | Question | My lean |
+All of v1's questions are answered (D215, §0.4).
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Should the editor measure each sound's loudness at import and even them out automatically? | **Yes, in 19A.** One decode at import measures it; the mixer applies a gain to a common target, so a quiet footstep and a loud explosion sit right without hand-tuning every file. |
-| Q2 | Intro-then-loop music, a separate intro played once before the loop? | **Not now.** Authors bake loops into one file; an intro needs sample-accurate joins that media elements do not promise. |
-| Q3 | NPC footsteps, or the player's only? | **Everyone within 8 hexes, capped at 6.** Hearing an enemy walk up behind you is part of an action game. |
-| Q4 | When combat ends, should the map's music resume where it stopped? | **Yes, within 2 minutes;** after that it starts over. Combat and boss tracks always start from the top. |
-| Q5 | Captions for sounds, beyond subtitles for speech? | **Yes, optional, off by default.** Authors write a caption only for sounds that matter, such as alarms and roars. |
+| Q1 | Even out loudness at import? | **Yes** (§4.6). |
+| Q2 | Intro-then-loop music? | **Not now.** |
+| Q3 | Whose footsteps are heard? | **Everyone within the hearing range,** which can scale with a skill such as Perception (§6). |
+| Q4 | Base music resumes after combat? | **Yes, within 2 minutes** (§7.4). |
+| Q5 | Sound captions? | **Yes, like Half-Life 2's closed captions** (§8.1). |
+
+Nothing outstanding for E in this document.
