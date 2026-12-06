@@ -373,3 +373,17 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Trainer and book limits:** no engine rules; authored with variables.
   - **Per-weapon bonuses when dual-wielding:** yes, if cheap. Cheap for damage: a weapon-gated `physDamage` bonus is added to that weapon's own hit, like `baseDamage`. Other weapon-gated bonuses stay entity-wide.
   - *(`PHASE17_DESIGN.md` v2; Phase 7 R.5 and Phase 11 §8 amended)*
+
+## Phase 18 design (6 Dec 2026, Claudia)
+
+- **D212 — Phase 18: relations that change in play, friendly fire per source, standing that drives hostility, prices and surrender.** E, 6 Dec 2026:
+  - **Friendly fire:** a universal toggle plus per-source toggles. Weapons, creature attacks and damaging items carry `friendlyFire: 'on' | 'off'`, and the most specific wins. **Spells follow their targeting** (`affects`): a fireball aimed at enemies never hurts allies, and the universal toggle does not apply to spells.
+  - **Standing drives:** hostility by band (opt-in per faction), shop buy prices (never below any sell rate), and yield and bribe odds on the level-gap curve.
+  - **Standing moves on:** authored deeds, harming members, and rival spillover on gains. No decay.
+  - **Harm counts only if witnessed:** by the surviving victim, or by a member who can see the player at that moment.
+  - **Claudia's design calls, open to E's veto:**
+    - Relations resolve in three layers: grudge, standing band, then the runtime grid.
+    - Hostility is mutual for fighting.
+    - Struck neutrals gain a grudge, and victims retaliate (closes gap G2).
+    - Standing is Phase 12's favor variable, bounded 0–100.
+  - *(`PHASE18_DESIGN.md` v1; open: P18-Q1 to Q5)*
