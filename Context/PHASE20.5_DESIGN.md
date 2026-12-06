@@ -594,9 +594,9 @@ Each chunk passes F §9.6's gates.
 | Document | Section | Change |
 | --- | --- | --- |
 | `ROADMAP.md` | Phase 20.5 row; numbering; §4 | Phase 20.5 designed (v1), three chunks. Hirelings listed as later, unplaced work. Crime & Bounty is 20.18 and Perk Trees 20.19, version-style (D218). Phase 19's row corrected from v1 to v2. |
-| `ROADMAP_GAP.md` | Phase 20.5; §4.1; §5 | This phase's seven questions; gap G8 (hirelings); coverage row. |
+| `ROADMAP_GAP.md` | Phase 20.5; §4.1; §5; §6 | This phase's seven questions, closed in v2; gap G8 (hirelings); coverage row. |
 | Phases 17–20 | Forward references | Crime & Bounty and Perk Trees renamed to 20.18 and 20.19 (D218). |
-| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | — | D218, D219; status row; folder index. |
+| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | — | D218, D219, D220; status row; folder index. |
 
 **Outstanding**, to apply when the code lands:
 
