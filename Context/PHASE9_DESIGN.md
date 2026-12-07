@@ -371,7 +371,8 @@ Monsters can have several named attacks. The Phase 4/5 behavior-machine "attack"
 
 ```ts
 interface ProgressionRules {
-  mode: 'general' | 'tea';            // project-wide toggle — reserved now so no future migration is needed
+  // mode: 'general' | 'tea' — REMOVED (Phase 17 v1, D210). Nothing would read it before Phase 17,
+  // which adds `levelExp`, `proficiencyCurve` and `proficiencyLabel` instead (additive). See PHASE17_DESIGN.md §4.1.
   expCurveBase: number;                // EXP required for level 2
   expCurveGrowth: number;              // multiplicative growth per level
   attributePointsPerLevel: number;     // default 1
@@ -386,6 +387,8 @@ unspentPoints: number;
 On an enemy's death: roll `LootTable`, then **spawn a `PickupEntity` per drop at the corpse's position — or resolve straight to the wallet and inventory when `autoCollect` is true** (Phase 8 §7.5). Combat drops carry `despawnAfterMs` and `sourceKind: 'dropped'`, and auto-collect on despawn rather than vanishing, so the player never silently loses money. Then award `expReward` to the player, check the curve for a level-up, and on level-up grant `attributePointsPerLevel` to `unspentPoints`. The **backend** method `allocatePoint(attribute)` — decrement `unspentPoints`, increment the attribute, invalidate the effective-stats cache — is built now, matching the pattern already used for Phase 7's paper-doll and Phase 8's inventory panel: **backend now, UI in Phase 11's Character screen.**
 
 ### 7.2 TEA — confirmed out of scope, and exactly why
+
+> *(Phase 17 v1, 6 Dec 2026: TEA is designed in `PHASE17_DESIGN.md` as **proficiencies**. Each blocker below is answered there (§0.2, §5.3). Dodge exists in F; weapon and armor types are authored `tags`; there is no jump input (F Q7); `school` comes from Phase 10. Kills and proficiencies both feed the character level (D210).)*
 
 Each of the six triggers E described maps to something that either doesn't exist yet or is explicitly blocked on a later phase:
 

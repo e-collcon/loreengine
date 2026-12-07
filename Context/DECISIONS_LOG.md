@@ -357,3 +357,19 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Turn-based combat and arena staging:** later, not now. LoreEngine focuses on action RPG. No phase is placed; turn-based parts of other phase documents are skipped when those phases are built.
   - **Combat indicator:** none. Combat music plays while combat is active, from a project setting with a per-map override; either can be turned off.
   - *(`PHASE16_DESIGN.md` v2; amendments applied to Phase 9 R.4 and Phase 11 §7.1)*
+
+## Phase 17 design (6 Dec 2026, Claudia)
+
+- **D210 — Phase 17 (TEA) is authored proficiencies trained by real use.** E, 6 Dec 2026, answering four questions:
+  - **Character level:** kills and proficiency growth both feed it. Each game sets the mix with `levelExp.fromKills` and `levelExp.fromProficiency`, so Skyrim's model and separate tracks are settings. Phase 9's reserved `mode` toggle is removed.
+  - **What a level does:** authored stat bonuses and unlock actions (milestones). **Perk trees are a separate phase**, unplaced; nothing is reserved for them.
+  - **Mixed armor:** trains split by each type's share of worn armor, weighted by `physDef`.
+  - **Grinding:** real use only, with no rate cap: hostile counterparts, effects that did something, support magic only in combat.
+  - **Naming (Claudia):** the engine word is "proficiency", because Phase 10 owns "skill". Players see `proficiencyLabel`, "Skills" by default.
+  - *(`PHASE17_DESIGN.md` v1; Phase 9 §7.1 and §7.2 amended)*
+- **D211 — Phase 17's open questions answered.** E, 6 Dec 2026:
+  - **Starting proficiencies at character creation:** yes, if cheap. It is: Phase 11's attribute allocation control is reused for an optional proficiency step (`allowProficiencyAllocation`, `proficiencyPoints`, `proficiencyPointCap`). Milestones at or below starting levels now run once when a new game begins, so bought levels unlock what they should.
+  - **Decay:** no.
+  - **Trainer and book limits:** no engine rules; authored with variables.
+  - **Per-weapon bonuses when dual-wielding:** yes, if cheap. Cheap for damage: a weapon-gated `physDamage` bonus is added to that weapon's own hit, like `baseDamage`. Other weapon-gated bonuses stay entity-wide.
+  - *(`PHASE17_DESIGN.md` v2; Phase 7 R.5 and Phase 11 §8 amended)*

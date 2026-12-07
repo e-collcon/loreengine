@@ -24,7 +24,7 @@ Everything a new session (any Claudia, Lexie, or a fresh agent) needs to get up 
 
 | File | What it is |
 |---|---|
-| `PHASE6_DESIGN.md` … `PHASE16_DESIGN.md` | Later phases (stats, items, loadouts, enemies, abilities, saves and title screen, and on). Context only until a phase is started; each has a §R Reconciliation section that supersedes older text. |
+| `PHASE6_DESIGN.md` … `PHASE17_DESIGN.md` | Later phases (stats, items, loadouts, enemies, abilities, saves and title screen, and on). Context only until a phase is started; each has a §R Reconciliation section that supersedes older text. |
 
 ## 4. History (why things are the way they are)
 
