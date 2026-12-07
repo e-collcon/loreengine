@@ -15,7 +15,7 @@ All of them are built before this phase.
 **Blocks** (each has an audio need this phase prepares for; see §2):
 - Phase 20: NPC schedules and crowds.
 - Phase 20.5: companions.
-- Crime & Bounty.
+- Phase 20.18: Crime & Bounty.
 - Phase 21: traversal and mounts.
 - Phase 22: weather.
 - Phase 24: localization.
@@ -126,7 +126,7 @@ E asked for every audio need in the roadmap, anticipated. **Built** means this p
 | 20 Schedules | The smithy's hammering only while the smith works | Emitters with `activeHours` and `set-sound-emitter` (§7.2) | Toggles emitters from schedule states |
 | 20 Crowds | Market walla that grows with the crowd | **Ambience layers with intensity** (§7.1): layer `crowd` | Sets the `crowd` layer's intensity from agent density near the listener |
 | 20.5 Companions | Barks in combat and travel; speaking up in other conversations | `speak` with subtitles and per-speaker cooldown; dialogue voice (§7.5) | Authors barks on companion events |
-| Crime & Bounty | Guards shouting; alarm bells | `speak`; positional `play-sfx { at }`; emitters | Authors the shouts and bells |
+| 20.18 Crime & Bounty | Guards shouting; alarm bells | `speak`; positional `play-sfx { at }`; emitters | Authors the shouts and bells |
 | 21 Traversal | Hooves, paws and boots; splashing; wings; cart wheels | Footstep **variants** per archetype and terrain (§6); emitters that follow a moving entity | Adds the `swim` and `fly` footstep cases and mount emitters |
 | 22 Weather | Rain, wind, thunder, muffled indoors | Ambience layer `weather` with intensity; interior muffling applies to it (§7.1, §7.3) | Sets the layer and fires thunder one-shots in step with its lightning flash |
 | 23 Economy | Trading sounds | UI cues `shop-buy` and `shop-sell` | Nothing new |
@@ -682,7 +682,7 @@ Every field in §9 gets a reader and a test id, `19A.*` or `19B.*`, in `schema/s
 | F P5 asset import | Measures and stores `AssetRef.loudness`; "Measure loudness" for older assets | With 19A |
 | Phase 16 §5.6 | Region and night inputs to `Music`; base-track resume | With 19B |
 | Phase 20 | Sets the `crowd` ambience layer; toggles emitters from schedules | Phase 20's design |
-| Phase 20.5, Crime & Bounty | Barks through `speak` | Their designs |
+| Phases 20.5 and 20.18 | Barks through `speak` | Their designs |
 | Phase 21 | `swim` and `fly` footstep variants; mount emitters | Phase 21's design |
 | Phase 22 | Sets the `weather` layer; thunder in step with lightning | Phase 22's design |
 | Phase 24 | Per-locale clips on `SoundDef` | Phase 24's design |

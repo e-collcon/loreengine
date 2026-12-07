@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v9, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v13, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5 and 20.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -23,6 +23,10 @@ The question itself still lives in its phase document. This register points to i
 | v7 | P19-Q1 to Q5 closed (D215). | E, 6 Dec 2026 |
 | v8 | Phase 20 added: six questions. G6 closed: Perk Trees placed before Phase 21 (D216). | `PHASE20_DESIGN.md` v1 |
 | v9 | P20-Q1 to Q6 closed (D217). G7 added: the crowd scripting phase is unplaced. | E, 6 Dec 2026 |
+| v10 | Crime & Bounty is Phase 20.18 and Perk Trees Phase 20.19 (D218). | E, 7 Dec 2026 |
+| v11 | Phase 20.5 added: seven questions. G8 added: hirelings are unplaced. | `PHASE20.5_DESIGN.md` v1 |
+| v12 | P20.5-Q1 to Q7 closed (D220), with Baby Mode added to Q7. | E, 7 Dec 2026 |
+| v13 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
 
 ### How to keep it current
 
@@ -39,7 +43,7 @@ The question itself still lives in its phase document. This register points to i
 | --- | --- |
 | Phase questions waiting on E | 9 |
 | Release and art questions waiting on E | 4 |
-| Unowned gaps | 5 |
+| Unowned gaps | 6 |
 | Checks owed before a build | 3 |
 | Cross-document inconsistencies | 1 |
 
@@ -139,9 +143,13 @@ None. All five answered (D215); see §6.
 
 None. All six answered (D217); see §6.
 
-### Phases 20.5–30
+### Phase 20.5 — Companions & Followers (v3)
 
-No LoreEngine design documents yet, so no questions are registered. Phase 19 §2.2 lists the audio each will need, and Phase 20 §2 the routines. Each phase adds its own when it is designed (§5 lists them).
+None. All seven answered (D220); see §6. A mortal companion's pack on death follows **P9-Q4**, still open (Phase 20.5 §7.1).
+
+### Phases 20.18–30
+
+No LoreEngine design documents yet, so no questions are registered. Phase 19 §2.2 lists the audio each will need, Phase 20 §2 the routines, and Phase 20.5 §2 the follower seams. Each phase adds its own when it is designed (§5 lists them).
 
 ---
 
@@ -173,6 +181,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | G5 | **Entity occluders.** An entity that can block movement and sight and be toggled, for doors and gates. F's sight test reads terrain only. | `PHASE15_DESIGN.md` §14, Q1 | Undecided; tied to P15-Q1 | When doors are wanted |
 | ~~G6~~ | ~~**A perk-tree phase.**~~ **Closed:** Perk Trees are placed before Phase 21, as the last phase of Stage 1 (D216). | `PHASE17_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
 | G7 | **A crowd scripting phase.** E (D217): a future phase enables crowd-driven scripts, such as promoting agents to full NPCs by script, or faction-aligned crowds turning hostile together. Phase 20's generic promotion command is the seam; templates carry no faction yet. | `PHASE20_DESIGN.md` §2 | Listed as later work in `ROADMAP.md` §4; not yet placed | When a game wants crowds that react as factions |
+| G8 | **Hirelings.** Paid followers with a contract and wages. E chose companions, escorts, summons and pets for Phase 20.5 and left hirelings out. The follower `kind` list is closed in Phase 20.5, so adding `hireling` is a schema revision with its own rules. | `PHASE20.5_DESIGN.md` §2 | Phase 23 (Economy & Trade), or its own phase | When a game wants mercenaries |
 
 ### 4.2 Checks owed before a build
 
@@ -212,10 +221,10 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 17 Proficiencies (TEA) | v2 | 0 | Depends on C2, C3 |
 | 18 Faction relations, standing, friendly fire | v2 | 0 | Closes G2 |
 | 19 Audio | v2 | 0 | Resolves X2 |
-| 20 NPC schedules and crowds | v2 | 0 | Seams for 20.5, Crime & Bounty, 21–23; G7 |
-| 20.5 Companions | — | — | Not designed |
-| Crime & Bounty (new, after 20.5) | — | — | Not designed; added by D213 |
-| Perk Trees (new, before 21) | — | — | Not designed; placed by D216 |
+| 20 NPC schedules and crowds | v2 | 0 | Seams for 20.5, 20.18, 21–23; G7 |
+| 20.5 Companions and followers | v3 | 0 | Depends on P9-Q4 for mortal companions' packs; G8 |
+| 20.18 Crime & Bounty | — | — | Not designed; added by D213, numbered by D218 |
+| 20.19 Perk Trees | — | — | Not designed; placed by D216, numbered by D218 |
 | 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
 | 22 Weather and seasons | — | — | Not designed |
 | 23 Economy and trade | — | — | Not designed |
@@ -251,5 +260,12 @@ Rows move here when E answers, with the decision that closed them.
 | P20-Q4 | Crowds scatter on violence? | Yes, on by default; crowd scripting is a future phase (G7) | D217 | 6 Dec 2026 |
 | P20-Q5 | Sleeping NPCs in their beds? | Present, with a sleep clip | D217 | 6 Dec 2026 |
 | P20-Q6 | Schedule granularity in the editor? | 30-minute steps; minutes in the data | D217 | 6 Dec 2026 |
+| P20.5-Q1 | A tactical pause? | Yes, on its own key | D220 | 7 Dec 2026 |
+| P20.5-Q2 | Companion kills give the protagonist EXP? | Yes, once per entity | D220 | 7 Dec 2026 |
+| P20.5-Q3 | Companions train by use? | Yes, whichever character acts; not summons, pets or escorts | D220 | 7 Dec 2026 |
+| P20.5-Q4 | Party harm costs standing? | Yes | D220 | 7 Dec 2026 |
+| P20.5-Q5 | How companions level? | With the protagonist's level, plus authored growth | D220 | 7 Dec 2026 |
+| P20.5-Q6 | Control summons and pets? | No | D220 | 7 Dec 2026 |
+| P20.5-Q7 | The protagonist falls with companions standing? | Game over by default, plus a Story Mode toggle (first called Baby Mode, renamed by D221): companions fight on, and the run ends when the whole party is down | D220 | 7 Dec 2026 |
 
 Answers from before the register started are in each phase document and in `DECISIONS_LOG.md`.

@@ -15,7 +15,7 @@ All of them are built before this phase.
 
 **Blocks:**
 - Phase 20.5 (companions are residents that follow).
-- Crime & Bounty (guards on patrol routines).
+- Phase 20.18, Crime & Bounty (guards on patrol routines).
 - Phase 21 (carts and caravans as residents).
 - Phase 22 (weather changes routines and thins crowds).
 - Phase 23 (merchants at their stalls).
@@ -35,7 +35,7 @@ All of them are built before this phase.
 
 ### 0.1 Is this the right phase?
 
-Yes. Roadmap v0's Phase 20 is "NPC Schedules & Crowds": 20A daily schedules, 20B crowds that are "cheap by construction" and can be promoted into real NPCs. Phase 14 called it "the behavior extension Phase 14 was the prerequisite for". As E asked, Perk Trees go in `ROADMAP.md` as the last phase of Stage 1, after Crime & Bounty and before Phase 21 (§16).
+Yes. Roadmap v0's Phase 20 is "NPC Schedules & Crowds": 20A daily schedules, 20B crowds that are "cheap by construction" and can be promoted into real NPCs. Phase 14 called it "the behavior extension Phase 14 was the prerequisite for". As E asked, Perk Trees (now Phase 20.19) go in `ROADMAP.md` as the last phase of Stage 1, after Crime & Bounty (Phase 20.18) and before Phase 21 (§16).
 
 ### 0.2 Findings from source
 
@@ -80,8 +80,8 @@ Every later phase that needs NPCs to keep routines, follow, patrol, react to wea
 | Phase | What it needs from NPC routines or crowds | Seam built here | That phase adds |
 | --- | --- | --- | --- |
 | 20.5 Companions | A follower who crosses maps, waits, rejoins | Residents (§6) and activity overrides (§5.6). A companion is a resident whose override is "follow the player". | The `follow` activity target and party rules |
-| Crime & Bounty | Guards on patrol; guards sent to the scene; a jail | Activities with `perform.patrol` (§5.1); overrides to send a guard; anchors for cells | Crime detection, bounties, arrests |
-| Perk trees | — | — | — |
+| 20.18 Crime & Bounty | Guards on patrol; guards sent to the scene; a jail | Activities with `perform.patrol` (§5.1); overrides to send a guard; anchors for cells | Crime detection, bounties, arrests |
+| 20.19 Perk Trees | — | — | — |
 | 21 Traversal | Cart drivers and caravans between towns; mounted patrols | Residents move between maps on a schedule (§6.3) | Travel time en route, mounts |
 | 22 Weather | Townsfolk head indoors in rain; markets thin out | Schedule blocks take conditions and priorities (§5.1); crowd spawners take conditions and a density factor (§8.2) | `is-raining` and the other weather conditions |
 | 23 Economy | Merchants who must be at their stall to trade; supply caravans | `activity-is` for shop `openConditions` (§5.7); residents | Supply and prices |
@@ -256,7 +256,7 @@ Reservations are recomputed in entity order (L5), so the result is the same on e
 
 - An override beats every schedule block until it is cleared (`null`) or its `until` conditions all hold. They are checked on each `game-hour-changed` and on `variable-changed`.
 - An override is saved with the entity, or with the resident.
-- It serves "wait at the gate until the player arrives", "go to the temple after the quest", and Crime & Bounty sending a guard.
+- It serves "wait at the gate until the player arrives", "go to the temple after the quest", and Phase 20.18 (Crime & Bounty) sending a guard.
 - It is checked like a block (§5.4): its anchor is reserved, its `onStart` and `onEnd` run.
 
 ### 5.7 Vocabulary
@@ -418,7 +418,7 @@ An agent whose template has no `archetypeId` still answers a click, briefly:
 ### 8.7 What crowds feed
 
 - **Audio (Phase 19).** The client counts agents drawn within 12 hexes of the listener and sets the ambience `crowd` layer's intensity to that count ÷ 30, at most 1.
-- **Witnesses (Phase 18, Crime & Bounty).** Agents are not entities and witness nothing. Crime & Bounty may decide that crowd density near an act counts (§2).
+- **Witnesses (Phases 18 and 20.18).** Agents are not entities and witness nothing. Phase 20.18 (Crime & Bounty) may decide that crowd density near an act counts (§2).
 - **Interiors (Phase 15).** A spawner inside an interior region is drawn with the cutaway like any entity.
 
 ## 9. Save
@@ -562,7 +562,7 @@ Each chunk passes F §9.6's gates.
 | F commands | `promote-crowd-agent` | With 20B |
 | Phase 13 | The dialogue runner sets and clears the speaking NPC's hold | With 20A |
 | Phase 14 | `skipTime` ends with catch-up | With 20A |
-| Phase 20.5, Crime & Bounty, Phases 21, 22 and 23 | The seams of §2 | Their designs |
+| Phases 20.5, 20.18, 21, 22 and 23 | The seams of §2 | Their designs |
 
 ## 17. Questions
 
