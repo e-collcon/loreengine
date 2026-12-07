@@ -1,6 +1,6 @@
-# Phase 20.19 — Perk Trees · Technical Design (v1)
+# Phase 20.19 — Perk Trees · Technical Design (v2)
 
-**Status:** v1 — design (no code yet). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20.18. Uses Roadmap v0 numbering; 20.19 comes after 20.18 (D218).
+**Status:** v2 — design (no code yet); every open question answered (D226). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20.18. Uses Roadmap v0 numbering; 20.19 comes after 20.18 (D218).
 
 **Depends on:**
 - **F:** conditions (`all`, `any`, `not`), `EventPattern`, the executor, components and placement overrides, the save.
@@ -24,6 +24,7 @@ All of them are built before this phase.
 | | Change | Why |
 | --- | --- | --- |
 | v1 | First design. One perk definition with three ways in (spend points, granted automatically, slotted), one requirement language (Phase 12 conditions), one effect pipeline (Phase 6 contribution bags plus a modifier registry), point pools with sources, and trees that are layouts, not logic. Optional tracks give classes and multiclassing. Seven editor presets: Oblivion, Kingdoms of Amalur, plain level perks, Skyrim, Fallout 4, Starfield, Neverwinter Nights. | E, 7 Dec 2026 (§0.1) |
+| v2 | E took every lean (D226). Q3 became a toggle, off by default: Neverwinter Nights' multiclass experience penalty (§9.3). The answers are now settings: `ProjectSettings.perks` with `companionPerks` and `freeRespec` (§10.5). Found in review: companions on auto-build had no way to assign track levels, so `autoTracks` was added (§10.4). | E, 7 Dec 2026 |
 
 ---
 
@@ -70,7 +71,7 @@ Yes. Phase 17 left perk trees to a separate phase (E, 6 Dec, D211), with milesto
 - Skyrim: UESP, *Skyrim:Perk* and *Skyrim:Perks*.
 - Fallout 4: Bethesda.net, *Fallout 4's Character System*; Fallout Wiki, *Fallout 4 perks*.
 - Starfield: Starfield Wiki (starfieldwiki.net), *Starfield:Skills*; Fextralife.
-- Neverwinter Nights: NWN Wiki (Fandom), *Feat* and *Class*.
+- Neverwinter Nights: NWN Wiki (Fandom), *Feat*, *Class* and *Multiclass penalty*.
 
 ---
 
@@ -92,7 +93,6 @@ All of it is one engine whose cost grows with what changes, not with how many pe
 | Deferred | Owner |
 | --- | --- |
 | Neverwinter Nights' spell slots per caster level, and preparing spells | Not planned. Phase 10 casts from mana and cooldowns. Tracks can grant skills by class level (§9), which covers spell lists, but not Vancian slots. |
-| The multiclass experience penalty | Not planned (Q3). |
 | Turn-based uses of feats (extra attacks per round, attacks of opportunity) | With turn-based combat, later (D209). |
 | Perks for crowd agents | Phase 20.20 may promote an agent into an NPC, who can then carry fixed perks (§10.4). |
 | A level cap or experience changes | Phase 9 owns the curve. Perks can scale experience gained through a modifier (§7.3). |
@@ -409,6 +409,7 @@ interface TrackDef {                         // Project.tracks — NEW, at most 
   description?: string;
   icon?: AssetRef;
   maxLevel: number;                          // NWN: 20 for base classes (more with epic levels), 10 for prestige
+  prestige?: boolean;                        // a prestige track: never counts toward the multiclass penalty (§9.3)
   entry: Condition[];                        // prestige requirements; stable conditions only (§5.4)
   perLevel?: StatContribution;               // added per track level: hit points, attack bonus…
   levels?: { level: number; actions?: Action[] }[];   // one-shot actions at a track level; class features are auto perks
@@ -418,6 +419,11 @@ interface TrackRules {                       // ProjectSettings.tracks — NEW
   mode: 'off' | 'single' | 'multi';          // default 'off'
   maxTracks: number;                         // classes one character may hold; the NWN preset uses 3
   atCreation: 'choose' | 'preset';           // pick the first track at creation, or take the preset's
+  multiclassPenalty?: {                      // absent: off, the default (D226). §9.3
+    perTrack: number;                        // share of character EXP lost per track out of step; NWN: 0.2
+    within: number;                          // a track is in step within this many levels of the top one; NWN: 1
+    favored: 'highest' | 'preset' | 'none';  // which track never counts
+  };
 }
 ```
 
@@ -435,6 +441,28 @@ interface TrackRules {                       // ProjectSettings.tracks — NEW
 
 **Class features are automatic perks** with `track-level` requirements, drawn in a tree whose `about` is the track. NWN's Sneak Attack, Evasion and Rage all become this.
 
+### 9.3 Multiclass penalty: a toggle, off by default
+
+E's call (D226): build Neverwinter Nights' rule as a project setting, off unless the author turns it on. It is cheap: one number per character, recomputed only when a track level changes.
+
+**The rule, as NWN has it** (NWN Wiki, *Multiclass penalty*): a character loses 20% of experience for each class that is not within one level of their highest-level class. The favored class and prestige classes do not count.
+
+**In LoreEngine:**
+1. **Counted tracks** are the character's tracks, minus `prestige` tracks and minus the favored track.
+2. **The favored track** comes from `favored`:
+   - `highest`: the highest-level track that is not prestige, as for NWN's humans and half-elves. A tie goes to the track gained first.
+   - `preset`: the track named by the character's `perks.favoredTrack` (§10.4). NWN ties it to race; LoreEngine has no races, so presets carry it.
+   - `none`: every non-prestige track counts.
+3. **Out of step:** a counted track whose level is more than `within` below the highest counted track.
+4. **The multiplier** is `max(0, 1 − perTrack × tracks out of step)`. It multiplies character EXP awarded to that character (Phase 9), after the `character.exp-rate` modifier (§7.3). Proficiency EXP is untouched.
+5. **Recomputed** when a track level is assigned, when a respec or an action changes tracks, and on load. It is cached on the character, never worked out per award.
+
+**Who it reaches.** Only a character that earns its own character EXP. Companions' levels follow the protagonist's (Phase 20.5), so in practice it reads the protagonist's tracks.
+
+**The player sees it.**
+- **The Character screen** shows the penalty and which tracks are out of step.
+- **The track-level prompt** (§9.2) shows what each choice would do to it: "Rogue 3: penalty becomes −20%".
+
 ## 10. Where perks live and who has them (20.19A)
 
 ### 10.1 Creation and presets
@@ -451,6 +479,7 @@ interface TrackRules {                       // ProjectSettings.tracks — NEW
 - **Where it is.** A Perks tab on the Character screen, per character (Phase 20.5's tabs). Tree groups are sub-tabs.
 - **The header** shows the unspent points per pool, unassigned track levels, and the slots.
 - **A selected perk** shows each rank's text, requirements with ✓ or ✗ and `explain()`'s reason, the challenge's progress, its cost and the pools that can pay.
+- **A Reset button** appears only with `freeRespec` on (§10.5).
 - **Opening it** pauses the game, as other Phase 11 menus do.
 
 ### 10.3 Save: per character
@@ -477,7 +506,7 @@ perkState: {
 - **Companions** (Phase 20.5) are full characters with their own `perkState`.
   - **Points.** They gain `character-level` points when their level follows the protagonist's, and `proficiency-level` points from their own training.
   - **Spending.** The player spends them in the companion's Perks tab.
-  - **Auto-build.** An authored `autoBuild` list (below) spends for them when the project's `companionPerks` is `auto` (Q1).
+  - **Auto-build.** When `companionPerks` is `auto` (§10.5), the authored `autoBuild` list (below) spends their points and `autoTracks` assigns their track levels. Without a list, points and track levels wait for the player.
 - **NPCs** have fixed perks, like Phase 17's fixed proficiency levels:
 
   ```ts
@@ -486,11 +515,26 @@ perkState: {
       owned: Record<Id<'perk'>, number>;     // rank
       tracks?: Record<Id<'track'>, number>;
       autoBuild?: Id<'perk'>[];              // companions: spend points down this list (Q1)
+      autoTracks?: Id<'track'>[];            // companions: each track level goes to the first listed track that can take it
+      favoredTrack?: Id<'track'>;            // the favored track when the multiclass penalty uses `preset` (§9.3)
     };
   }
   ```
 
   NPC perks never change, act through the same derivation code, and cost nothing per tick. A guard with Shield Wall is data.
+
+### 10.5 Project settings
+
+```ts
+interface PerkSettings {                     // ProjectSettings.perks — NEW
+  companionPerks: 'manual' | 'auto';         // who spends companions' points and track levels; default 'manual' (D226, Q1)
+  freeRespec: boolean;                       // a Reset button on the Perks screen; default false (D226, Q5)
+}
+```
+
+- **`freeRespec`** adds a Reset button to each character's Perks tab. After a confirmation, it runs `respec 'all'` for that character.
+- **With it off,** respec happens only through actions the author places: a fee at an NPC, a Legendary trigger, an item.
+- **The multiclass penalty** lives with the other track rules (§9.1).
 
 ---
 
@@ -530,7 +574,7 @@ The editor's presets create the pools, trees, slot groups and tracks, plus a few
 | **Skill trees** (Skyrim) | Perk Points: 1 per level | One `graph` tree per proficiency, `about` it | `choose`; each rank needs a proficiency level, most need a prior perk | A Legendary trigger template: `respec { treeId }` and `set-proficiency-level 15` |
 | **Attribute chart** (Fallout 4) | Perk Points: 1 per level | One `chart`, a column per attribute, rows 1–10 | `choose`; rank 1 needs the attribute ≥ its row, later ranks need character levels | A "+1 attribute" perk per column, 10 ranks, effect `attributeBonuses +1` |
 | **Skill categories** (Starfield) | Skill Points: 1 per level | One `tiers` tree per category, tiers at 0, 4, 8, 12 | `choose`, 4 ranks; ranks 2–4 carry a challenge | Presets as backgrounds, each owning three starting perks |
-| **Feats and classes** (NWN) | Feats: 1 at creation, then every 3 levels from 3; class bonus pools with `track-level` sources and `buys` filters by tag | Feats: a `list` tree; one `list` tree per class for its features | Feats `choose` with attribute, proficiency, `has-perk` and `track-level` requirements; class features `auto` | Tracks on, `multi`, `maxTracks` 3; prestige classes are tracks with `entry` |
+| **Feats and classes** (NWN) | Feats: 1 at creation, then every 3 levels from 3; class bonus pools with `track-level` sources and `buys` filters by tag | Feats: a `list` tree; one `list` tree per class for its features | Feats `choose` with attribute, proficiency, `has-perk` and `track-level` requirements; class features `auto` | Tracks on, `multi`, `maxTracks` 3; prestige classes are tracks with `entry` and `prestige`; the multiclass penalty off, with NWN's numbers filled in for authors who switch it on (§9.3) |
 
 **Mixing is the point.** A game can take Skyrim's skill trees and add Amalur's destinies: one more slot group and a few `auto` perks gated by spent points. No code changes.
 
@@ -545,13 +589,13 @@ E asked how an older, more comprehensive system fits. Most of it is data; a few 
 | Prerequisites: ability scores, base attack bonus, skill ranks, other feats, class levels | `attribute`, a derived-stat condition, `proficiency-level`, `has-perk`, `track-level`, composed with `all` and `any` | Full. Base attack bonus is a derived stat; tracks' `perLevel` builds it. |
 | Class features (Sneak Attack, Evasion) | `auto` perks with `track-level` requirements | Full |
 | Multiclassing | Tracks in `multi` mode, `maxTracks` as the game wants (the preset uses 3) | Full |
-| Prestige classes | Tracks with `entry` conditions and `maxLevel` 10 | Full |
+| Prestige classes | Tracks with `entry` conditions, `prestige` and `maxLevel` 10 | Full |
 | Epic levels and feats | Tracks' `maxLevel` past 20; epic feats need `character-level ≥ 21` | Full, if Phase 9's curve allows the levels |
 | Hit points, attack bonus and saves per class level | `TrackDef.perLevel` | Full for stats LoreEngine has. Saving throws exist only if a game authors them as attributes or resistances. |
 | Alignment-restricted classes | `entry` with a `variable` condition | Full |
 | Skill points bought per level, with rank caps | A pool buying perks whose effect is `proficiency-bonus +1`, with a `character-level` requirement per rank | **Partial.** LoreEngine proficiencies grow by use (TEA), so bought ranks add on top. Perks have at most 20 ranks. |
 | Spell slots and preparation per caster level | — | **Not built** (§2). Tracks can grant skills by level, which covers spell lists. |
-| The multiclass experience penalty | — | **Not built** (Q3). |
+| The multiclass experience penalty: −20% per class more than one level below the highest, favored and prestige classes exempt | `TrackRules.multiclassPenalty` (§9.3) | **Full, as a toggle** that is off by default (D226). LoreEngine has no races, so a preset names the favored track. |
 | Feats used in turn-based rounds (Cleave, attacks of opportunity) | — | **Later,** with turn-based combat (D209). Their action-combat versions are ordinary perk effects. |
 
 ---
@@ -576,6 +620,7 @@ E asked how an older, more comprehensive system fits. Most of it is data; a few 
 | Re-checks | ≤ the perks indexed under the changed inputs, once each per tick; ≤ 4 passes for chains; target ≤ 0.2 ms for a level-up touching 100 perks |
 | Bag rebuild | On a perk change only; ≤ 0.1 ms for 200 acting perks |
 | `modifiers.apply` | O(perks with that key) per call; precomputed per character and key on change |
+| Multiclass penalty | One cached multiplier per character, recomputed on a track change over ≤ 8 tracks; O(1) per EXP award |
 | Save | `perkState` per character: owned perks with receipts, ≤ 16 pools, slots, challenges, tracks |
 
 A bench variant has a project with 1,024 perks, a level-up that changes 3 proficiencies and the character level for a party of 4, all within F's 4 ms tick and with no new per-tick allocation.
@@ -591,6 +636,7 @@ A bench variant has a project with 1,024 perks, a level-up that changes 3 profic
 - `tiers` not ascending.
 - A pool whose `buys` matches nothing.
 - `maxTracks` > 8.
+- A multiclass penalty with `perTrack` outside (0, 1], or `within` < 0.
 - A `modifier` with an unregistered key.
 - A track's `entry` or a perk's requirement that depends on itself through `has-perk` or `track-level` chains (a cycle).
 
@@ -601,6 +647,8 @@ A bench variant has a project with 1,024 perks, a level-up that changes 3 profic
 - A tree with no perks.
 - A perk not placed in its tree's nodes (it shows in lists only).
 - An exclusive group with one member.
+- A multiclass penalty with `favored: 'preset'`, and a creation preset with tracks but no `favoredTrack`.
+- `companionPerks: 'auto'` with tracks on, and a companion with no `autoTracks`.
 
 ## 16. Emberfall
 
@@ -616,9 +664,9 @@ The fixture gains:
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **20.19A Perk core** | Perks, ranks, `choose` and `auto`; requirements as conditions and the new conditions; the stable-condition rule and the dependency index; pools, sources, paying, receipts; effects, the perks bag, perk skills, proficiency bonuses, capabilities; the modifier registry and its first keys; trees with `graph`, `chart` and `list`; respec and `set-proficiency-level`; per-character state, companions, NPC fixed perks; the Perks screen; the creation step; presets for Oblivion, level perks, Skyrim and Fallout 4; tests | Four of the seven models play |
+| **20.19A Perk core** | Perks, ranks, `choose` and `auto`; requirements as conditions and the new conditions; the stable-condition rule and the dependency index; pools, sources, paying, receipts; effects, the perks bag, perk skills, proficiency bonuses, capabilities; the modifier registry and its first keys; trees with `graph`, `chart` and `list`; respec and `set-proficiency-level`; per-character state, companions, NPC fixed perks; the Perks screen and its settings (§10.5); the creation step; presets for Oblivion, level perks, Skyrim and Fallout 4; tests | Four of the seven models play |
 | **20.19B Tiers, challenges and slots** | `tiers` layout and its generated requirements; challenges; slot groups and swapping; presets for Starfield and Amalur; tests | Starfield and Amalur play |
-| **20.19C Tracks** | Tracks, entry, `perLevel`, track levels to assign, `track-level` sources; the NWN preset; tests | Neverwinter Nights plays |
+| **20.19C Tracks** | Tracks, entry, `perLevel`, track levels to assign, `track-level` sources; companions' `autoTracks`; the multiclass penalty toggle; the NWN preset; tests | Neverwinter Nights plays |
 
 Each chunk passes F §9.6's gates.
 
@@ -638,6 +686,7 @@ Each chunk passes F §9.6's gates.
      - A fighter bonus feat from the fighter pool, with the general pool offered as the alternative.
      - A prestige track that opens once its entry holds.
      - `maxTracks` enforced.
+     - With the multiclass penalty on (0.2, within 1, `highest`), Fighter 6 / Rogue 2 / Wizard 5 loses 20% of character EXP: Fighter is favored, and Rogue is out of step with Wizard. A prestige track at any level changes nothing. With the penalty off, nothing is lost.
 2. **★ Mixing** (A, B). One project with Skyrim's skill trees and Amalur's destinies gated by points spent in those trees plays both, with no conflict.
 3. **★ Scale** (A). The 1,024-perk bench: a level-up re-checks only indexed perks, and the tick stays within budget.
 4. **★ Per character** (A).
@@ -658,6 +707,9 @@ Each chunk passes F §9.6's gates.
 - Challenges count only after the previous rank, and stop at the top rank.
 - Slots: swapping obeys `swap`; owned slot-group perks give nothing until slotted.
 - Unassigned track levels wait; assigning pays `track-level` sources.
+- The multiclass penalty: `preset` excludes the named track; it is recomputed on a track change, not per award; proficiency EXP is untouched.
+- Companions on `auto` assign track levels down `autoTracks`, skipping tracks that are full or whose entry fails.
+- `freeRespec` off hides the Reset button; on, the button refunds every point.
 - Validation and lint: one test per rule in §15.
 
 ### 18.3 Determinism, isolation, budgets
@@ -682,6 +734,12 @@ Each chunk passes F §9.6's gates.
 - **Tracks are optional classes:** `single` or `multi`, entry conditions for prestige, `perLevel` stats, class features as automatic perks.
 - **Per character:** the protagonist and companions own their perks; NPCs have fixed perks.
 - **Cost follows change:** a dependency index re-checks only what an input change touches.
+- **E's answers (D226):**
+  - Companions' points are the player's to spend unless `companionPerks` is `auto`.
+  - Requirements gate gaining only.
+  - Milestones stay beside automatic perks.
+  - Respec is an action, with an optional free Reset button.
+  - **The multiclass penalty is a toggle, off by default,** with NWN's rule: favored and prestige tracks exempt, a cached multiplier on character EXP.
 
 ## 20. Amendments this requires elsewhere
 
@@ -689,10 +747,10 @@ Each chunk passes F §9.6's gates.
 
 | Document | Change |
 | --- | --- |
-| `ROADMAP.md` | Phase 20.19 designed (v1), three chunks; D224's renumbering |
-| `ROADMAP_GAP.md` | This phase's questions; G7 and G9 closed as placed (D224) |
+| `ROADMAP.md` | Phase 20.19 designed (v1, then v2 with every question answered), three chunks; D224's renumbering |
+| `ROADMAP_GAP.md` | This phase's questions, added and then closed (D226); G7 and G9 closed as placed (D224) |
 | Phases 19, 20, 20.5, 20.18; F | Forward references renumbered (D224) |
-| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | D224, D225; status row; folder index |
+| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | D224, D225, D226; status row; folder index |
 
 **Outstanding**, to apply when the code lands:
 
@@ -700,22 +758,24 @@ Each chunk passes F §9.6's gates.
 | --- | --- | --- |
 | F §4.5 | The schema of §5–§10 | 20.19A–C |
 | Phase 6 §6 | `deriveStats` gains the `perks` bag; `attribute` with `permanent` counts base, allocated, proficiency and perk contributions | 20.19A |
-| Phase 9 | `level-up` pays `character-level` sources; `character.exp-rate` modifier | 20.19A |
+| Phase 9 | `level-up` pays `character-level` sources; `character.exp-rate` modifier; the multiclass penalty multiplies character EXP after it | 20.19A, 20.19C |
 | Phase 10 §2, R | Passive abilities and talent trees are owned here; usable skills are `knownSkills ∪ perk skills` | 20.19A |
-| Phase 11 | The Perks tab, the creation step, unassigned track levels on the Character screen | 20.19A, 20.19C |
+| Phase 11 | The Perks tab and its Reset button, the creation step, unassigned track levels and the multiclass penalty on the Character screen | 20.19A, 20.19C |
 | Phase 12 | The vocabulary of §11 | 20.19A |
 | Phases 8, 13, 18 | `shop.*` and `standing.*` modifiers | 20.19A |
 | Phase 15 | `travel.cost` modifier | 20.19A |
 | Phase 17 §7.1, §7.2 | Proficiency bonuses from perks count toward the level used for stats and conditions; `set-proficiency-level`; milestones stay one-shot (Q4) | 20.19A |
-| Phase 20.5 | Companions' perk points, tabs and `autoBuild` (Q1) | 20.19A |
+| Phase 20.5 | Companions' perk points, tabs, `autoBuild` and `autoTracks` (Q1) | 20.19A, 20.19C |
 | Phase 20.18 §3 | Its perk seam becomes the `crime.*` modifiers, not stats | 20.19A |
 
-## 21. Open questions
+## 21. Questions answered
 
-| # | Question | My lean |
+E answered all five on 7 Dec 2026 (D226): "go with your lean", with one note on Q3. Nothing is open.
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Companions: who spends their perk points? | **The player, in the companion's Perks tab,** with switch control making them full characters. A project setting, `companionPerks: 'manual' \| 'auto'`, lets authors have them spend down an authored `autoBuild` list instead. Default `manual`. |
-| Q2 | Requirements gate gaining only (Skyrim), or must they keep holding (a drained attribute switches perks off)? | **Gaining only,** with respec re-checking. Perks that flicker on and off with buffs are hard to read and harder to balance. |
-| Q3 | Neverwinter Nights' multiclass experience penalty? | **No.** It punishes the mixing this engine exists to allow. |
-| Q4 | Keep Phase 17's milestones beside automatic perks? | **Yes.** Milestones are one-shot actions (learn a spell for good, give an item); automatic perks are owned, persistent and removable. The editor suggests an automatic perk when a milestone only adds stats. |
-| Q5 | Should the player be able to respec freely from the Perks screen, without an NPC or item? | **No, by default.** Respec is an action, so each game decides its price: a fee at an NPC (Amalur), a Legendary skill (Skyrim), or never. A project setting can add a free respec button for games that want it. |
+| Q1 | Who spends companions' perk points? | **The player,** in the companion's Perks tab. `companionPerks: 'auto'` hands it to the authored `autoBuild` and `autoTracks` lists (§10.4, §10.5). |
+| Q2 | Do requirements gate gaining only, or must they keep holding? | **Gaining only;** respec re-checks (§5.4). |
+| Q3 | Neverwinter Nights' multiclass experience penalty? | **A toggle, off by default.** E: "If it's cheap, make it a toggle with default No." It is cheap: one cached multiplier per character (§9.3). |
+| Q4 | Keep Phase 17's milestones beside automatic perks? | **Yes.** The editor suggests an automatic perk when a milestone only adds stats. |
+| Q5 | A free respec button? | **Not by default;** `freeRespec` adds it (§10.5). |

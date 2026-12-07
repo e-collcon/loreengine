@@ -533,3 +533,14 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **Scalability:** a dependency index re-checks only perks whose inputs changed. There are no per-tick perk checks, and the limits are listed in §14.
     - **Effort:** Extra High, three chunks (20.19A core, 20.19B tiers, challenges and slots, 20.19C tracks).
   - *(`PHASE20.19_DESIGN.md` v1; open: P20.19-Q1 to Q5)*
+- **D226 — Phase 20.19 questions answered.** E, 7 Dec 2026: "go with your lean", with a note on Q3: "If it's cheap, make it a toggle with default No."
+  - **Q1:** the player spends companions' points. `companionPerks: 'auto'` hands it to the authored `autoBuild` and `autoTracks` lists.
+  - **Q2:** requirements gate gaining only; respec re-checks.
+  - **Q3:** Neverwinter Nights' multiclass penalty is a toggle, off by default (`TrackRules.multiclassPenalty`).
+    - Each counted track more than `within` levels below the top one costs `perTrack` of character EXP.
+    - Favored and prestige tracks are exempt.
+    - It is one cached multiplier per character, recomputed on a track change.
+  - **Q4:** milestones stay beside automatic perks.
+  - **Q5:** respec is an action; `freeRespec` adds a Reset button and is off by default.
+  - **Claudia, found in review:** companions on auto-build had no way to assign track levels, so `autoTracks` was added.
+  - *(`PHASE20.19_DESIGN.md` v2; P20.19-Q1 to Q5 closed)*
