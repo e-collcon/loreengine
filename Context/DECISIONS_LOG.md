@@ -373,3 +373,23 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Trainer and book limits:** no engine rules; authored with variables.
   - **Per-weapon bonuses when dual-wielding:** yes, if cheap. Cheap for damage: a weapon-gated `physDamage` bonus is added to that weapon's own hit, like `baseDamage`. Other weapon-gated bonuses stay entity-wide.
   - *(`PHASE17_DESIGN.md` v2; Phase 7 R.5 and Phase 11 §8 amended)*
+
+## Phase 18 design (6 Dec 2026, Claudia)
+
+- **D212 — Phase 18: relations that change in play, friendly fire per source, standing that drives hostility, prices and surrender.** E, 6 Dec 2026:
+  - **Friendly fire:** a universal toggle plus per-source toggles. Weapons, creature attacks and damaging items carry `friendlyFire: 'on' | 'off'`, and the most specific wins. **Spells follow their targeting** (`affects`): a fireball aimed at enemies never hurts allies, and the universal toggle does not apply to spells.
+  - **Standing drives:** hostility by band (opt-in per faction), shop buy prices (never below any sell rate), and yield and bribe odds on the level-gap curve.
+  - **Standing moves on:** authored deeds, harming members, and rival spillover on gains. No decay.
+  - **Harm counts only if witnessed:** by the surviving victim, or by a member who can see the player at that moment.
+  - **Claudia's design calls, open to E's veto:**
+    - Relations resolve in three layers: grudge, standing band, then the runtime grid.
+    - Hostility is mutual for fighting.
+    - Struck neutrals gain a grudge, and victims retaliate (closes gap G2).
+    - Standing is Phase 12's favor variable, bounded 0–100.
+  - *(`PHASE18_DESIGN.md` v1; open: P18-Q1 to Q5)*
+- **D213 — Phase 18's open questions answered.** E, 6 Dec 2026:
+  - **`provoke` writes a grudge,** not a faction swap; `provokedFaction` is removed. Phase 13 is built first, so it builds the resolver's grudge and grid layers, mutual hostility for fighting, and acquisition dropping targets that are no longer hostile. `faction-changed` becomes `stance-changed`.
+  - **No player difficulty option and no faction-level override** for friendly fire: universal and per source only.
+  - **Crime and bounty is a separate phase,** added on top of the current ones. It is placed after Phase 20.5 in the new `ROADMAP.md`, which is created for it.
+  - **`propagateToFaction` on a faction with standing** drops the player's standing into the Hostile band; pacifying lifts it to the next band's minimum.
+  - *(`PHASE18_DESIGN.md` v2; Phase 13 R.3, §3.6b, §6.1 and tests amended; `ROADMAP.md` v1)*
