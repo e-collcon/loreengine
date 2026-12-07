@@ -84,7 +84,7 @@ At the end of this phase a game can define its own skills, called proficiencies 
 
 | Deferred | Owner |
 | --- | --- |
-| **Perk trees** (Skyrim-style perks bought with points at proficiency thresholds) | **Phase 24 (Perk Trees), a separate phase before Phase 26** (E, 6 Dec), unplaced until the LoreEngine `ROADMAP.md` places it. No perk points or perk fields are reserved here; milestones (§7.2) are the seam it will build on. |
+| **Perk trees** (Skyrim-style perks bought with points at proficiency thresholds) | **Phase 24 (Perk Trees)**, a separate phase (E, 6 Dec, D211), placed before Phase 26 by D216 and designed in `PHASE24_DESIGN.md`. No perk points or perk fields are reserved here; milestones (§7.2) are the seam it builds on. |
 | An engine skill list (Skyrim's eighteen) | Never. Proficiencies are content. Emberfall's set is a test fixture (§14). |
 | Weapon and armor taxonomies in the engine | Never. `EquipmentDef.tags` carry them (§0.2). |
 | Jump training | Never; there is no jump input (F Q7). |
