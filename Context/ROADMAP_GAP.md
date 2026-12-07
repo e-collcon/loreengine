@@ -28,9 +28,9 @@ The question itself still lives in its phase document. This register points to i
 | v12 | P20.5-Q1 to Q7 closed (D220), with Baby Mode added to Q7. | E, 7 Dec 2026 |
 | v13 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
 | v14 | Phase 20.18 added: seven questions. G9 added: NPC crime and gang wars are unplaced. | `PHASE20.18_DESIGN.md` v1 |
-| v17 | Phase 20.19 added: five questions. | `PHASE20.19_DESIGN.md` v1 |
-| v16 | G7 closed: Crowd Scripting is Phase 20.20. G9 closed: NPC Crime & Gang Wars is Phase 24. Stage 3 renumbered 25–31 (D224). | E, 7 Dec 2026 |
 | v15 | P20.18-Q1 to Q7 closed (D223), with E's notes on Q1 (busy streets by suspicion) and Q3 (jail costs proficiency and level progress, with exemptions). | E, 7 Dec 2026 |
+| v16 | G7 closed: Crowd Scripting is Phase 20.20. G9 closed: NPC Crime & Gang Wars is Phase 24. Stage 3 renumbered 25–31 (D224). | E, 7 Dec 2026 |
+| v17 | Phase 20.19 added: five questions. | `PHASE20.19_DESIGN.md` v1 |
 
 ### How to keep it current
 
