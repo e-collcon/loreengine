@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v1.6, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v1.7, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
 **Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`).
 
@@ -10,6 +10,7 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v1.7 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
 | v1.6 | Phase 20.5 v2: every question answered, Baby Mode added (D220). | E, 7 Dec 2026 |
 | v1.5 | Phase 20.5 designed (D219): effort Extra High, three chunks, larger than v0's estimate because of switch control. Hirelings added as later, unplaced work. Phase 19's row corrected to v2. | `PHASE20.5_DESIGN.md` v1 |
 | v1.4 | Crime & Bounty named **Phase 20.18** and Perk Trees **Phase 20.19**; version-style numbering noted (D218). | E, 7 Dec 2026 |
@@ -56,7 +57,7 @@ Every phase below has a design document except where marked. Effort is the desig
 | 14 | 18 | Faction Relations, Standing & Friendly Fire | v2 | Extra High | |
 | 15 | 19 | Audio | v2 | Extra High | F built the basic mixer; Phase 19 makes sound positional, streams music, adds ambience, voice and UI sounds, and prepares every later phase's audio |
 | 16 | 20 | NPC Schedules & Crowds | v2 | Extra High | Residents, crowds as a pure function; seams for 20.5, 20.18, 21–23 |
-| 17 | 20.5 | Companions & Followers | v2 | Extra High; three chunks | Switch control (the protagonist and the controlled character are separate roles), packs, escorts, summons and pets, Baby Mode. Reuses Phase 16's incapacitation, Phase 18's relations and Phase 20's residents. Makes Phase 13.5's escort objectives playable |
+| 17 | 20.5 | Companions & Followers | v3 | Extra High; three chunks | Switch control (the protagonist and the controlled character are separate roles), packs, escorts, summons and pets, Story Mode. Reuses Phase 16's incapacitation, Phase 18's relations and Phase 20's residents. Makes Phase 13.5's escort objectives playable |
 | 18 | **20.18** | **Crime & Bounty** | Not designed | — | See §3 |
 | 19 | **20.19** | **Perk Trees** | Not designed | — | Spends Phase 17 proficiency levels; placed before Phase 21 (D216) |
 

@@ -466,3 +466,7 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **The pause key.** The tactical pause's default key is Q.
   - **Gap fixed.** A party member downed outside a fight now stands up once the linger passes; v1 waited for a `combat-ended` that never comes.
   - *(`PHASE20.5_DESIGN.md` v2)*
+- **D221 — Baby Mode is named Story Mode.** E, 7 Dec 2026: "Story Mode is a much better name."
+  - **Renamed:** `storyMode`, `storyModeLabel` and `set-story-mode`. The default player-facing label is "Story Mode".
+  - **Unchanged:** the label stays authored. D220 keeps its original wording as history.
+  - *(`PHASE20.5_DESIGN.md` v3)*

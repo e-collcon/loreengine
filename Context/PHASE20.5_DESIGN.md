@@ -1,6 +1,6 @@
-# Phase 20.5 — Companions & Followers · Technical Design (v2)
+# Phase 20.5 — Companions & Followers · Technical Design (v3)
 
-**Status:** v2 — design (no code yet), every question answered. Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20. Uses Roadmap v0 numbering.
+**Status:** v3 — design (no code yet), every question answered. Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20. Uses Roadmap v0 numbering.
 
 **Depends on:**
 - **F:** `playerControlled`, input and orders (§5.9, §7.9b), persistent entities and the map switch (§6.5), brains and acquisition, the save.
@@ -30,6 +30,7 @@ All of them are built before this phase.
 
 | | Change | Why |
 | --- | --- | --- |
+| v3 | Baby Mode renamed **Story Mode** (D221): `storyMode`, `storyModeLabel`, `set-story-mode`; the default label is "Story Mode". Nothing else changes. | E, 7 Dec 2026 |
 | v2 | Q1–Q7 accepted as leaned (D220): a tactical pause, party EXP, companions train and level with the protagonist, party deeds count for standing, summons and pets are not controlled, game over when the protagonist falls. **E added Baby Mode** (§7.2): companions fight on when the protagonist falls, and the run ends when the whole party is down. Also: a party member downed outside a fight stands up after the linger, which v1 left hanging. | E, 7 Dec 2026 |
 | v1 | First design. One follower framework with four kinds: companion, escort, summon, pet. Protagonist and controlled character split apart so the player can switch control. A `follow` behavior with formation and catch-up; stances and orders; companions knocked out and back after fights, mortal by choice; companions carry their own packs. | E's answers, 7 Dec 2026 (§0.1) |
 
@@ -58,7 +59,7 @@ Naming (D218): Crime & Bounty is Phase 20.18 and Perk Trees Phase 20.19, version
 | Q4 Party harm costs standing | **Yes (lean).** | §6.6 |
 | Q5 How companions level | **With the protagonist's level, plus authored growth (lean).** | §6.6 |
 | Q6 Control summons and pets | **No (lean).** | §3.2 |
-| Q7 The protagonist falls with companions standing | **Game over by Phase 16's rules (lean), plus a Baby Mode toggle:** companions fight on when the hero falls, and the game is over when everyone in the party is down. | §7.2 |
+| Q7 The protagonist falls with companions standing | **Game over by Phase 16's rules (lean), plus a Story Mode toggle** (E's first name for it was Baby Mode; renamed in v3, D221): companions fight on when the hero falls, and the game is over when everyone in the party is down. | §7.2 |
 
 ### 0.2 Is this the right phase?
 
@@ -203,8 +204,8 @@ ProjectSettings.party: {                   // NEW
   spacing: number;                         // hexes between slots; default 1.5
   catchUpHexes: number;                    // default 20 (§5.2)
   recoverFraction: number;                 // health on standing up after a fight; default 0.3 (§7.1)
-  babyMode: 'disabled' | 'optional' | 'forced';   // default 'disabled' (§7.2)
-  babyModeLabel?: string;                  // player-facing name; default "Baby Mode"
+  storyMode: 'disabled' | 'optional' | 'forced';   // default 'disabled' (§7.2)
+  storyModeLabel?: string;                 // player-facing name; default "Story Mode"
 }
 ```
 
@@ -339,16 +340,16 @@ In a fight, that tick is `combat-ended`. Outside a fight (a trap, a fall, poison
 - **Escorts** use their own `incapacitate` if they have one, which is how a quest keeps Alva alive; otherwise they die, and the quest decides what that means.
 - **Summons** simply die.
 
-### 7.2 The protagonist, and Baby Mode (E, Q7)
+### 7.2 The protagonist, and Story Mode (E, Q7)
 
 **By default the protagonist goes down by Phase 16's rules, unchanged:** game over, or a knockout where one is authored. A party still standing does not save the run. The protagonist is the story's player, as in Baldur's Gate.
 
-**Baby Mode (E)** lets companions fight on. With it on, the protagonist's rule order in Phase 16 §6.1 gains one step:
+**Story Mode (E)** lets companions fight on. With it on, the protagonist's rule order in Phase 16 §6.1 gains one step:
 
 1. The active encounter's `incapacitatePlayer` (unchanged).
 2. A region's `incapacitatePlayer` (unchanged).
 3. The protagonist's own `incapacitate` component (unchanged).
-4. **NEW, Baby Mode only: the party rule (§7.1), if at least one companion is standing.**
+4. **NEW, Story Mode only: the party rule (§7.1), if at least one companion is standing.**
 5. Otherwise, die: game over.
 
 Authored knockouts still come first, because a fight the author made non-lethal has its own outcome and its own `onRecover`.
@@ -358,7 +359,7 @@ Authored knockouts still come first, because a fight the author made non-lethal 
 - Companions, pets and summons fight on. The protagonist stands up with the others, by §7.1's rule.
 - Quests still read the protagonist as "the player". He is down only until the fight ends, so a quest never runs for long on a character who cannot act.
 
-**The whole party down.** In Baby Mode, when no companion is left standing (each knocked out, or dead if mortal) and the protagonist is down under the party rule, the engine runs Phase 16's `kill` on the protagonist. His death commits, and everything that already follows a player's death runs as it does today:
+**The whole party down.** In Story Mode, when no companion is left standing (each knocked out, or dead if mortal) and the protagonist is down under the party rule, the engine runs Phase 16's `kill` on the protagonist. His death commits, and everything that already follows a player's death runs as it does today:
 - F's starter trigger "player died → end-session defeat";
 - Phase 11's permadeath path, which retires the run.
 
@@ -369,14 +370,14 @@ There is no new event and no second game-over path (L6).
 **Who turns it on:**
 
 ```ts
-ProjectSettings.party.babyMode: 'disabled' | 'optional' | 'forced';   // default 'disabled'
-ProjectSettings.party.babyModeLabel?: string;                         // the player-facing name; default "Baby Mode"
+ProjectSettings.party.storyMode: 'disabled' | 'optional' | 'forced';   // default 'disabled'
+ProjectSettings.party.storyModeLabel?: string;                         // the player-facing name; default "Story Mode"
 ```
 
 - **The pattern is Phase 11's permadeath** (§5.1 there). `optional` shows a toggle at character creation; `forced` states it as a condition of the game.
 - **With `optional`, unlike permadeath, it can be changed later** in Options, because it only makes the game easier. `forced` cannot be turned off. The exception is a permadeath run: there it is frozen at creation, since switching it on mid-run would soften the ironman run that permadeath exists for.
-- **The setting lives in the save** (`SaveState.party.babyMode`), because the runtime's zero-health rule reads it. Changing it from Options is a command, `set-baby-mode { on }`, applied at F's step 1, so replays stay exact.
-- The label is authored text, so a game can call it "Story Mode" or anything else without code.
+- **The setting lives in the save** (`SaveState.party.storyMode`), because the runtime's zero-health rule reads it. Changing it from Options is a command, `set-story-mode { on }`, applied at F's step 1, so replays stay exact.
+- The label is authored text, so a game can rename it without code.
 
 ---
 
@@ -429,11 +430,11 @@ A pet is a `follower` of kind `pet`. It joins by action (a dog fed a bone), foll
 - **The controlled character's** health, resources and hotbar take the main HUD; the protagonist's portrait is marked.
 - **Summons** show as small counters under their caster's portrait.
 - **The tactical pause** dims the world and shows "Paused" with the pending switch and orders; Q resumes.
-- **A downed protagonist in Baby Mode** shows on the party bar as knocked out, like any companion, with his portrait still marked.
+- **A downed protagonist in Story Mode** shows on the party bar as knocked out, like any companion, with his portrait still marked.
 
 **Screens:**
-- **Character creation** shows the Baby Mode toggle when `babyMode` is `optional`, and states it when `forced`, beside Phase 11's permadeath toggle.
-- **Options** has the Baby Mode toggle, except in a permadeath run (§7.2).
+- **Character creation** shows the Story Mode toggle when `storyMode` is `optional`, and states it when `forced`, beside Phase 11's permadeath toggle.
+- **Options** has the Story Mode toggle, except in a permadeath run (§7.2).
 - **Character and Inventory** show the controlled character by default, with tabs for each companion.
 - **The trade screen** shows two packs side by side.
 
@@ -449,7 +450,7 @@ A pet is a `follower` of kind `pet`. It joins by action (a dog fed a bone), foll
 | `follow` behavior; stances; `follower-join`, `follower-leave`, `order-follower`; `in-party`, `following`; `follower-joined`, `follower-left`; `EntityMatch` `controlled` and `party` | F §4.5 | 20.5A, 20.5B |
 | `ComponentData.levelGrowth?: Record<Id<'attribute'>, number>` (attribute points per level, for companions following the protagonist's level) | F §4.5, Phase 6 | 20.5A |
 | The `controlled` pointer; the `switch-character` command; client actions `switch-character`, `party1`…`party6`, `tactical-pause` | F §5.9; Phase 11 | 20.5B |
-| `party.babyMode`, `party.babyModeLabel`; the `set-baby-mode` command; Baby Mode in the protagonist's rule order | Phases 11, 16 | 20.5B |
+| `party.storyMode`, `party.storyModeLabel`; the `set-story-mode` command; Story Mode in the protagonist's rule order | Phases 11, 16 | 20.5B |
 | `actor?: EntityId` on every character command (equip, unequip, use item, cast, hotbar) | Phases 7, 8, 10, 11 | 20.5B |
 | `hotbars: Record<EntityId, HotbarSlot[]>` replacing the single `hotbar` block | Phase 11 §10 | 20.5B |
 | `ProjectSettings.party.recoverFraction`; the party rule in Phase 16's rule order | Phase 16 §6.1 | 20.5A |
@@ -461,7 +462,7 @@ SaveState.party: {                         // NEW
   members: { id: EntityId; kind: FollowerKind; joinOrder: number;
              formerFaction?: Id<'faction'> }[];   // restored on leaving (§6.4); escorts keep theirs, so none
   controlled: EntityId;
-  babyMode: boolean;                       // from character creation; changed by set-baby-mode (§7.2)
+  storyMode: boolean;                       // from character creation; changed by set-story-mode (§7.2)
   stances: Record<EntityId, 'aggressive' | 'defensive' | 'passive'>;
   orders: Record<EntityId, { kind: 'follow' | 'hold' | 'attack'; x?: number; y?: number; target?: EntityId }>;
 }
@@ -477,7 +478,7 @@ Members travel in F's `persistent` list. Summons are never saved: they are dismi
 - `summon` with `count` < 1, `max` < `count`, or `max` > 8.
 - `follower-join` on an archetype without `follower`.
 - `levelGrowth` naming an unknown attribute.
-- `babyModeLabel` empty when given.
+- `storyModeLabel` empty when given.
 
 **Lint:**
 - A companion archetype that is not used by any resident.
@@ -514,7 +515,7 @@ The fixture gains what the signature tests need, on top of Phase 20's anchors an
 | Chunk | Contents | Seam |
 | --- | --- | --- |
 | **20.5A Party and followers** | The `follower` component and kinds; join and leave; `follow` with formation and catch-up; follower brains and stances; orders as commands; the party combat state; the deed rules of §6.6; knocked-out recovery; `levelGrowth`; residents in the party; escorts; interjections and `in-party`; the save block; tests | Serana follows and fights; Alva can be escorted |
-| **20.5B Switch control** | The `controlled` pointer and its readers (input, click helpers, interaction, camera, HUD, listener); `switch-character`; automatic hand-off; `EntityMatch` `controlled` and `party`; the tactical pause; portals firing for the controlled character; the party bar; **Baby Mode** (it needs control to move to a companion); tests | Builds on 20.5A's party |
+| **20.5B Switch control** | The `controlled` pointer and its readers (input, click helpers, interaction, camera, HUD, listener); `switch-character`; automatic hand-off; `EntityMatch` `controlled` and `party`; the tactical pause; portals firing for the controlled character; the party bar; **Story Mode** (it needs control to move to a companion); tests | Builds on 20.5A's party |
 | **20.5C Packs, summons and pets** | Companion packs, pickup and quest-item rule, the trade screen, shops on the controlled pack, the party wallet; the `summon` effect; pets; Character and Inventory tabs; tests | Builds on 20.5A; independent of 20.5B except the trade screen's "controlled" side |
 
 Each chunk passes F §9.6's gates.
@@ -541,11 +542,11 @@ Each chunk passes F §9.6's gates.
    - Trading moves stacks both ways; she equips from her own pack.
    - She leaves and rejoins with her pack intact.
    - Serana casts a `summon` skill: three skeletons follow her, are capped at `max`, and vanish when the duration ends, when she is knocked out, and on a map change.
-5. **★ Baby Mode** (20.5B). The same fight three ways:
+5. **★ Story Mode** (20.5B). The same fight three ways:
    - **Off:** the hero falls with Serana standing; `entity-died`, then the starter trigger ends the session in defeat.
    - **On, Serana wins:** the hero is knocked out, control moves to Serana, she finishes the fight, and at `combat-ended` both stand at 30%, with control back on the hero.
    - **On, Serana falls too:** the moment she goes down, the hero is killed through `kill`; `entity-died` fires once and the session ends in defeat. Under permadeath the run is retired, and the Options toggle was never shown.
-   - An authored encounter knockout still wins over Baby Mode.
+   - An authored encounter knockout still wins over Story Mode.
 
 ### 17.2 Behavior tests
 
@@ -560,7 +561,7 @@ Each chunk passes F §9.6's gates.
 - Summons are absent from the old map's `MapDelta.spawned` after a map change (§0.3 #11), and absent from a save taken mid-fight.
 - A companion's own `incapacitate` wins over the party rule; an encounter's `incapacitateParticipants` wins over both (§7.1).
 - A companion downed by a trap outside any fight stands up `lingerMs` later (§7.1).
-- In Baby Mode, a pet left standing alone does not keep the run open; `set-baby-mode` applies at the next tick and replays exactly.
+- In Story Mode, a pet left standing alone does not keep the run open; `set-story-mode` applies at the next tick and replays exactly.
 - A resident in the party is not spawned a second time when the party enters the map its schedule names.
 - A command whose `actor` is not the protagonist or a companion in the party is rejected with a diagnostic.
 - Validation and lint: one test per rule in §13.
@@ -581,7 +582,7 @@ Each chunk passes F §9.6's gates.
 - **The party's combat state** replaces the player's. Party kills give the protagonist EXP; whoever acts trains; party harm counts for standing; companions level with the protagonist (§6.6).
 - **A tactical pause** on its own key, with switches and orders applied on resume.
 - **Defeat.** Companions and pets are knocked out under a party rule that sits third in Phase 16's rule order, and stand at `party.recoverFraction` (default 30%) once the party is out of combat and the linger has passed, unless `mortal`.
-- **The protagonist's fall is game over by default. Baby Mode** (an authored setting, `optional` or `forced`) knocks him out instead while a companion stands; when none does, `kill` commits his death and the existing game-over path runs.
+- **The protagonist's fall is game over by default. Story Mode** (an authored setting, `optional` or `forced`) knocks him out instead while a companion stands; when none does, `kill` commits his death and the existing game-over path runs.
 - **Joining gives up a placement,** so a placed follower never returns as a duplicate.
 - **Packs.** Companions carry their own packs and equip from them. The party has one wallet; quest items go to the protagonist.
 - **Summons** are a Phase 10 effect, capped, timed, and ended by the caster's fall or a map change.
@@ -596,7 +597,7 @@ Each chunk passes F §9.6's gates.
 | `ROADMAP.md` | Phase 20.5 row; numbering; §4 | Phase 20.5 designed (v1), three chunks. Hirelings listed as later, unplaced work. Crime & Bounty is 20.18 and Perk Trees 20.19, version-style (D218). Phase 19's row corrected from v1 to v2. |
 | `ROADMAP_GAP.md` | Phase 20.5; §4.1; §5; §6 | This phase's seven questions, closed in v2; gap G8 (hirelings); coverage row. |
 | Phases 17–20 | Forward references | Crime & Bounty and Perk Trees renamed to 20.18 and 20.19 (D218). |
-| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | — | D218, D219, D220; status row; folder index. |
+| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | — | D218, D219, D220, D221; status row; folder index. |
 
 **Outstanding**, to apply when the code lands:
 
@@ -608,12 +609,12 @@ Each chunk passes F §9.6's gates.
 | Phase 9 R.4 | Kills by any party member or their summons award EXP to the protagonist, once per entity | With 20.5A |
 | Phases 7, 8, 10 | Character commands gain `actor?`, defaulting to the controlled character | With 20.5B |
 | Phase 10 | The `summon` effect | With 20.5C |
-| Phase 11 | The party bar; Character and Inventory tabs; the trade screen; the `switch-character`, `party1`…`party6` and `tactical-pause` actions; the Baby Mode toggle at character creation and in Options (hidden under permadeath); **`hotbar` becomes `hotbars`, one per character** (§10 there) | 20.5B, 20.5C |
+| Phase 11 | The party bar; Character and Inventory tabs; the trade screen; the `switch-character`, `party1`…`party6` and `tactical-pause` actions; the Story Mode toggle at character creation and in Options (hidden under permadeath); **`hotbar` becomes `hotbars`, one per character** (§10 there) | 20.5B, 20.5C |
 | Phase 12 | The `in-party` condition | With 20.5A |
 | Phase 13 | Shops sell from and buy into the controlled character's pack | With 20.5C |
 | Phase 13.5 §9 | Escort and follow objectives become playable | With 20.5A |
 | Phase 15 §3.2 | A touch portal fires when the **controlled character's** foot enters it, not "the player's"; it moves the party | With 20.5B |
-| Phase 16 §5, §6.1 | The party's combat state; the party rule third in everyone else's rule order, and fourth in the player's under Baby Mode | With 20.5A, 20.5B |
+| Phase 16 §5, §6.1 | The party's combat state; the party rule third in everyone else's rule order, and fourth in the player's under Story Mode | With 20.5A, 20.5B |
 | Phase 17 §5.1 | "Only the player trains" becomes "the protagonist and companions train"; proficiency state per character | With 20.5A |
 | Phase 18 §7.4 | Witnessed harm by any party member or summon counts as the player's | With 20.5A |
 | Phase 19 §5.1, §6 | The listener, "the player entity" today, and the footstep hearing range sit on the controlled character | With 20.5B |
@@ -632,6 +633,6 @@ All of v1's questions are answered (D220, §0.1).
 | Q4 | Party harm costs standing? | **Yes** (§6.6). |
 | Q5 | How companions level? | **With the protagonist's level, plus authored growth;** no EXP pools of their own (§6.6). |
 | Q6 | Control summons and pets? | **No** (§3.2). |
-| Q7 | The protagonist falls with companions standing? | **Game over by default. Baby Mode** lets companions fight on, and ends the run when the whole party is down (§7.2). |
+| Q7 | The protagonist falls with companions standing? | **Game over by default. Story Mode** lets companions fight on, and ends the run when the whole party is down (§7.2). |
 
 Nothing outstanding for E in this document. P9-Q4, still open in Phase 9, decides what a mortal companion's pack drops (§7.1).

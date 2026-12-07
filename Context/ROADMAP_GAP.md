@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v12, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5 and 20.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v13, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5 and 20.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -26,6 +26,7 @@ The question itself still lives in its phase document. This register points to i
 | v10 | Crime & Bounty is Phase 20.18 and Perk Trees Phase 20.19 (D218). | E, 7 Dec 2026 |
 | v11 | Phase 20.5 added: seven questions. G8 added: hirelings are unplaced. | `PHASE20.5_DESIGN.md` v1 |
 | v12 | P20.5-Q1 to Q7 closed (D220), with Baby Mode added to Q7. | E, 7 Dec 2026 |
+| v13 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
 
 ### How to keep it current
 
@@ -142,7 +143,7 @@ None. All five answered (D215); see §6.
 
 None. All six answered (D217); see §6.
 
-### Phase 20.5 — Companions & Followers (v2)
+### Phase 20.5 — Companions & Followers (v3)
 
 None. All seven answered (D220); see §6. A mortal companion's pack on death follows **P9-Q4**, still open (Phase 20.5 §7.1).
 
@@ -221,7 +222,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 18 Faction relations, standing, friendly fire | v2 | 0 | Closes G2 |
 | 19 Audio | v2 | 0 | Resolves X2 |
 | 20 NPC schedules and crowds | v2 | 0 | Seams for 20.5, 20.18, 21–23; G7 |
-| 20.5 Companions and followers | v2 | 0 | Depends on P9-Q4 for mortal companions' packs; G8 |
+| 20.5 Companions and followers | v3 | 0 | Depends on P9-Q4 for mortal companions' packs; G8 |
 | 20.18 Crime & Bounty | — | — | Not designed; added by D213, numbered by D218 |
 | 20.19 Perk Trees | — | — | Not designed; placed by D216, numbered by D218 |
 | 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
@@ -265,6 +266,6 @@ Rows move here when E answers, with the decision that closed them.
 | P20.5-Q4 | Party harm costs standing? | Yes | D220 | 7 Dec 2026 |
 | P20.5-Q5 | How companions level? | With the protagonist's level, plus authored growth | D220 | 7 Dec 2026 |
 | P20.5-Q6 | Control summons and pets? | No | D220 | 7 Dec 2026 |
-| P20.5-Q7 | The protagonist falls with companions standing? | Game over by default, plus a Baby Mode toggle: companions fight on, and the run ends when the whole party is down | D220 | 7 Dec 2026 |
+| P20.5-Q7 | The protagonist falls with companions standing? | Game over by default, plus a Story Mode toggle (first called Baby Mode, renamed by D221): companions fight on, and the run ends when the whole party is down | D220 | 7 Dec 2026 |
 
 Answers from before the register started are in each phase document and in `DECISIONS_LOG.md`.
