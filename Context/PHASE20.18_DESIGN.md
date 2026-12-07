@@ -1,6 +1,6 @@
-# Phase 20.18 — Crime & Bounty · Technical Design (v1)
+# Phase 20.18 — Crime & Bounty · Technical Design (v2)
 
-**Status:** v1 — design (no code yet). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20.5. Uses Roadmap v0 numbering; 20.18 comes after 20.5 (D218).
+**Status:** v2 — design (no code yet), every question answered. Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20.5. Uses Roadmap v0 numbering; 20.18 comes after 20.5 (D218).
 
 **Depends on:**
 - **F:** factions, regions, brains, sight (`canSee`), spawning, the map switch (§6.5), the save boundary (§5.10).
@@ -29,6 +29,7 @@ All of them are built before this phase.
 
 | | Change | Why |
 | --- | --- | --- |
+| v2 | Q1–Q7 answered (D223). **Busy streets** (E's note on Q1): an unseen crime no longer gets reported by crowd count, which never said who did it. It raises the **suspicion** of the watched area it happened in, and lingering there while suspicion is high identifies the party and files the crimes; the suspicion-to-detection ratio is authored, and 0 turns it off (§6.3). **Jail** (E's note on Q3) can cost proficiency progress and character level progress, each with its own setting, and listed proficiencies are exempt (§7.6). | E, 7 Dec 2026 |
 | v1 | First design. Four separate dials a game combines: standing (Phase 18), bounty (a debt), heat (a chase), hunters. Crimes are authored; witnesses report with a call that can be interrupted; guards confront, arrest and jail; heat spawns escalating responders that lose you when unseen; theft and trespass; disguises; bounty collectors and hit squads. Five editor presets reproduce E's five models. | E, 7 Dec 2026 (§0.1) |
 
 ---
@@ -53,6 +54,20 @@ Notes on sources:
 - E's message linked Nexus 9863 twice. If a third mod was meant, this design has not seen it.
 - The Nexus page for 24243 could not be opened from here. Its description above comes from a third-party mod index whose summary is marked as AI-generated and unverified. Its call mechanics also draw on the separate **Reinforcements System** mod as reported in the press: a call of about 20 s with a phone icon over the caller, then about 60 s before the next call. I have not verified these against the mods themselves.
 
+**v1's open questions (E, 7 Dec 2026, D223):** E accepted every lean, with two notes.
+
+| Question | E's decision | Where |
+| --- | --- | --- |
+| Q1 Busy streets report unseen crimes | **Yes, but connected to the player:** an area-wide heat map, as in Need for Speed: Hot Pursuit and Carbon. Unseen crimes in an area raise its heat; if it is high, staying there too long connects you to the crime. The heat-to-detection ratio can be toggled. The area depends on how busy streets are defined. | §6.3 |
+| Q2 Disguises now | **Yes.** | §10.1 |
+| Q3 Jail costs progress | **Yes, and both skill and level progress, each with a toggle; some skills are never reduced by jail time.** | §7.6 |
+| Q4 Unseen theft marks goods stolen | **Yes.** | §9.2 |
+| Q5 Bounty fades | **No.** | — |
+| Q6 NPC crime and gang wars | **Later** (G9). | §2 |
+| Q7 Raise the star cap in play | **Yes.** | §11 |
+
+**A naming call on Q1.** This design already uses *heat* for the star chase (§8). E's area heat is a different number: it belongs to a place, it rises with crimes nobody saw, and it never spawns anyone. To keep one name for one thing, it is called **suspicion** here. The HUD can still label it "Heat" if the game prefers; the label is authored.
+
 ### 0.2 Is this the right phase?
 
 Yes. `ROADMAP.md` §3 scopes Crime & Bounty as consequences beyond standing: fines and bounties per faction or region, guards who demand payment or make an arrest, and jail or another penalty. It builds on Phase 18's witnesses and standing, Phase 13's dialogue, Phase 16's knockouts, and Phase 20's guards. Every dependency exists by this point, and nothing earlier needs crime, so there is no sequencing inversion.
@@ -66,7 +81,7 @@ Yes. `ROADMAP.md` §3 scopes Crime & Bounty as consequences beyond standing: fin
 | 3 | **No action lets an NPC start a conversation.** Phase 13's runner opens when the player interacts. | `PHASE13_DESIGN.md` §4 | A guard confronting the player needs `start-dialogue` (§7.5), a small generic action this phase adds to Phase 13's vocabulary. |
 | 4 | Standing is Phase 12's variable `favor_<faction>`, auto-created with the faction; Phase 18 recomputes the band whenever the store notifies it. | `PHASE12_DESIGN.md` §4; `PHASE18_DESIGN.md` §7.1, §7.3 | **Bounty follows the same pattern** (§7.2): a variable with one owner, the store, that authors already know how to read and write. |
 | 5 | The player's zero-health rule order: encounter, region, own component, then die. Knockout rules on encounters and regions must recover. Phase 20.5 adds Story Mode as step 4. | `PHASE16_DESIGN.md` §6.1; `PHASE20.5_DESIGN.md` §7.2 | "Busted" is a knockout that sits right after the encounter (§8.6). |
-| 6 | Phase 20 left crowd witnesses to this phase: "Agents are not entities and witness nothing. Phase 20.18 may decide that crowd density near an act counts." Agent positions are a pure function of time. | `PHASE20_DESIGN.md` §8.7, §3.2 | Crowd density can be counted deterministically, once per unwitnessed crime (§6.3, Q1). |
+| 6 | Phase 20 left crowd witnesses to this phase: "Agents are not entities and witness nothing. Phase 20.18 may decide that crowd density near an act counts." | `PHASE20_DESIGN.md` §8.7 | Decided (E, Q1): crowd agents still witness nothing. A busy street is a watched region whose suspicion rises with unseen crimes (§6.3). The editor offers to watch every crowd spawner's region. |
 | 7 | **A map being left captures its non-persistent spawned entities** into `MapDelta.spawned`. | `runtime/src/sim.ts` `leaveMap()`; `PHASE20.5_DESIGN.md` §0.3 #11 | Responders and hunters would stay behind on the old map. They are dismissed first, like summons (§8.7). |
 | 8 | `skipTime` exists and walks `game-hour-changed` events in order. | `PHASE14_DESIGN.md` §R, line 275 | Jail time is a skip (§7.6). Hunters must not roll once per skipped hour (§10.2). |
 | 9 | Parley: block, then interact with a hostile NPC, opens its `hostileDialogueTreeId`. | `PHASE13_DESIGN.md` §6.2b | Surrendering to a guard mid-fight needs nothing new: the guard's hostile tree is the arrest tree (§7.7). |
@@ -94,7 +109,7 @@ At the end of this phase, Emberfall can be set up five ways from the editor's pr
 | Fallout: New Vegas's two-axis fame and infamy | Phase 18 decided one standing scale (0–100). |
 | Vehicle pursuit, roadblocks, stealing horses as a built-in crime | Phase 21. A custom crime covers horse theft now. |
 | Bounty that decays by itself | Not planned (Q5). Heat is what cools off. |
-| Crowd agents that step out and report in person | Crowd scripting (G7). Here, crowds count by density only (§6.3). |
+| Crowd agents that step out and report in person | Crowd scripting (G7). Here, a busy street is a watched region (§6.3); no agent acts. |
 
 ## 3. Considering future phases: the seams
 
@@ -105,7 +120,7 @@ At the end of this phase, Emberfall can be set up five ways from the editor's pr
 | 22 Weather | Rain hiding the player | Escape counts unseen time from `canSee` (§8.5) | Weather sight modifiers |
 | 23 Economy | Fences in a regional economy; fines as a money sink | `ShopDef.fence` (§9.3); fines paid through the wallet | Market rules |
 | 24 Localization | Barks and arrest lines | All text is authored | Locales |
-| G7, G9 | NPC crime, gang wars, crowds that report in person | Calls (§6.2), heat keyed by faction (§8.2), crowd density (§6.3) | Their designs |
+| G7, G9 | NPC crime, gang wars, crowds that report in person | Calls (§6.2), heat keyed by faction (§8.2), watched regions (§6.3) | Their designs |
 
 ---
 
@@ -160,21 +175,22 @@ interface CrimeDef {                         // Project.crimes — NEW, at most 
   bounty: number | { valueFactor: number };  // theft: × the stolen value (§9.2)
   heat: number;                              // heat points with a law that has a response (§8.2)
   standing?: number;                         // lost with the owner's or victim's faction; non-harm crimes only (§5.2)
+  suspicion: number;                         // added to a watched region when the crime goes unseen there (§6.3)
   violent: boolean;                          // violent crimes cannot be bribed away (§7.5)
 }
 ```
 
 **Seeded defaults** (authors change them):
 
-| Crime | Kind | Bounty | Heat | Violent | Note |
-| --- | --- | --- | --- | --- | --- |
-| Assault | assault | 40 | 1 | Yes | Oblivion's values |
-| Murder | murder | 1,000 | 3 | Yes | Oblivion's values |
-| Theft | theft | 0.5 × value | 1 | No | Oblivion's values |
-| Trespassing | trespass | 5 | 0 | No | Oblivion's values |
-| Resisting arrest | resist | 50 | 2 | No | My numbers |
+| Crime | Kind | Bounty | Heat | Suspicion | Violent | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| Assault | assault | 40 | 1 | 20 | Yes | Oblivion's bounty |
+| Murder | murder | 1,000 | 3 | 50 | Yes | Oblivion's bounty |
+| Theft | theft | 0.5 × value | 1 | 10 | No | Oblivion's bounty |
+| Trespassing | trespass | 5 | 0 | 0 | No | Oblivion's bounty |
+| Resisting arrest | resist | 50 | 2 | 0 | No | My numbers |
 
-Heat values and "Resisting arrest" are my own starting numbers, not taken from any of the five games.
+Heat, suspicion and "Resisting arrest" are my own starting numbers, not taken from any of the five games.
 
 **Per law,** `law.multipliers?: Record<Id<'crime'>, number>` scales a crime's bounty in that jurisdiction, so one hold can punish theft harder than another (Skyrim mods do this per hold).
 
@@ -239,21 +255,55 @@ Each candidate must be living, standing, not hostile to the party, have `sight`,
 
 **Faction members calling for backup** use the same call (§8.4).
 
-### 6.3 Crowd witnesses (Q1)
+### 6.3 Busy streets: suspicion (E, Q1)
 
-Phase 20 left this to Crime & Bounty. A crime nobody saw is still reported if the street is busy:
+E's question was the right one: an anonymous report counted from the crowd says a crime happened, but not who did it. So an unseen crime on a busy street does not file anything at once. It makes the street **suspicious**, and a party that stays where suspicion is high gets **identified**.
+
+**What a busy street is.** A region the author marks `watch`:
 
 ```ts
-law.report.crowd?: { hexes: number; minAgents: number; delayMs: number }   // default 8, 3, 10,000
+interface RegionDef {
+  watch?: {                     // NEW: a busy street
+    gain: number;               // × each crime's suspicion; default 1
+    threshold: number;          // 0..100; below it, lingering is safe; default 25
+    detectionRatio: number;     // how fast suspicion becomes identification; 0 = never; default 1
+    lingerMs: number;           // time to be identified at suspicion 100 and ratio 1; default 60,000
+    decayPerHour: number;       // suspicion lost per game hour; default 10
+  };
+}
 ```
 
-- **The count.** When a crime has no entity witness, the runtime evaluates crowd agents of spawners whose region lies within `hexes` of the act, at that tick, with Phase 20's position function. If at least `minAgents` are within `hexes`, the crime is filed after `delayMs` as an anonymous report.
-- **It cannot be interrupted,** because there is no caller to stop. The longer delay is the price.
-- **No agent is promoted** and no agent acts, so this is not crowd scripting (G7). It costs one evaluation per unwitnessed crime.
+- **Crowds suggest busy streets.** Crowd agents still witness nothing (Phase 20 §8.7). The editor offers to watch every region that holds a crowd spawner, and authors add markets, docks or a whole district by hand.
+- **A whole map** is watched by authoring a region that covers it.
+- **The law** that files is the law of the region's cells (§5.3). A watched region outside every law's territory is linted.
+
+**Suspicion.**
+- **Range and owner.** Each watched region holds a number from 0 to 100 against the party.
+- **What raises it.** A crime by the party inside the region with no entity witness (§6.4) adds `crime.suspicion × watch.gain`, capped at 100. The crime goes on the region's list of **pending crimes** (at most 8; beyond that, the smallest bounty is dropped).
+- **What lowers it.** It falls by `decayPerHour` each game hour, through `skipTime` too, and a region whose suspicion reaches 0 forgets its pending crimes: the case goes cold.
+
+**Exposure: being identified.**
+- **When it rises.** While a party member stands in the region and its suspicion is at or above `threshold`, exposure rises from 0 to 1. Over `dt` milliseconds:
+
+  ```
+  exposure += detectionRatio × (suspicion / 100) × dt / lingerMs
+  ```
+
+  At suspicion 100 and ratio 1, a full `lingerMs` (60 s) identifies the party. At suspicion 50, it takes twice as long. Ratio 2 halves it, and ratio 0 never identifies: that is the toggle E asked for.
+- **When it falls.** Outside the region, or below the threshold, exposure falls at the same rate. Stepping out for a moment does not wipe it.
+- **At 1, the party is identified.** Every pending crime of that region is filed with its law as if witnessed: bounty, heat and enforcers follow as usual (§7, §8). Then the list empties, exposure and suspicion reset to 0, and `identified` is raised.
+- **No sight tests.** It is "being around" that identifies, so the cost is one region lookup per party member per 0.5 s.
+
+**What the player sees** (§13). Inside a watched region with suspicion above 0, a meter shows the region's suspicion, and above the threshold, the exposure filling. Leaving is the way to cool off.
+
+**Why this shape.**
+- It connects the crime to the player through presence, without inventing a witness.
+- It gives the Need for Speed feel E described: a district that remembers, and a reason to lie low elsewhere.
+- It is deterministic and cheap.
 
 ### 6.4 Unwitnessed crimes
 
-They raise `crime-committed`, are not filed, and add no bounty or heat. A theft still marks the goods stolen (§9.2, Q4).
+They raise `crime-committed` and add no bounty or heat at once. Inside a watched region, they raise its suspicion and wait as pending crimes (§6.3). Anywhere else they are never filed. A theft still marks the goods stolen (§9.2, Q4).
 
 ---
 
@@ -268,7 +318,6 @@ interface LawDef {
     callMs: number;                           // default 4,000
     cooldownMs: number;                       // default 10,000
     bark?: { sound: SoundRef; subtitle?: string };
-    crowd?: { hexes: number; minAgents: number; delayMs: number };   // §6.3
   };
   bounty?: {                                  // absent: crimes raise heat only (the wanted-stars preset)
     currencyId: Id<'currency'>;
@@ -360,7 +409,11 @@ interface JailDef {
   hours: { base: number; perBounty: number; perStar: number; max: number };
   fine?: { perStar: number };                // heat-only laws (GTA's "Busted" fine), taken up to the wallet
   confiscate: { stolen: boolean; weapons: boolean };
-  progressLossPerDay?: number;               // 0..1 of current-level proficiency progress; default 0 (Q3)
+  loss?: {                                   // E, Q3: each part is off at 0
+    proficiencyPerDay: number;               // 0..1 of each proficiency's progress toward its next level
+    exempt: Id<'proficiency'>[];             // never reduced by jail time
+    levelPerDay: number;                     // 0..1 of the character's EXP progress toward the next level
+  };
 }
 ```
 
@@ -370,7 +423,10 @@ interface JailDef {
 3. **Confiscate** from the protagonist's and every companion's pack: stolen stacks if `confiscate.stolen`, weapons if `confiscate.weapons` (unequipped first). Then take `fine` if set. Confiscated goods are removed (§2).
 4. **Move the party** to the release anchor, crossing maps through F's teleport. Companions and pets go with the protagonist and wait there; summons are dismissed (Phase 20.5 §9.1).
 5. **Skip time** by `hours` with Phase 14's `skipTime`, so Phase 20's residents catch up on the release map.
-6. **Progress loss.** For each day served, each of the protagonist's proficiencies loses `progressLossPerDay` of its progress toward the next level. A level is never lost; E ruled out decay (P17-Q2), and this is an authored penalty, off by default.
+6. **Progress loss (E, Q3).** For each full day served, applied once per day in order:
+   - **Proficiencies:** each of the protagonist's proficiencies not listed in `loss.exempt` loses `proficiencyPerDay` of its progress toward its next level (Phase 17's `exp`).
+   - **Level:** the protagonist's EXP above the current level's start loses `levelPerDay` of itself (Phase 9's `progression`).
+   - **Limits.** Progress is lost, never a level: a character never drops below the start of its current level or proficiency level. This is an authored penalty, off at 0, so it stays clear of E's no-decay ruling (P17-Q2). Companions are not jailed and lose nothing.
 7. Raise `jailed`, then `released`.
 
 **Jailbreak** is authored: a jail map with a locked door and a trigger that runs `commit-crime { crimeId: 'jailbreak' }`. Serving a sentence never requires the player to sit in a cell.
@@ -621,6 +677,7 @@ interface HunterDef {
 | { type: 'bribe-law'; lawFactionId?: Id<'faction'>; onPaid: Action[]; onRefused: Action[] }
 | { type: 'change-heat'; factionId: Id<'faction'>; stars: number }   // ± stars; lowers to the lower threshold
 | { type: 'clear-heat'; factionId?: Id<'faction'> }                  // all factions if omitted
+| { type: 'clear-suspicion'; regionId?: Id<'region'> }               // the current map's region, or all; forgets pending crimes
 | { type: 'set-max-stars'; factionId: Id<'faction'>; stars: number } // Q7
 | { type: 'start-dialogue'; speaker: EntityMatch; dialogueId: Id<'dialogue'> }   // Phase 13's vocabulary
 
@@ -629,6 +686,7 @@ interface HunterDef {
 | { type: 'wanted-state'; lawFactionId: Id<'faction'>; state: 'clear' | 'confront' | 'hostile' }
 | { type: 'can-pay-bounty'; lawFactionId?: Id<'faction'>; rate?: number }
 | { type: 'in-territory'; factionId: Id<'faction'>; who: EntityMatch }
+| { type: 'suspicion'; regionId: Id<'region'>; comparator: Comparator; value: number }   // the current map's region
 // Bounty itself is read with Phase 12's `variable` condition on bounty_<faction>.
 
 // Events
@@ -639,6 +697,7 @@ interface HunterDef {
 | { type: 'bounty-cleared'; lawFactionId?: Id<'faction'> }
 | { type: 'busted' | 'jailed' | 'released'; lawFactionId?: Id<'faction'> }
 | { type: 'call-completed'; factionId?: Id<'faction'> }   // alarm bells, sirens
+| { type: 'identified'; regionId?: Id<'region'> }          // suspicion turned into filed crimes (§6.3)
 ```
 
 ## 12. The party (Phase 20.5)
@@ -656,6 +715,7 @@ interface HunterDef {
 - **Toasts:** a bounty added ("Bounty in Emberfall: +40"), a trespass warning, busted, released.
 - **The "Steal" prompt** in red over owned pickups; stolen stacks marked in inventories and trade.
 - **Call icons** over callers.
+- **The suspicion meter** inside a watched region with suspicion above 0, with exposure filling above the threshold. Its label is authored ("Heat" by default, as E called it).
 
 **Screens:**
 - **Character screen:** a Bounties list, one line per law with a bounty, plus standing (Phase 18).
@@ -668,7 +728,8 @@ interface HunterDef {
   - A territory painter (maps and regions).
   - A tier table.
 - **Crimes list** with the seeded defaults; the arrest tree and enforcer brain templates.
-- **Playtest overlay:** witnesses tested per act with their lines of sight, calls in progress, heat and escape timers, spawn picks.
+- **Region editor:** the `watch` settings, and a "Watch every crowd region" button.
+- **Playtest overlay:** witnesses tested per act with their lines of sight, calls in progress, heat and escape timers, spawn picks, each watched region's suspicion, exposure and pending crimes.
 
 ## 14. Data model summary and save
 
@@ -678,7 +739,7 @@ interface HunterDef {
 | `FactionDef.territory`, `.law`; `JailDef` | F §4.5 | 20.18A |
 | `bounty_<faction>` sugar | Phase 12 | 20.18A |
 | `ComponentData.owned`; `InventoryStack.stolen`; owned pickups need interaction | F §4.5, Phase 8 | 20.18A |
-| `RegionDef.restricted` | F §4.5 | 20.18A |
+| `RegionDef.restricted`; `RegionDef.watch`; `CrimeDef.suspicion` | F §4.5 | 20.18A |
 | `ShopDef.fence`; `start-dialogue` | Phase 13 | 20.18A |
 | `apprehend` brain behavior; enforcer brain swap | F §4.5 | 20.18A |
 | `FactionDef.response`; `responder` marker | F §4.5 | 20.18B |
@@ -691,7 +752,8 @@ SaveState.crime: {                       // NEW
   heat: Record<Id<'faction'>, { points: number; maxStars: number; unseenMs: number; nextWaveAtTick: number }>;
   resisting: Id<'faction'>[];
   calls: { caller: EntityId; factionId: Id<'faction'>; crimeId?: Id<'crime'>; endsAtTick: number }[];   // ≤ 16
-  crowdReports: { lawFactionId: Id<'faction'>; crimeId: Id<'crime'>; atTick: number }[];                // ≤ 8
+  watched: { mapId: Id<'map'>; regionId: Id<'region'>; suspicion: number; exposure: number;
+             pending: { crimeId: Id<'crime'>; bounty: number; heat: number }[] }[];                  // ≤ 64; ≤ 8 pending each
   trespass: { regionKey: string; endsAtTick: number }[];                                               // ≤ 4
   bribeSpent: Id<'faction'>[];           // bribe refused since the last crime (§7.5)
   violentSinceClear: Id<'faction'>[];
@@ -717,6 +779,7 @@ SaveState.crime: {                       // NEW
 - `dispatch.count` > 8.
 - A region `restricted` by a faction that does not exist.
 - `chancePerHour` outside 0..1.
+- `watch.threshold` outside 0..100; `lingerMs` ≤ 0; `detectionRatio` < 0; `jail.loss` fractions outside 0..1.
 - More than 4 `hunters` on one faction.
 
 **Lint:**
@@ -727,6 +790,8 @@ SaveState.crime: {                       // NEW
 - An owned pickup holding a quest item.
 - A `disguise` item for a faction with no members.
 - A territory naming a region on a map it does not list.
+- A watched region outside every law's territory.
+- A crowd spawner's region that is not watched (a suggestion, not a warning).
 
 ## 16. Resource budgets
 
@@ -739,17 +804,18 @@ SaveState.crime: {                       // NEW
 | Escape checks | Per pursuing faction, ≤ 8 `canSee` per 0.5 s |
 | Trespass checks | ≤ 8 `canSee` per 0.5 s, only while a party member is in a restricted region |
 | Spawn picker | ≤ 16 tries per wave |
-| Crowd count | One evaluation per unwitnessed crime; ≤ 0.2 ms with 2,000 agents |
+| Suspicion and exposure | One region lookup per party member per 0.5 s; ≤ 64 watched regions with suspicion above 0 |
 | Law lookup | Territory index per map built at load: O(1) per cell |
 | Save | Heat ≤ 32 factions; the lists above |
 
-A bench variant has a five-star chase with 24 responders in a 60-entity fight, plus 2,000 crowd agents, within F's 4 ms tick and with no new per-tick allocation.
+A bench variant has a five-star chase with 24 responders in a 60-entity fight, plus 2,000 crowd agents and an exposure meter filling, within F's 4 ms tick and with no new per-tick allocation.
 
 ## 17. Emberfall
 
 The fixture gains, on top of Phase 20.5's:
 - **The Watch,** a law faction with guards on Phase 20 patrols, a jail on the second test map, and a release anchor.
 - **Villagers** as reporters, and a bakery faction owning loaves on its counter and a back room restricted from 20:00 to 6:00.
+- **The market square,** a watched region over the village's crowd spawner.
 - **A fence** among the shops.
 - **A gang** with a region on the second map, a response of 3 stars with calls, and standing.
 - **Spawn regions** on both maps.
@@ -759,7 +825,7 @@ The fixture gains, on top of Phase 20.5's:
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **20.18A Law and bounty** | Crimes and detectors; territory; the shared witness search; calls; crowd reports; bounty variables and wanted state; the resolver layer; enforcers and `apprehend`; `start-dialogue`; the arrest tree and its actions; jail; ownership, theft, stolen flags, fences; trespass; party rules; tests | Single realm and bounty per hold play |
+| **20.18A Law and bounty** | Crimes and detectors; territory; the shared witness search; calls; watched regions, suspicion and exposure; bounty variables and wanted state; the resolver layer; enforcers and `apprehend`; `start-dialogue`; the arrest tree and its actions; jail; ownership, theft, stolen flags, fences; trespass; party rules; tests | Single realm and bounty per hold play |
 | **20.18B Heat and response** | Heat and stars; tiers, waves and the spawn picker; responders and dismissal; calls for backup; escape and gray stars; heat actions and conditions; busted; pursuit music; HUD stars; tests | Wanted stars plays; stars and reputation plays |
 | **20.18C Disguises and hunters** | Disguises in the resolver; `seesDisguises`; hunters, collectors and hit squads; hourly rolls with the skip rule; tests | Reputation only gets its disguises and hit squads |
 
@@ -798,23 +864,31 @@ Each chunk passes F §9.6's gates.
    - A villager witnesses a theft and starts calling. Killing it before `callMs` files nothing for the theft.
    - The murder, seen by a second villager, is filed after that one's call completes.
    - Saving and loading mid-call keeps the timer.
-3. **★ Theft and trespass** (A).
+3. **★ Busy streets** (A).
+   - An unseen theft in the market square raises its suspicion by 10 and files nothing.
+   - Two unseen assaults take it to 50, above the threshold, and the exposure meter starts.
+   - Leaving the square makes exposure fall. Coming back after a game day finds suspicion lower.
+   - Staying until exposure reaches 1 files all three pending crimes with the Watch: 80 for the assaults plus the theft's bounty, enforcers sent, `identified` raised.
+   - With `detectionRatio` 0, the party is never identified.
+   - Saving and loading keeps suspicion, exposure and pending crimes.
+4. **★ Theft and trespass** (A).
    - Walking over an owned loaf does not take it; interacting does, and marks it stolen.
-   - The theft is unwitnessed, so it adds no bounty, but the loaf is still marked stolen.
+   - The theft is unwitnessed and the bakery is not watched, so it adds no bounty, but the loaf is still marked stolen.
    - The fence buys it, and the baker does not.
    - The back room warns at 20:00, files trespass when the timer runs out, and leaving first files nothing.
-4. **★ The party** (A, B).
+5. **★ The party** (A, B).
    - A companion's witnessed assault goes on the protagonist's bounty.
    - With Serana controlled, a guard confronts the hero, and the conversation is his.
    - Busted beats Story Mode.
    - Jail moves the party and confiscates from Serana's pack too.
+   - Three days in jail with `loss` set cost the hero proficiency and level progress, never a level, and leave an exempt proficiency untouched.
 
 ### 19.2 Behavior tests
 
 - Self-defense is never a crime; killing an NPC the law regards as hostile is not murder.
 - Region-level law beats map-level law at equal priority.
 - Calls: cooldown per caller; one caller per crime; incapacitated callers are interrupted.
-- Crowd reports: filed after `delayMs` with ≥ `minAgents`, not with fewer; nothing is promoted.
+- Suspicion: capped at 100; decays hourly, once per hour of a `skipTime`; at 0 the pending crimes are forgotten; the ninth pending crime drops the smallest; witnessed crimes add none.
 - Paying or clearing the bounty with `set-variable` ends enforcement and pacifies members on the map.
 - Bribe: refused once, it stays refused until the next crime; violent crimes hide it.
 - Enforcers return to their current activity afterward.
@@ -835,12 +909,12 @@ Each chunk passes F §9.6's gates.
 - **Four dials:** standing (Phase 18), bounty (a variable per law), heat (a chase per faction with a response), and hunters. Games combine them; the editor's five presets reproduce E's five models.
 - **Crimes are authored** (`CrimeDef`). Harm crimes reuse Phase 18's harm rule and change standing only through it.
 - **Territory decides which law files a crime;** region beats map, then priority.
-- **Witnessing is Phase 18's search, generalized.** Law members file at once; others call, and a call can be interrupted by killing or downing the caller. Busy streets report by crowd density (Q1).
+- **Witnessing is Phase 18's search, generalized.** Law members file at once; others call, and a call can be interrupted by killing or downing the caller. Unseen crimes on busy streets raise a watched region's suspicion, and lingering while it is high identifies the party and files them (E, Q1).
 - **Bounty is the variable `bounty_<faction>`;** the law's wanted state follows every write, and hostility comes from that state through a resolver layer, not from grudges.
 - **Arrests:**
   - **Enforcers** swap to an enforcer brain and start the arrest tree with `start-dialogue`.
   - **The choices:** pay, jail, bribe, persuade or resist.
-  - **Jail** is a time skip with confiscation and a move to the release anchor.
+  - **Jail** is a time skip with confiscation and a move to the release anchor. It can cost proficiency and level progress, never a level, with exempt proficiencies (E, Q3).
 - **Heat and response:**
   - **Heat** gives stars; tiers spawn waves out of sight, with any archetype.
   - **Escaping** means staying unseen for the tier's time, and being seen resets it.
@@ -860,8 +934,8 @@ Each chunk passes F §9.6's gates.
 | Document | Change |
 | --- | --- |
 | `ROADMAP.md` | Phase 20.18 designed (v1), three chunks |
-| `ROADMAP_GAP.md` | This phase's questions; gap G9 (NPC crime and gang wars) |
-| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | D222; status row; folder index |
+| `ROADMAP_GAP.md` | This phase's questions, closed in v2; gap G9 (NPC crime and gang wars) |
+| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | D222, D223; status row; folder index |
 
 **Outstanding**, to apply when the code lands:
 
@@ -875,23 +949,27 @@ Each chunk passes F §9.6's gates.
 | Phase 13 | `start-dialogue`; `ShopDef.fence` and stolen stacks left out of other shops' sell lists; a law member with no authored `hostileDialogueTreeId` uses the arrest tree | 20.18A |
 | Phase 14 | `game-hour-changed` raised inside a `skipTime` can be told apart, so hunters roll once per skip | 20.18C |
 | Phase 16 §6.1, §5.6 | Busted as the player's step 2; a pursuit music layer between combat and map | 20.18B |
-| Phase 17 | Progress loss in jail (`progressLossPerDay`), never a level | 20.18A |
+| Phases 9 and 17 | Jail's progress loss: character EXP above the current level's start, and proficiency `exp` except exempt ones; never a level | 20.18A |
 | Phase 18 §7.4, §3.1 | The witness search takes a set of eligible factions; the resolver's order becomes grudge, disguise, wanted state, standing band, grid | 20.18A, 20.18C |
 | Phase 19 | Report, call and warning barks through `speak`; `call-completed` for alarm emitters | 20.18A, 20.18B |
-| Phase 20 §5.3, §8.7 | Enforcement as an interruption that returns to the current activity; crowd witnesses decided here | 20.18A |
+| Phase 20 §5.3, §8.7 | Enforcement as an interruption that returns to the current activity; crowd agents still witness nothing, and busy streets are watched regions (§6.3) | 20.18A |
 | Phase 20.5 §6.6, §7.2 | Party crimes are the protagonist's; companions turn passive during a confrontation; busted precedes Story Mode | 20.18A, 20.18B |
 
-## 22. Open questions
+## 22. Questions
 
-| # | Question | My lean |
+All of v1's questions are answered (D223, §0.1).
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Crowd witnesses: should a busy street report an unseen crime by crowd density, after a delay, with no caller to stop? | **Yes.** Otherwise a crime in a packed market goes unseen whenever no placed NPC happens to look. It promotes nobody, so it stays clear of crowd scripting. |
-| Q2 | Disguises in this phase? | **Yes.** It is New Vegas's signature crime-and-faction mechanic, and it costs one resolver step and one item field. |
-| Q3 | Jail costs proficiency progress (Oblivion and Skyrim), as an authored option off by default? | **Yes, off by default,** never a whole level, so it stays clear of your no-decay ruling. |
-| Q4 | Theft nobody saw still marks the goods stolen (Skyrim)? | **Yes.** Fences matter only if stolen goods stay hot, and arrests confiscate them. |
-| Q5 | Should bounty fade by itself over time? | **No.** Heat is what cools off; a debt stays until it is paid, served or cleared by a quest. |
-| Q6 | NPCs committing crimes, and gangs warring with their own heat (the full Gang vs Gang mod)? | **Later,** as gap G9 beside crowd scripting. Heat is keyed by faction, so it extends rather than changes. |
-| Q7 | Raising the star cap in play, as San Andreas unlocks stars with new cities? | **Yes,** with `set-max-stars`; it is one saved number. |
+| Q1 | Busy streets report unseen crimes? | **Yes, through suspicion:** unseen crimes raise a watched region's suspicion, and lingering while it is high identifies the party and files them. The ratio is authored, and 0 turns it off (§6.3). |
+| Q2 | Disguises now? | **Yes** (§10.1). |
+| Q3 | Jail costs progress? | **Yes: proficiency progress and level progress, each off at 0, with exempt proficiencies;** never a level (§7.6). |
+| Q4 | Unseen theft marks goods stolen? | **Yes** (§9.2). |
+| Q5 | Bounty fades? | **No.** |
+| Q6 | NPC crime and gang wars? | **Later,** gap G9. |
+| Q7 | Raise the star cap in play? | **Yes,** `set-max-stars`. |
+
+Nothing outstanding for E in this document.
 
 ---
 

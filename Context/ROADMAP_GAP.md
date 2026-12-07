@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v14, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5 and 20.18. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v15, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5 and 20.18. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -28,6 +28,7 @@ The question itself still lives in its phase document. This register points to i
 | v12 | P20.5-Q1 to Q7 closed (D220), with Baby Mode added to Q7. | E, 7 Dec 2026 |
 | v13 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
 | v14 | Phase 20.18 added: seven questions. G9 added: NPC crime and gang wars are unplaced. | `PHASE20.18_DESIGN.md` v1 |
+| v15 | P20.18-Q1 to Q7 closed (D223), with E's notes on Q1 (busy streets by suspicion) and Q3 (jail costs proficiency and level progress, with exemptions). | E, 7 Dec 2026 |
 
 ### How to keep it current
 
@@ -42,7 +43,7 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 16 |
+| Phase questions waiting on E | 9 |
 | Release and art questions waiting on E | 4 |
 | Unowned gaps | 7 |
 | Checks owed before a build | 3 |
@@ -148,17 +149,9 @@ None. All six answered (D217); see §6.
 
 None. All seven answered (D220); see §6. A mortal companion's pack on death follows **P9-Q4**, still open (Phase 20.5 §7.1).
 
-### Phase 20.18 — Crime & Bounty (v1)
+### Phase 20.18 — Crime & Bounty (v2)
 
-| Id | Question | Lean | Source |
-| --- | --- | --- | --- |
-| P20.18-Q1 | Should a busy street report an unseen crime by crowd density, after a delay, with no caller to stop? | **Yes.** Otherwise a crime in a packed market goes unseen whenever no placed NPC looks. It promotes nobody, so it stays clear of crowd scripting. | `PHASE20.18_DESIGN.md` §22 |
-| P20.18-Q2 | Disguises (New Vegas faction armor) in this phase? | **Yes.** One resolver step and one item field. | `PHASE20.18_DESIGN.md` §22 |
-| P20.18-Q3 | Jail costs proficiency progress, as an authored option off by default? | **Yes, off by default,** never a whole level. | `PHASE20.18_DESIGN.md` §22 |
-| P20.18-Q4 | Theft nobody saw still marks the goods stolen? | **Yes.** Fences and confiscation need it. | `PHASE20.18_DESIGN.md` §22 |
-| P20.18-Q5 | Should bounty fade by itself? | **No.** Heat cools off; a debt stays. | `PHASE20.18_DESIGN.md` §22 |
-| P20.18-Q6 | NPC crime and gang wars (the full Gang vs Gang mod)? | **Later,** as gap G9. | `PHASE20.18_DESIGN.md` §22 |
-| P20.18-Q7 | Raising the star cap in play, as San Andreas does? | **Yes,** with `set-max-stars`. | `PHASE20.18_DESIGN.md` §22 |
+None. All seven answered (D223); see §6.
 
 ### Phases 20.19–30
 
@@ -237,7 +230,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 19 Audio | v2 | 0 | Resolves X2 |
 | 20 NPC schedules and crowds | v2 | 0 | Seams for 20.5, 20.18, 21–23; G7 |
 | 20.5 Companions and followers | v3 | 0 | Depends on P9-Q4 for mortal companions' packs; G8 |
-| 20.18 Crime & Bounty | v1 | 7 | G9 |
+| 20.18 Crime & Bounty | v2 | 0 | G9 |
 | 20.19 Perk Trees | — | — | Not designed; placed by D216, numbered by D218 |
 | 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
 | 22 Weather and seasons | — | — | Not designed |
@@ -281,5 +274,12 @@ Rows move here when E answers, with the decision that closed them.
 | P20.5-Q5 | How companions level? | With the protagonist's level, plus authored growth | D220 | 7 Dec 2026 |
 | P20.5-Q6 | Control summons and pets? | No | D220 | 7 Dec 2026 |
 | P20.5-Q7 | The protagonist falls with companions standing? | Game over by default, plus a Story Mode toggle (first called Baby Mode, renamed by D221): companions fight on, and the run ends when the whole party is down | D220 | 7 Dec 2026 |
+| P20.18-Q1 | Busy streets report unseen crimes? | Yes, through suspicion: unseen crimes raise a watched region's suspicion, and lingering while it is high identifies the party (E's area heat map); the ratio is authored, 0 is off | D223 | 7 Dec 2026 |
+| P20.18-Q2 | Disguises now? | Yes | D223 | 7 Dec 2026 |
+| P20.18-Q3 | Jail costs progress? | Yes: proficiency and level progress, each with its own setting, and exempt proficiencies; never a level | D223 | 7 Dec 2026 |
+| P20.18-Q4 | Unseen theft marks goods stolen? | Yes | D223 | 7 Dec 2026 |
+| P20.18-Q5 | Bounty fades by itself? | No | D223 | 7 Dec 2026 |
+| P20.18-Q6 | NPC crime and gang wars? | Later (G9) | D223 | 7 Dec 2026 |
+| P20.18-Q7 | Raise the star cap in play? | Yes, `set-max-stars` | D223 | 7 Dec 2026 |
 
 Answers from before the register started are in each phase document and in `DECISIONS_LOG.md`.

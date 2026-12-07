@@ -492,3 +492,13 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **NPC crime and gang wars are gap G9,** later.
   - **Sources:** Nexus 9863 was linked twice. Nexus 24243 could not be opened; its description comes from a third-party index whose summary is unverified.
   - *(`PHASE20.18_DESIGN.md` v1; open: P20.18-Q1 to Q7)*
+- **D223 — Phase 20.18's open questions answered.** E, 7 Dec 2026: "I go with your recommendation with notes."
+  - **Q2, Q4–Q7 as leaned:** disguises now; unseen theft marks goods stolen; bounty never fades by itself; NPC crime and gang wars later (G9); the star cap can be raised in play.
+  - **Q1, with E's note.** E asked how a busy-street report connects the crime to the player, and proposed an area-wide heat map, as in Need for Speed: Hot Pursuit and Carbon. Unseen crimes in an area raise its heat, and staying there too long while it is high connects you to the crime. The heat-to-detection ratio can be toggled. Built as:
+    - **Watched regions:** a busy street is a region the author marks `watch`, and the editor offers every crowd spawner's region.
+    - **Suspicion:** each watched region holds 0–100. Unseen crimes raise it and are held as pending crimes. It decays hourly, and at 0 the case goes cold.
+    - **Exposure:** lingering at or above the threshold raises exposure at `detectionRatio × suspicion / 100` per `lingerMs`, and 0 never identifies. At full exposure the pending crimes are filed.
+    - Crowd agents still witness nothing.
+    - **Claudia's naming call, open to E's veto:** the number is called *suspicion*, because *heat* already means the star chase. The HUD label is authored and defaults to "Heat".
+  - **Q3, with E's note.** Jail can cost proficiency progress and character level progress, each with its own per-day setting, off at 0, and listed proficiencies are exempt. A whole level is never lost. Companions are not jailed and lose nothing.
+  - *(`PHASE20.18_DESIGN.md` v2)*
