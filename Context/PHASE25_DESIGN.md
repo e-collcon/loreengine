@@ -467,7 +467,7 @@ For a crime by the party (Phase 23 §5.4), the witness order becomes:
 
 ```ts
 interface LawDef {
-  // ...20.18 §7.1
+  // ...Phase 23 §7.1
   report: {
     // ...callMs, cooldownMs, bark (Phase 23)
     crowd?: {                                // NEW
