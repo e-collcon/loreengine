@@ -68,7 +68,7 @@ F absorbed most of Roadmap v0's Phase 19. Verified in `packages/audio/src/mixer.
 
 | # | Verified | Consequence |
 | --- | --- | --- |
-| 1 | **Music is decoded whole.** `changeBgm` plays a buffer from `decodeAudioData` (`mixer.ts` 184). Decoded audio is 32-bit float per sample per channel: about 21 MB per minute of stereo at 44.1 kHz, so a 3-minute track is about 63 MB. Phase 13 preloads the map, combat and encounter tracks. | About 190 MB for three tracks: fine for Emberfall's test clip, not for a real game, and fatal on mobile (Phase 35). **Music and long ambience are streamed; only short sounds are decoded,** under a budget (§4.4). |
+| 1 | **Music is decoded whole.** `changeBgm` plays a buffer from `decodeAudioData` (`mixer.ts` 184). Decoded audio is 32-bit float per sample per channel: about 21 MB per minute of stereo at 44.1 kHz, so a 3-minute track is about 63 MB. Phase 13 preloads the map, combat and encounter tracks. | About 190 MB for three tracks: fine for Emberfall's test clip, not for a real game, and fatal on mobile (Phase 36). **Music and long ambience are streamed; only short sounds are decoded,** under a budget (§4.4). |
 | 2 | Presentation randomness lives in the client (`feedback.ts` 99, "its randomness … particle"), never in the runtime. | Sound variation uses the client's random source, so audio can never change a replay (L1, L5). |
 | 3 | Clip cues already exist and are raised as presentation `cue` events. | Footsteps need one more cue variant that picks its sound from the terrain underfoot (§6). No new channel. |
 | 4 | Phase 13's `Music` is the only source of automatic music changes, with layers `map`, `combat` and `encounter`. | Region and night music are new **inputs** to that same owner, not a second music system (§7.4). |
