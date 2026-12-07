@@ -502,3 +502,45 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **Claudia's naming call, open to E's veto:** the number is called *suspicion*, because *heat* already means the star chase. The HUD label is authored and defaults to "Heat".
   - **Q3, with E's note.** Jail can cost proficiency progress and character level progress, each with its own per-day setting, off at 0, and listed proficiencies are exempt. A whole level is never lost. Companions are not jailed and lose nothing.
   - *(`PHASE20.18_DESIGN.md` v2)*
+
+## Phase numbering (7 Dec 2026)
+
+- **D224 — Crowd Scripting is Phase 20.20; NPC Crime & Gang Wars is Phase 24; Stage 3 is 25–31.** E, 7 Dec 2026: "Let's put crowd scripting to Phase 20.20, and NPC crime and gang wars to Phase 24. Localization onwards is Phase 25+."
+  - **Where they sit.** 20.20 closes Stage 1, after Perk Trees (version-style, D218). Phase 24 closes Stage 2, after Economy & Trade.
+  - **The renumbering.** Stage 3 moves up by one: Localization 25, Accounts & Identity 26, Cloud Storage & Sync 27, Publishing & Versioning 28, Discovery & Library 29, Moderation & Safety 30, Mobile & Touch 31.
+  - **Gaps.** G7 and G9 are closed as placed.
+  - **Which references change.** Forward-looking references in the foundation and Phase 19, 20, 20.5 and 20.18 designs use the new numbers. Earlier log entries and revision histories keep their wording.
+
+## Phase 20.19 design (7 Dec 2026, Claudia)
+
+- **D225 — Phase 20.19 v1: Perk Trees.** E, 7 Dec 2026: one perk tree engine combining Oblivion (perks by skill level), Kingdoms of Amalur (class-based), plain level-based perks (both automatic and chosen), and Skyrim-, Fallout 4- and Starfield-style chosen perks, with Neverwinter Nights examined for fit. "Optimize for a scalable design."
+  - **Claudia's design calls, open to E's veto:**
+    - **Everything is a perk.** One `PerkDef` with up to 20 ranks and three ways in: `choose` (points), `auto` (requirements), and slotting for slot-group perks (Amalur's destinies).
+    - **Requirements are Phase 12 conditions,** stable ones only, plus six new conditions (character level, permanent attribute, has-perk, points spent in a tree, track level, capability). They gate gaining, not keeping.
+    - **Points come from pools** with sources (creation, character levels, proficiency levels, track levels, actions) and filters on what they buy. Receipts make refunds exact.
+    - **Effects:**
+      - stats in a fourth contribution bag, reusing Phase 17's gated contributions;
+      - skills usable while owned, never written into `knownSkills`;
+      - proficiency bonuses without training;
+      - capabilities;
+      - one-shot actions;
+      - other engine numbers through one **modifier registry**, each key registered by the phase that owns the number.
+      Only the highest rank's effects apply.
+    - **Trees are layouts** (graph, chart, tiers, list). Edges are derived from `has-perk` requirements, and Starfield's tiers are generated requirements.
+    - **Challenges** count `EventPattern` events per rank (Starfield).
+    - **Tracks are optional classes,** `single` or `multi`, with prestige `entry` conditions, per-level stats, and class features as automatic perks. That is how Neverwinter Nights fits. Spell slots and the multiclass penalty are out.
+    - **Per character:** the protagonist and companions own their perks; NPCs have fixed perks.
+    - **Scalability:** a dependency index re-checks only perks whose inputs changed. There are no per-tick perk checks, and the limits are listed in §14.
+    - **Effort:** Extra High, three chunks (20.19A core, 20.19B tiers, challenges and slots, 20.19C tracks).
+  - *(`PHASE20.19_DESIGN.md` v1; open: P20.19-Q1 to Q5)*
+- **D226 — Phase 20.19 questions answered.** E, 7 Dec 2026: "go with your lean", with a note on Q3: "If it's cheap, make it a toggle with default No."
+  - **Q1:** the player spends companions' points. `companionPerks: 'auto'` hands it to the authored `autoBuild` and `autoTracks` lists.
+  - **Q2:** requirements gate gaining only; respec re-checks.
+  - **Q3:** Neverwinter Nights' multiclass penalty is a toggle, off by default (`TrackRules.multiclassPenalty`).
+    - Each counted track more than `within` levels below the top one costs `perTrack` of character EXP.
+    - Favored and prestige tracks are exempt.
+    - It is one cached multiplier per character, recomputed on a track change.
+  - **Q4:** milestones stay beside automatic perks.
+  - **Q5:** respec is an action; `freeRespec` adds a Reset button and is off by default.
+  - **Claudia, found in review:** companions on auto-build had no way to assign track levels, so `autoTracks` was added.
+  - *(`PHASE20.19_DESIGN.md` v2; P20.19-Q1 to Q5 closed)*

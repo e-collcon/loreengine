@@ -18,8 +18,8 @@ All of them are built before this phase.
 - Phase 20.18: Crime & Bounty.
 - Phase 21: traversal and mounts.
 - Phase 22: weather.
-- Phase 24: localization.
-- Phase 30: mobile.
+- Phase 25: localization.
+- Phase 31: mobile.
 
 **Stage:** Stage 1 · **Effort:** Extra High. Roadmap v0 had High with one chunk, before the anticipation work in §2 and the memory problem in §0.3. · **Chunks:** two. 19A Playback core; 19B World audio.
 
@@ -130,10 +130,10 @@ E asked for every audio need in the roadmap, anticipated. **Built** means this p
 | 21 Traversal | Hooves, paws and boots; splashing; wings; cart wheels | Footstep **variants** per archetype and terrain (§6); emitters that follow a moving entity | Adds the `swim` and `fly` footstep cases and mount emitters |
 | 22 Weather | Rain, wind, thunder, muffled indoors | Ambience layer `weather` with intensity; interior muffling applies to it (§7.1, §7.3) | Sets the layer and fires thunder one-shots in step with its lightning flash |
 | 23 Economy | Trading sounds | UI cues `shop-buy` and `shop-sell` | Nothing new |
-| 24 Localization | Voice in each language | All voice goes through `SoundDef` (§4.1), so one place swaps clips by locale | Adds per-locale clips to `SoundDef` |
-| 27 Publishing | Audio is a game's largest asset type | Streaming by asset (§4.3) works as well from a URL as from local storage; the size lint (§11) | Hosts and serves audio |
-| 29 Moderation | Uploaded audio is user content | — | Reviews it with other assets |
-| 30 Mobile | Touch unlock; tab switching; less memory | Unlock on any gesture (F), suspend on a hidden tab (§4.5), budgets and voice caps as client settings (§13) | Lowers the client limits |
+| 25 Localization | Voice in each language | All voice goes through `SoundDef` (§4.1), so one place swaps clips by locale | Adds per-locale clips to `SoundDef` |
+| 28 Publishing | Audio is a game's largest asset type | Streaming by asset (§4.3) works as well from a URL as from local storage; the size lint (§11) | Hosts and serves audio |
+| 30 Moderation | Uploaded audio is user content | — | Reviews it with other assets |
+| 31 Mobile | Touch unlock; tab switching; less memory | Unlock on any gesture (F), suspend on a hidden tab (§4.5), budgets and voice caps as client settings (§13) | Lowers the client limits |
 
 ---
 
@@ -146,7 +146,7 @@ E asked for every audio need in the roadmap, anticipated. **Built** means this p
 | Reverb and other effects per region | Not planned. A low-pass muffle is the only filter. |
 | Dynamic or adaptive music (stems, layers that fade in with tension) | Not planned. Tracks switch whole, by Phase 16's layers. |
 | Intro-then-loop music | Not built. Authors bake a track's loop into one file (Q2). |
-| Transcoding audio on import | Not built. The import lint warns about uncompressed music (§11); Phase 27 may add transcoding. |
+| Transcoding audio on import | Not built. The import lint warns about uncompressed music (§11); Phase 28 may add transcoding. |
 | A sound or music editor (waveforms, trimming) | Not planned. Authors bring finished files. |
 | Text-to-speech | Not planned. |
 | Per-material hit sounds (steel on plate versus steel on leather) | Not built. Hit feedback is per attack. |
@@ -198,7 +198,7 @@ master ─┬─ music ──── sting        (stingers duck the music track 
 
 - **When to stream.** Assets longer than 20 seconds, judged by `AssetRef.durationMs`, are never decoded. They play through a media element feeding the mixer: `HTMLAudioElement` into `MediaElementAudioSourceNode` into the bus. Crossfades work exactly as now, on the gain nodes.
 - **Cost.** Streaming keeps memory near the compressed file size instead of the decoded size.
-- **Where the audio comes from.** The client hands the element an object URL of the stored blob. Phase 27 can hand it a network URL instead.
+- **Where the audio comes from.** The client hands the element an object URL of the stored blob. Phase 28 can hand it a network URL instead.
 - **At most four streams:** music now and music fading, and ambience now and ambience fading.
 - **The gap risk, stated rather than assumed.** Whether a media element loops one file without an audible gap differs by browser. 19A's browser check measures it on every supported browser. Where a loop gaps, a track under 60 seconds falls back to a decoded buffer, which loops without a gap.
 
@@ -435,7 +435,7 @@ ComponentData.voice?: {                     // NEW: how a character sounds and i
 - A per-speaker cooldown stops a guard from shouting every tick.
 - The voice pool of 2 means a third line waits for neither: it is dropped, and its caption still shows.
 
-**Localization (Phase 24).** All voice goes through `SoundRef`. Phase 24 swaps a `SoundDef`'s clips by locale in one place.
+**Localization (Phase 25).** All voice goes through `SoundRef`. Phase 25 swaps a `SoundDef`'s clips by locale in one place.
 
 ---
 
@@ -551,7 +551,7 @@ All are minor, additive schema revisions (L3), behind the E-gated hot file (L4).
 
 | Item | Budget | Notes |
 | --- | --- | --- |
-| Decoded sounds | 32 MB, LRU, the current map pinned | Client setting; Phase 30 lowers it |
+| Decoded sounds | 32 MB, LRU, the current map pinned | Client setting; Phase 31 lowers it |
 | Streams | 4 | Two music, two ambience |
 | Voices | World 24, UI 4, voice 2 | F's 24, kept; client settings |
 | Per frame | Gain and pan for ≤ 24 spatial voices; emitter range checks with the spatial hash | No allocation per frame; voice objects pooled |
@@ -685,8 +685,8 @@ Every field in §9 gets a reader and a test id, `19A.*` or `19B.*`, in `schema/s
 | Phases 20.5 and 20.18 | Barks through `speak` | Their designs |
 | Phase 21 | `swim` and `fly` footstep variants; mount emitters | Phase 21's design |
 | Phase 22 | Sets the `weather` layer; thunder in step with lightning | Phase 22's design |
-| Phase 24 | Per-locale clips on `SoundDef` | Phase 24's design |
-| Phase 30 | Lower budgets and voice caps on phones | Phase 30's design |
+| Phase 25 | Per-locale clips on `SoundDef` | Phase 25's design |
+| Phase 31 | Lower budgets and voice caps on phones | Phase 31's design |
 
 ## 19. Questions
 

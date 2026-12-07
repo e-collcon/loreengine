@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v1.9, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v2.2, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
 **Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`).
 
@@ -10,6 +10,9 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v2.2 | Phase 20.19 v2: every question answered (D226); the multiclass penalty is a toggle, off by default. | E, 7 Dec 2026 |
+| v2.1 | Phase 20.19 Perk Trees designed (D225): effort Extra High, three chunks. | `PHASE20.19_DESIGN.md` v1 |
+| v2.0 | **Crowd Scripting placed as Phase 20.20**, the last of Stage 1; **NPC Crime & Gang Wars placed as Phase 24**, the last of Stage 2; Stage 3 renumbered **25–31** (D224). | E, 7 Dec 2026 |
 | v1.9 | Phase 20.18 v2: every question answered (D223); busy streets by suspicion, jail progress loss. | E, 7 Dec 2026 |
 | v1.8 | Phase 20.18 Crime & Bounty designed (D222): effort Extra High, three chunks. NPC crime and gang wars added as later, unplaced work. | `PHASE20.18_DESIGN.md` v1 |
 | v1.7 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
@@ -61,13 +64,15 @@ Every phase below has a design document except where marked. Effort is the desig
 | 16 | 20 | NPC Schedules & Crowds | v2 | Extra High | Residents, crowds as a pure function; seams for 20.5, 20.18, 21–23 |
 | 17 | 20.5 | Companions & Followers | v3 | Extra High; three chunks | Switch control (the protagonist and the controlled character are separate roles), packs, escorts, summons and pets, Story Mode. Reuses Phase 16's incapacitation, Phase 18's relations and Phase 20's residents. Makes Phase 13.5's escort objectives playable |
 | 18 | **20.18** | **Crime & Bounty** | v2 | Extra High; three chunks | Four dials (standing, bounty, heat, hunters) with five presets after Oblivion, GTA San Andreas, Skyrim, New Vegas and Cyberpunk; witness calls that can be interrupted; busy streets that remember unseen crimes; arrests, jail, theft, trespass, disguises. See §3 |
-| 19 | **20.19** | **Perk Trees** | Not designed | — | Spends Phase 17 proficiency levels; placed before Phase 21 (D216) |
+| 19 | **20.19** | **Perk Trees** | v2 | Extra High; three chunks | One perk engine for Oblivion, Amalur, plain level perks, Skyrim, Fallout 4, Starfield and Neverwinter Nights: perks with three ways in, conditions as requirements, point pools, trees as layouts, optional tracks (classes, with a multiclass penalty toggle), a modifier registry. Placed before Phase 21 (D216) |
+| 20 | **20.20** | **Crowd Scripting** | Not designed | — | Scripts that promote crowd agents to full NPCs, faction-aligned crowds that turn hostile together, crowds that report in person. Builds on Phases 20 and 20.18 (D217, D224) |
 
 ### Why this order
 
 - **Phase 16 before Phase 13.** Phases 13, 14 and 15 consume "in combat"; Phase 16 needs only the foundation (D209).
 - **Phase 13 builds part of Phase 18.** Its `provoke` writes a grudge, so the resolver pieces it needs come with it (D213).
-- **Phase 20.19 Perk Trees before Phase 21.** E's call (D216). Perk trees need only Phase 17, so they close Stage 1.
+- **Phase 20.19 Perk Trees before Phase 21.** E's call (D216). Perk trees need only Phase 17.
+- **Phase 20.20 Crowd Scripting closes Stage 1** (D224). It needs Phase 20's crowds and Phase 20.18's calls and watched regions.
 - **Everything else** keeps Roadmap v0's order.
 
 ## 3. New phase: 20.18 Crime & Bounty
@@ -89,25 +94,26 @@ Placed after Phase 20.5 for that last dependency.
 | Work | Status | Needs | Source |
 | --- | --- | --- | --- |
 | Turn-based combat and arena staging | Later, not now; LoreEngine focuses on action RPG | — | D209 |
-| Crowd scripting | A future phase (E): scripts that promote crowd agents to full NPCs, faction-aligned crowds that turn hostile together, other crowd-driven events | Phase 20 (promotion), Phase 18 (factions) | D217; gap G7 |
 | Jump links in pathfinding | Backlog | — | F §7.9c; gap G4 |
 | Entity occluders (doors that block movement and sight) | Backlog, tied to P15-Q1 | — | Gap G5 |
 | Hirelings: paid followers with contracts and wages | Unplaced (E left them out of Phase 20.5) | Phase 20.5 (followers), Phase 23 (economy) | D219; gap G8 |
-| NPC crime and gang wars: NPCs who steal and get arrested; gangs with heat against each other | Unplaced, beside crowd scripting | Phase 20.18 (calls, heat), crowd scripting (G7) | D222; gap G9 |
 
-## 5. Stages 2 and 3, from Roadmap v0
+## 5. Stages 2 and 3
 
-Listed as Roadmap v0 has them. They have not yet been reviewed for LoreEngine, so their place here is provisional.
+From Roadmap v0, plus Phase 24. They have not yet been reviewed for LoreEngine, so their place here is provisional.
 
-| Stage | Phase (v0 no.) | Title | Note |
+Stage 3 moved up by one when Phase 24 was added (D224); Roadmap v0's numbers for it are shown for reference.
+
+| Stage | Phase | Title | Note |
 | --- | --- | --- | --- |
 | 2 — Engine expansion | 21 | Traversal, Mounts & Vehicles | Movement modes and altitude are already in F (absorbed from 21A) |
 | | 22 | Weather & Seasonal Terrain | |
 | | 23 | Economy & Trade | |
-| 3 — Platform | 24 | Localization | |
-| | 25 | Accounts & Identity | |
-| | 26 | Cloud Storage & Sync | |
-| | 27 | Publishing & Versioning | |
-| | 28 | Discovery & Library | |
-| | 29 | Moderation & Safety | |
-| | 30 | Mobile & Touch | |
+| | **24** | **NPC Crime & Gang Wars** | New (D224): NPCs who steal and get arrested; gangs with heat against each other, calling reinforcements in their own fights. Builds on Phases 20.18 and 20.20 |
+| 3 — Platform | 25 | Localization | v0's 24 |
+| | 26 | Accounts & Identity | v0's 25 |
+| | 27 | Cloud Storage & Sync | v0's 26 |
+| | 28 | Publishing & Versioning | v0's 27 |
+| | 29 | Discovery & Library | v0's 28 |
+| | 30 | Moderation & Safety | v0's 29 |
+| | 31 | Mobile & Touch | v0's 30 |

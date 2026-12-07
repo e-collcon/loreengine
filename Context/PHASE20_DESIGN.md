@@ -85,9 +85,9 @@ Every later phase that needs NPCs to keep routines, follow, patrol, react to wea
 | 21 Traversal | Cart drivers and caravans between towns; mounted patrols | Residents move between maps on a schedule (§6.3) | Travel time en route, mounts |
 | 22 Weather | Townsfolk head indoors in rain; markets thin out | Schedule blocks take conditions and priorities (§5.1); crowd spawners take conditions and a density factor (§8.2) | `is-raining` and the other weather conditions |
 | 23 Economy | Merchants who must be at their stall to trade; supply caravans | `activity-is` for shop `openConditions` (§5.7); residents | Supply and prices |
-| 24 Localization | Names and barks | All text stays in authored fields | Locales |
-| 30 Mobile | Fewer agents drawn | Crowd draw caps are client settings (§10) | Lower caps |
-| **Crowd scripting** (future phase, D217) | Scripts that promote agents (an agent becoming a full NPC on interaction by script); faction-aligned crowds that turn hostile together; other crowd-driven events | The promotion command is generic: any caller can promote an agent by spawner and index, and the agent's position is exact at any tick (§8.4). Templates name an archetype, which carries its faction. | A faction on templates, script actions to promote by area or filter, and triggers on crowd interactions |
+| 25 Localization | Names and barks | All text stays in authored fields | Locales |
+| 31 Mobile | Fewer agents drawn | Crowd draw caps are client settings (§10) | Lower caps |
+| **20.20 Crowd Scripting** (D217, D224) | Scripts that promote agents (an agent becoming a full NPC on interaction by script); faction-aligned crowds that turn hostile together; other crowd-driven events | The promotion command is generic: any caller can promote an agent by spawner and index, and the agent's position is exact at any tick (§8.4). Templates name an archetype, which carries its faction. | A faction on templates, script actions to promote by area or filter, and triggers on crowd interactions |
 | 19 Audio (built) | The forge only rings while the smith works; market walla | Activity `onStart` and `onEnd` toggle emitters; the client sets the `crowd` layer from nearby agents (§8.7) | — |
 | 18 Relations (built) | A provoked baker stops baking and fights | The brain leaves its routine on acquisition and returns to the *current* activity afterward (§5.3) | — |
 | 13.5 Quests (built) | "Meet me at the gate at noon"; an NPC who waits for you | Activity overrides with an end condition (§5.6) | — |
@@ -443,7 +443,7 @@ A save without these loads with every NPC caught up and no promotions. No versio
 | Residents | 2,048 per project; only those on the current map are entities |
 | Anchors | 1,024 per map |
 | Crowd lanes | Built at map load: ≤ 16 spawners × 32 lanes × 8 path requests, spread over the load. ≤ 64 points per lane. |
-| Crowd drawing | ≤ 512 agents drawn, nearest the camera first; ≤ 0.5 ms per frame to evaluate and batch. Client settings; Phase 30 lowers them. |
+| Crowd drawing | ≤ 512 agents drawn, nearest the camera first; ≤ 0.5 ms per frame to evaluate and batch. Client settings; Phase 31 lowers them. |
 | Crowd simulation | **0** per tick. Promotion is one evaluation. |
 | Memory | Lanes ≈ 16 × 32 × 64 points; promoted lists ≤ 32 per map; scatter ring 8 |
 
@@ -537,7 +537,7 @@ Each chunk passes F §9.6's gates.
 - Crowd agents are a pure function of seed, index, tick and recent scatters. They are drawn by the client, never stepped or saved. Promotion is a command, idempotent and stable.
 - Crowds thin by hours, conditions and a variable, appear only at edges or doors, scatter on violence, and drive Phase 19's `crowd` layer.
 - Agents that cannot be promoted answer a click with a one- or two-line remark, presentation only.
-- Crowd scripting (promotion by script, faction crowds turning hostile) is a future phase; nothing is reserved for it.
+- Crowd scripting (promotion by script, faction crowds turning hostile) is Phase 20.20 (D224); nothing is reserved for it.
 
 ## 16. Amendments this requires elsewhere
 
@@ -573,7 +573,7 @@ All of v1's questions are answered (D217, §0.3).
 | Q1 | Every scheduled NPC a resident? | **No:** placements for one-map NPCs, residents for lives that span maps. |
 | Q2 | Travel time between maps? | **Not now.** |
 | Q3 | Who in a crowd can be talked to? | **Only marked templates are promoted; every other agent gives a one- or two-line remark** (§8.5). |
-| Q4 | Scatter on violence? | **Yes, on by default.** Crowd scripting is a future phase (§2). |
+| Q4 | Scatter on violence? | **Yes, on by default.** Crowd scripting is Phase 20.20 (§2, D224). |
 | Q5 | Sleeping NPCs? | **Present in bed with a sleep clip.** |
 | Q6 | Editor granularity? | **30-minute steps;** minutes in the data. |
 

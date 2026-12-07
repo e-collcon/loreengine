@@ -21,7 +21,7 @@ All of them are built before this phase.
 **Blocks:**
 - Phase 21 (mounted chases; stealing a horse is a custom crime until then).
 - Phase 23 (Economy & Trade: fences and fines in a market economy).
-- Gap G9, NPC crime and gang wars (§2).
+- Phase 24, NPC Crime & Gang Wars (§2, D224).
 
 **Stage:** Stage 1 · **Effort:** Extra High · **Chunks:** three. 20.18A Law and bounty; 20.18B Heat and response; 20.18C Disguises and hunters.
 
@@ -63,7 +63,7 @@ Notes on sources:
 | Q3 Jail costs progress | **Yes, and both skill and level progress, each with a toggle; some skills are never reduced by jail time.** | §7.6 |
 | Q4 Unseen theft marks goods stolen | **Yes.** | §9.2 |
 | Q5 Bounty fades | **No.** | — |
-| Q6 NPC crime and gang wars | **Later** (G9). | §2 |
+| Q6 NPC crime and gang wars | **Later:** Phase 24 (G9, placed by D224). | §2 |
 | Q7 Raise the star cap in play | **Yes.** | §11 |
 
 **A naming call on Q1.** This design already uses *heat* for the star chase (§8). E's area heat is a different number: it belongs to a place, it rises with crimes nobody saw, and it never spawns anyone. To keep one name for one thing, it is called **suspicion** here. The HUD can still label it "Heat" if the game prefers; the label is authored.
@@ -103,13 +103,13 @@ At the end of this phase, Emberfall can be set up five ways from the editor's pr
 
 | Deferred | Owner |
 | --- | --- |
-| NPCs committing crimes; gangs fighting each other with their own heat | Gap **G9**, with crowd scripting (G7). Heat is held against the party only (§8.2); the shape is keyed by faction so a later phase can key it by opponent too. |
+| NPCs committing crimes; gangs fighting each other with their own heat | **Phase 24, NPC Crime & Gang Wars** (D224), after Phase 20.20, Crowd Scripting. Heat is held against the party only (§8.2); the shape is keyed by faction so a later phase can key it by opponent too. |
 | Pickpocketing, lockpicking, sneaking, detection modifiers | A stealth phase (not on the roadmap). Authored versions work now through `commit-crime` (§5.2). Witnessing is sight only. |
 | Openable containers and an evidence chest | When containers exist, they reuse `owned` (§9.1). Confiscated goods are removed for now (§7.6). |
 | Fallout: New Vegas's two-axis fame and infamy | Phase 18 decided one standing scale (0–100). |
 | Vehicle pursuit, roadblocks, stealing horses as a built-in crime | Phase 21. A custom crime covers horse theft now. |
 | Bounty that decays by itself | Not planned (Q5). Heat is what cools off. |
-| Crowd agents that step out and report in person | Crowd scripting (G7). Here, a busy street is a watched region (§6.3); no agent acts. |
+| Crowd agents that step out and report in person | Phase 20.20, Crowd Scripting (D224). Here, a busy street is a watched region (§6.3); no agent acts. |
 
 ## 3. Considering future phases: the seams
 
@@ -119,8 +119,8 @@ At the end of this phase, Emberfall can be set up five ways from the editor's pr
 | 21 Traversal | Mounted chases; horse theft | Responders use their own movement modes; `commit-crime` custom crimes | Mounts, vehicles, roadblocks |
 | 22 Weather | Rain hiding the player | Escape counts unseen time from `canSee` (§8.5) | Weather sight modifiers |
 | 23 Economy | Fences in a regional economy; fines as a money sink | `ShopDef.fence` (§9.3); fines paid through the wallet | Market rules |
-| 24 Localization | Barks and arrest lines | All text is authored | Locales |
-| G7, G9 | NPC crime, gang wars, crowds that report in person | Calls (§6.2), heat keyed by faction (§8.2), watched regions (§6.3) | Their designs |
+| 25 Localization | Barks and arrest lines | All text is authored | Locales |
+| 20.20, 24 | Crowds that report in person; NPC crime and gang wars | Calls (§6.2), heat keyed by faction (§8.2), watched regions (§6.3) | Their designs |
 
 ---
 
@@ -966,7 +966,7 @@ All of v1's questions are answered (D223, §0.1).
 | Q3 | Jail costs progress? | **Yes: proficiency progress and level progress, each off at 0, with exempt proficiencies;** never a level (§7.6). |
 | Q4 | Unseen theft marks goods stolen? | **Yes** (§9.2). |
 | Q5 | Bounty fades? | **No.** |
-| Q6 | NPC crime and gang wars? | **Later,** gap G9. |
+| Q6 | NPC crime and gang wars? | **Later:** Phase 24 (D224). |
 | Q7 | Raise the star cap in play? | **Yes,** `set-max-stars`. |
 
 Nothing outstanding for E in this document.
