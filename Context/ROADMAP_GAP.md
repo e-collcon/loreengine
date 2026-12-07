@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v13, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5 and 20.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v14, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5 and 20.18. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -27,6 +27,7 @@ The question itself still lives in its phase document. This register points to i
 | v11 | Phase 20.5 added: seven questions. G8 added: hirelings are unplaced. | `PHASE20.5_DESIGN.md` v1 |
 | v12 | P20.5-Q1 to Q7 closed (D220), with Baby Mode added to Q7. | E, 7 Dec 2026 |
 | v13 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
+| v14 | Phase 20.18 added: seven questions. G9 added: NPC crime and gang wars are unplaced. | `PHASE20.18_DESIGN.md` v1 |
 
 ### How to keep it current
 
@@ -41,9 +42,9 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 9 |
+| Phase questions waiting on E | 16 |
 | Release and art questions waiting on E | 4 |
-| Unowned gaps | 6 |
+| Unowned gaps | 7 |
 | Checks owed before a build | 3 |
 | Cross-document inconsistencies | 1 |
 
@@ -147,9 +148,21 @@ None. All six answered (D217); see §6.
 
 None. All seven answered (D220); see §6. A mortal companion's pack on death follows **P9-Q4**, still open (Phase 20.5 §7.1).
 
-### Phases 20.18–30
+### Phase 20.18 — Crime & Bounty (v1)
 
-No LoreEngine design documents yet, so no questions are registered. Phase 19 §2.2 lists the audio each will need, Phase 20 §2 the routines, and Phase 20.5 §2 the follower seams. Each phase adds its own when it is designed (§5 lists them).
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| P20.18-Q1 | Should a busy street report an unseen crime by crowd density, after a delay, with no caller to stop? | **Yes.** Otherwise a crime in a packed market goes unseen whenever no placed NPC looks. It promotes nobody, so it stays clear of crowd scripting. | `PHASE20.18_DESIGN.md` §22 |
+| P20.18-Q2 | Disguises (New Vegas faction armor) in this phase? | **Yes.** One resolver step and one item field. | `PHASE20.18_DESIGN.md` §22 |
+| P20.18-Q3 | Jail costs proficiency progress, as an authored option off by default? | **Yes, off by default,** never a whole level. | `PHASE20.18_DESIGN.md` §22 |
+| P20.18-Q4 | Theft nobody saw still marks the goods stolen? | **Yes.** Fences and confiscation need it. | `PHASE20.18_DESIGN.md` §22 |
+| P20.18-Q5 | Should bounty fade by itself? | **No.** Heat cools off; a debt stays. | `PHASE20.18_DESIGN.md` §22 |
+| P20.18-Q6 | NPC crime and gang wars (the full Gang vs Gang mod)? | **Later,** as gap G9. | `PHASE20.18_DESIGN.md` §22 |
+| P20.18-Q7 | Raising the star cap in play, as San Andreas does? | **Yes,** with `set-max-stars`. | `PHASE20.18_DESIGN.md` §22 |
+
+### Phases 20.19–30
+
+No LoreEngine design documents yet, so no questions are registered. Phase 19 §2.2 lists the audio each will need, Phase 20 §2 the routines, Phase 20.5 §2 the follower seams, and Phase 20.18 §3 the crime seams. Each phase adds its own when it is designed (§5 lists them).
 
 ---
 
@@ -182,6 +195,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | ~~G6~~ | ~~**A perk-tree phase.**~~ **Closed:** Perk Trees are placed before Phase 21, as the last phase of Stage 1 (D216). | `PHASE17_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
 | G7 | **A crowd scripting phase.** E (D217): a future phase enables crowd-driven scripts, such as promoting agents to full NPCs by script, or faction-aligned crowds turning hostile together. Phase 20's generic promotion command is the seam; templates carry no faction yet. | `PHASE20_DESIGN.md` §2 | Listed as later work in `ROADMAP.md` §4; not yet placed | When a game wants crowds that react as factions |
 | G8 | **Hirelings.** Paid followers with a contract and wages. E chose companions, escorts, summons and pets for Phase 20.5 and left hirelings out. The follower `kind` list is closed in Phase 20.5, so adding `hireling` is a schema revision with its own rules. | `PHASE20.5_DESIGN.md` §2 | Phase 23 (Economy & Trade), or its own phase | When a game wants mercenaries |
+| G9 | **NPC crime and gang wars.** NPCs who commit crimes and are arrested; gangs with heat against each other, calling reinforcements in their own fights (the full Gang vs Gang mod). Phase 20.18 holds heat against the party only, keyed by faction so it can extend. | `PHASE20.18_DESIGN.md` §2 | Beside crowd scripting (G7); not yet placed | When a game wants a city that fights itself |
 
 ### 4.2 Checks owed before a build
 
@@ -223,7 +237,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 19 Audio | v2 | 0 | Resolves X2 |
 | 20 NPC schedules and crowds | v2 | 0 | Seams for 20.5, 20.18, 21–23; G7 |
 | 20.5 Companions and followers | v3 | 0 | Depends on P9-Q4 for mortal companions' packs; G8 |
-| 20.18 Crime & Bounty | — | — | Not designed; added by D213, numbered by D218 |
+| 20.18 Crime & Bounty | v1 | 7 | G9 |
 | 20.19 Perk Trees | — | — | Not designed; placed by D216, numbered by D218 |
 | 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
 | 22 Weather and seasons | — | — | Not designed |
