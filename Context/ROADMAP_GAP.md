@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v22, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5 and 6–25. Phase numbers follow the build order (D231); `ROADMAP.md` §6 maps the Roadmap v0 numbers that older entries use.
+**Status:** v23, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5 and 6–25. Phase numbers follow the build order (D231); `ROADMAP.md` §6 maps the Roadmap v0 numbers that older entries use.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -36,6 +36,7 @@ The question itself still lives in its phase document. This register points to i
 | v20 | P20.20-Q1 to Q4 closed (D229). | E, 7 Dec 2026 |
 | v21 | Gaps settled (D230). G3 closed: turn-based parts removed, with `_v0` copies. G4 placed in Phase 21; G5 closed by lockable doors in Phase 15 v2, which also answers P15-Q1; G8 placed in Phase 23. G1 is last. | E, 7 Dec 2026 |
 | v22 | G1 closed (D231): every phase renumbered to a whole number in build order, 1–36, with question ids following their phase (P16-Q6 is now P13-Q6). Rows above this one use the old numbers; `ROADMAP.md` §6 maps them. | E, 7 Dec 2026 |
+| v23 | Phase 29 renamed NPC Crime & Faction Wars (D232). | E, 7 Dec 2026 |
 
 ### How to keep it current
 
@@ -202,7 +203,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | ~~G6~~ | ~~**A perk-tree phase.**~~ **Closed:** Perk Trees are placed before Phase 26, as the last phase of Stage 1 (D216). | `PHASE18_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
 | ~~G7~~ | ~~**A crowd scripting phase.**~~ **Closed:** placed as Phase 25, Crowd Scripting, the last of Stage 1 (D224). | `PHASE21_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
 | ~~G8~~ | ~~**Hirelings.**~~ **Closed:** placed in Phase 28, Economy & Trade, as a new follower kind on Phase 22's party (D230). | `PHASE22_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
-| ~~G9~~ | ~~**NPC crime and gang wars.**~~ **Closed:** placed as Phase 29, NPC Crime & Gang Wars, the last of Stage 2 (D224). | `PHASE23_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
+| ~~G9~~ | ~~**NPC crime and gang wars.**~~ **Closed:** placed as Phase 29, now NPC Crime & Faction Wars, the last of Stage 2 (D224, D232). | `PHASE23_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
 
 ### 4.2 Checks owed before a build
 
@@ -250,7 +251,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 26 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. Jump links (G4) placed here (D230). |
 | 27 Weather and seasons | — | — | Not designed |
 | 28 Economy and trade | — | — | Not designed; hirelings (G8) placed here (D230) |
-| 29 NPC crime and gang wars | — | — | Not designed; placed by D224 |
+| 29 NPC crime and faction wars | — | — | Not designed; placed by D224, renamed by D232 |
 | 30–36 Localization and platform | — | — | Not designed; 25–31 before D231, and 24–30 in Roadmap v0 |
 | Turn-based combat and arena staging | — | — | Later, not now (D209). Not placed. |
 

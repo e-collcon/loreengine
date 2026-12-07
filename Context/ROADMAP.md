@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v3.0, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v3.1, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
 **Numbering: whole numbers in build order, Phase 1 to Phase 36 (D231, gap G1).**
 - **Phases 1–12 kept their numbers.** From Phase 13 on, a phase's number is its place in the build order.
@@ -11,6 +11,7 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v3.1 | Phase 29 renamed **NPC Crime & Faction Wars** (D232): wars between factions, gangs among them. | E, 7 Dec 2026 |
 | v3.0 | **Every phase renumbered** to whole numbers in build order, Phase 1 to Phase 36 (D231, gap G1). Combat Encounters is Phase 13, Crowd Scripting Phase 25, Stage 2 is 26–29 and Stage 3 30–36. §6 maps the old numbers. | E, 7 Dec 2026 |
 | v2.5 | Gaps settled (D230). Lockable doors join Phase 15 (v2, chunk 15D). Jump links (G4) go to Phase 21 and hirelings (G8) to Phase 23. Turn-based parts removed from Phases 6, 8, 9, 10, 12, 13 and 14, which move up a version each, with frozen `_v0` copies. Renumbering (G1) comes last. | E, 7 Dec 2026 |
 | v2.4 | Phase 20.20 v2: every question answered (D229). | E, 7 Dec 2026 |
@@ -111,7 +112,7 @@ These come from Roadmap v0, plus NPC Crime & Gang Wars (D224). They have not yet
 | 2 — Engine expansion | 26 | Traversal, Mounts & Vehicles | 21 | Movement modes and altitude are already in F (absorbed from Roadmap v0's 21A). Also jump links in pathfinding, so a click across a gap routes through a jump point (gap G4, D230) |
 | | 27 | Weather & Seasonal Terrain | 22 | |
 | | 28 | Economy & Trade | 23 | Also hirelings: paid followers with contracts and wages, a new follower kind on Phase 22's party (gap G8, D230) |
-| | 29 | **NPC Crime & Gang Wars** | 24 | New (D224): NPCs who steal and get arrested; gangs with heat against each other, calling reinforcements in their own fights. Builds on Phases 23 and 25 |
+| | 29 | **NPC Crime & Faction Wars** | 24 | New (D224), renamed from Gang Wars (D232): NPCs who steal and get arrested; factions, gangs among them, at war with their own heat against each other, calling reinforcements in their own fights. Builds on Phases 23 and 25 |
 | 3 — Platform | 30 | Localization | 25 | Roadmap v0's 24 |
 | | 31 | Accounts & Identity | 26 | Roadmap v0's 25 |
 | | 32 | Cloud Storage & Sync | 27 | Roadmap v0's 26 |
@@ -145,7 +146,7 @@ The numbers used before D231: by every phase document until 7 Dec 2026, by decis
 | 26 | Traversal, Mounts & Vehicles | 21 | Not designed | — |
 | 27 | Weather & Seasonal Terrain | 22 | Not designed | — |
 | 28 | Economy & Trade | 23 | Not designed | — |
-| 29 | NPC Crime & Gang Wars | 24 | Not designed | — |
+| 29 | NPC Crime & Faction Wars (named Gang Wars before D232) | 24 | Not designed | — |
 | 30–36 | Localization … Mobile & Touch | 25–31 (Roadmap v0: 24–30) | Not designed | — |
 
 **Also renumbered:**

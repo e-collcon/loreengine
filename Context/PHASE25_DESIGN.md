@@ -20,7 +20,7 @@
 All of them are built before this phase.
 
 **Blocks:**
-- **Phase 29 (NPC Crime & Gang Wars)** builds on the mob outbreak and temporary promotion.
+- **Phase 29 (NPC Crime & Faction Wars)** builds on the mob outbreak and temporary promotion.
 - **Phase 26 (Traversal)** builds traffic on the lane seam (§3).
 
 **Stage:** Stage 1, its last phase (D224) · **Effort:** Extra High · **Chunks:** three. 25A Directives, commutes and scripted promotion; 25B Mobs and witnesses; 25C Ambient reactions.
@@ -110,7 +110,7 @@ All of it costs nothing per tick while nothing changes, and a 2,000-agent market
 | 26 Traversal | Carts, traffic, mounted crowds | Lanes are built over a cell filter, by default every walkable cell. An agent's look and gait are only an animation set moving along a lane. | Road filters, vehicle animation sets, a `stop` directive at crossings |
 | 27 Weather | People sheltering from rain; markets thinning out | Routines take `when` (§6.4). `gather` targets anchors by tag (`shelter`). Spawner density already takes `when`. | `is-raining` and the other weather conditions |
 | 28 Economy | Shoppers that drive demand; queues at stalls | Queue routines at stall anchors; `crowd-directive-active` | Demand from queues |
-| 29 NPC Crime & Gang Wars | Gang crowds fighting each other; pickpockets; reinforcements stepping out of crowds | Outbreaks keyed by target, the party now (§9.6); temporary promotion; vacancies | Targets other than the party; response waves drawn from crowds |
+| 29 NPC Crime & Faction Wars | Faction crowds, gangs among them, fighting each other; pickpockets; reinforcements stepping out of crowds | Outbreaks keyed by target, the party now (§9.6); temporary promotion; vacancies | Targets other than the party; response waves drawn from crowds |
 | 30 Localization | Remarks and barks | All text authored | Locales |
 | 36 Mobile & Touch | Fewer agents drawn | Draw caps and ambient reactions are client settings | Lower caps |
 | 24 Perk Trees (built) | "Inconspicuous": passersby notice you less | The `crowd.witness-range` modifier key (§10.2) | — |
@@ -437,7 +437,7 @@ Templates with `mobRole: 'flee'`, templates without an archetype, and agents of 
 
 ### 9.6 The Phase 29 seam
 
-An outbreak's target set is the party today. It is stored keyed by target, so Phase 29 can add NPC factions as targets for gang wars without reshaping the save or the step-in rules.
+An outbreak's target set is the party today. It is stored keyed by target, so Phase 29 can add NPC factions as targets for faction wars without reshaping the save or the step-in rules.
 
 ---
 

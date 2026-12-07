@@ -628,3 +628,4 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - `PROGRESS.md`'s status rows, which are a log.
   - **Numbers follow the build order from now on:** a phase added or moved renumbers the ones after it in its own change (`ROADMAP.md`, "How to keep it current").
   - *(`ROADMAP.md` v3.0; `ROADMAP_GAP.md` v22; G1 closed)*
+- **D232 — Phase 29 is NPC Crime & Faction Wars.** E, 7 Dec 2026: "rename Stage 2: Phase 29 NPC Crime & Gang Wars into Phase 29 NPC Crime & Faction Wars". The phase covers wars between any factions, gangs among them, with their own heat and reinforcements. Live references renamed; history keeps "Gang Wars". *(`ROADMAP.md` v3.1; `ROADMAP_GAP.md` v23)*
