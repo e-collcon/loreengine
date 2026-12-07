@@ -393,3 +393,23 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Crime and bounty is a separate phase,** added on top of the current ones. It is placed after Phase 20.5 in the new `ROADMAP.md`, which is created for it.
   - **`propagateToFaction` on a faction with standing** drops the player's standing into the Hostile band; pacifying lifts it to the next band's minimum.
   - *(`PHASE18_DESIGN.md` v2; Phase 13 R.3, §3.6b, §6.1 and tests amended; `ROADMAP.md` v1)*
+
+## Phase 19 design (6 Dec 2026, Claudia)
+
+- **D214 — Phase 19 (Audio) v1: positional, streamed, layered, and ready for every later phase.** E asked for the design and for every audio need in the roadmap to be anticipated. Claudia's design calls, open to E's veto:
+  - **Memory:** music and any sound over 20 s stream through media elements instead of being decoded whole. F's mixer decodes everything, which is about 63 MB per 3-minute track. Short sounds are decoded under a 32 MB budget.
+  - **Mixer:** five buses (music with a sting sub-bus, effects, ambience with an outdoor sub-bus, ui, voice); voice pools with priority stealing; positional sound by default.
+  - **Sounds:** `SoundDef` adds variation, limits and captions; a bare asset id stays valid.
+  - **Cues and footsteps:** UI and system sounds are engine-named cues mapped by the project; footsteps come from clip cues and the terrain underfoot.
+  - **World audio:** ambience is one owner with named layers (`place` now, `crowd` for Phase 20, `weather` for Phase 22); emitters are a component; interiors and knockouts muffle.
+  - **Music and voice:** region and night music are inputs to Phase 16's `Music`; voiced dialogue, `speak` barks and subtitles.
+  - **Audio never touches the simulation.**
+  - **Phase 11** §9's volume names were annotated to F's (X2).
+  - *(`PHASE19_DESIGN.md` v1; open: P19-Q1 to Q5)*
+- **D215 — Phase 19's open questions answered.** E, 6 Dec 2026:
+  - **Loudness:** measured at import (ITU-R BS.1770) and evened out to a project target, ±12 dB at most.
+  - **Intro-then-loop music:** not now.
+  - **Footsteps:** everyone within range; if cheap, the range scales with a skill. It is cheap, so `ProjectSettings.hearing` scales footstep range with one authored proficiency or attribute (Perception, Detection), capped.
+  - **Base music:** resumes after combat within 2 minutes.
+  - **Captions like Half-Life 2:** one setting (off, subtitles, closed captions; default subtitles); a bottom-center caption box of up to 4 lines; speaker colors; bracketed sound captions; no repeats within a window.
+  - *(`PHASE19_DESIGN.md` v2)*

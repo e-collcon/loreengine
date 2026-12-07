@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v5, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v7, 6 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–17 and 13.5. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -19,6 +19,8 @@ The question itself still lives in its phase document. This register points to i
 | v3 | P17-Q1 to Q4 closed (D211). | E, 6 Dec 2026 |
 | v4 | Phase 18 added: five questions. G2 closed by Phase 18 §4.4. | `PHASE18_DESIGN.md` v1 |
 | v5 | P18-Q1 to Q5 closed (D213). G1 narrowed: `ROADMAP.md` now exists; only renumbering is pending. | E, 6 Dec 2026 |
+| v6 | Phase 19 added: five questions. Inconsistency X2 (Phase 11's volume names) found and resolved. | `PHASE19_DESIGN.md` v1 |
+| v7 | P19-Q1 to Q5 closed (D215). | E, 6 Dec 2026 |
 
 ### How to keep it current
 
@@ -127,9 +129,13 @@ None. All four answered (D211); see §6.
 
 None. All five answered (D213); see §6.
 
-### Phases 19–30
+### Phase 19 — Audio (v2)
 
-No LoreEngine design documents yet, so no questions are registered. Each phase adds its own when it is designed (§5 lists them).
+None. All five answered (D215); see §6.
+
+### Phases 20–30
+
+No LoreEngine design documents yet, so no questions are registered. Phase 19 §2.2 lists the audio each will need. Each phase adds its own when it is designed (§5 lists them).
 
 ---
 
@@ -173,6 +179,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 
 | Id | Where | Disagreement | Proposed fix |
 | --- | --- | --- | --- |
+| ~~X2~~ | `PHASE11_DESIGN.md` §9 and F `PlayerPrefs` | Phase 11 listed `volumes: { master, music, sfx }` as "reserved, no-op"; F's are `{ master, music, effects }` and live. | **Resolved** by an annotation in Phase 11 (Phase 19 v1, §0.3 #6). |
 | X1 | `FOUNDATION_DESIGN.md` §3 ("v0 phases absorbed", row 17) and `PHASE6_DESIGN.md` R.10 | Both say jump moves to Phase 6, and Phase 6 calls it "open as F Q7". But F Q7 is decided: no jump input, scripted jumps only (F §7.9c). | F's row and Phase 6 R.10 both point to F Q7's decision. Phase 6 drops its reserved jump stamina cost, since there is no jump input to charge. |
 
 ---
@@ -198,8 +205,8 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 17 Proficiencies (TEA) | v2 | 0 | G6; depends on C2, C3 |
 | Perk trees | — | — | Not designed; gap G6 |
 | 18 Faction relations, standing, friendly fire | v2 | 0 | Closes G2 |
+| 19 Audio | v2 | 0 | Resolves X2 |
 | Crime & Bounty (new, after 20.5) | — | — | Not designed; added by D213 |
-| 19 Audio playback | — | — | Not designed. Mostly absorbed by F Phase 3 (mixer, music, sounds). |
 | 20 NPC schedules and crowds | — | — | Not designed |
 | 20.5 Companions | — | — | Not designed |
 | 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
@@ -225,5 +232,10 @@ Rows move here when E answers, with the decision that closed them.
 | P18-Q3 | Faction-level friendly-fire override? | No; universal and per source only | D213 | 6 Dec 2026 |
 | P18-Q4 | Crime and bounty system? | A separate phase, after Phase 20.5 in `ROADMAP.md` | D213 | 6 Dec 2026 |
 | P18-Q5 | `propagateToFaction` on a standing faction drops standing into Hostile? | Yes | D213 | 6 Dec 2026 |
+| P19-Q1 | Even out loudness at import? | Yes | D215 | 6 Dec 2026 |
+| P19-Q2 | Intro-then-loop music? | Not now | D215 | 6 Dec 2026 |
+| P19-Q3 | Whose footsteps are heard? | Everyone within a hearing range that can scale with a skill such as Perception | D215 | 6 Dec 2026 |
+| P19-Q4 | Map music resumes after combat? | Yes, within 2 minutes | D215 | 6 Dec 2026 |
+| P19-Q5 | Sound captions? | Yes, like Half-Life 2's closed captions | D215 | 6 Dec 2026 |
 
 Answers from before the register started are in each phase document and in `DECISIONS_LOG.md`.

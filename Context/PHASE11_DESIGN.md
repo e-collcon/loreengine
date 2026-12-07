@@ -448,7 +448,8 @@ interface InputActionDef {
 interface UserPreferences {
   bindings: Record<string, string[]>;     // actionId → KeyboardEvent.code[]
   hexMovementScheme: 'qweadz' | 'numpad';
-  volumes: { master: number; music: number; sfx: number };   // reserved, no-op mixer
+  volumes: { master: number; music: number; sfx: number };   // SUPERSEDED: F's PlayerPrefs.volumes is { master, music, effects } and live (R.5);
+                                                            // Phase 19 adds ambience, ui, voice and the audio toggles (PHASE19_DESIGN.md §8)
   reducedMotion: boolean;
 }
 ```
