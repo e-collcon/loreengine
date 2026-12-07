@@ -106,7 +106,7 @@ export const ProjectSettingsSchema = z
       uphillBlocked: z.boolean(), //     default true (WC3 high ground)
       uphillRevealRange: nonNegative, // world units; default 1.5
     }),
-    friendlyFire: z.boolean(), //        global default; Phase 18 adds per-source overrides
+    friendlyFire: z.boolean(), //        global default; Phase 19 adds per-source overrides
   })
   .meta({ id: 'ProjectSettings' });
 
@@ -500,7 +500,7 @@ export const AttackDefSchema = z
 export const DurationSchema = z
   .discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('ms'), value: nonNegative }),
-    z.strictObject({ kind: z.literal('turns'), value: nonNegative }), // via msPerTurn; Phase 14 adds 'game-minutes' and 'until'
+    z.strictObject({ kind: z.literal('turns'), value: nonNegative }), // via msPerTurn; Phase 16 adds 'game-minutes' and 'until'
   ])
   .meta({ id: 'Duration' });
 
@@ -554,7 +554,7 @@ export const FactionDefSchema = z
   })
   .meta({ id: 'FactionDef' });
 
-/** Phase 12's design, adopted whole. Phase 13 adds scope 'conversation'. */
+/** Phase 12's design, adopted whole. Phase 14 adds scope 'conversation'. */
 export const VariableDefSchema = z
   .strictObject({
     id: id('variable'), //                        what conditions and actions store: renaming a key breaks nothing

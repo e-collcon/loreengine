@@ -24,9 +24,9 @@
 | tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
 | `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
 | entity `UUID`s of placed things | a placement `key` (F §4.5) |
-| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 14's skipped time |
+| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 16's skipped time |
 | Phase 5.5 | F Phase 1 and Phase 2 |
-| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 14 |
+| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 16 |
 | square and hex-iso maps | hex-iso only in this branch (F Q16) |
 
 **v2 revision:** reconciled with the Foundation Rewrite. The two doors, one record per game, unlimited manual saves, playthroughs, permadeath, destructive-dialog rules, character creation, the hotbar, and the menu are unchanged. F already built the save boundary, the stores, input frames, and ephemeral playtest, so 11A shrinks to what F left for it.
@@ -59,7 +59,7 @@ F's `SaveState` (F §5.10) is the body; `SaveMeta` stays as §6 specifies. Field
 | `world.firedOnceTriggerIds` | F's `triggers.fired` |
 | `world.factionOverrides` | Per-map `changed` patches on the `faction` component |
 | `world.shopStates` | Unchanged; shops are not entities |
-| `clock.elapsedMs` | F's `tick` (elapsed = tick × 1000/60), plus Phase 14's `skippedMs` |
+| `clock.elapsedMs` | F's `tick` (elapsed = tick × 1000/60), plus Phase 16's `skippedMs` |
 | `activeEffects`, `cooldowns` | Component state inside the serialized entities |
 | `variables`, `discovered` | Unchanged (variables keyed by id, F §5.7) |
 
@@ -87,7 +87,7 @@ Character, Inventory, and Spells come from the `panels` package (Phase 7 §R.8).
 
 ### R.9 Lovable brief corrections
 
-In §17, a preset's data is `{ name, gender, archetypeId, portraitAssetId, baseAttributes }` (not `spritesheetId`), and the menu gains Journal (disabled until Phase 13.5) beside Map.
+In §17, a preset's data is `{ name, gender, archetypeId, portraitAssetId, baseAttributes }` (not `spritesheetId`), and the menu gains Journal (disabled until Phase 15) beside Map.
 
 ### R.10 Authored attributes (later on 16 Nov)
 
@@ -110,7 +110,7 @@ Enforce the project/save boundary that Phases 6–10 have deferred to this phase
 ## 2. Non-goals
 
 - **Accounts, publishing, discovery, cloud sync, version reconciliation** — Stage 2. `projectVersionId` is written from day one (§4.4) but nothing reconciles it.
-- **The World Map screen** — Phase 15. The menu ships the entry, disabled, with a tooltip rather than a lie.
+- **The World Map screen** — Phase 17. The menu ships the entry, disabled, with a tooltip rather than a lie.
 - ~~**Audio playback**~~ — *superseded: F Phase 3 ships the mixer, and the volume sliders are live (§R.5).*
 - **Quests, achievements, statistics screens** — unowned, and not silently absorbed here. *(Permadeath was previously listed as a flagged non-request; it is now in scope — §5.1.)*
 - **Controller and touch input** — the binding model is device-agnostic on purpose (§9), but only keyboard and mouse ship.
@@ -285,7 +285,7 @@ interface SaveMeta {                 // small, listed, indexed
   name: string;                      // auto-generated, user-renamable (§7.2)
   createdAt: string;
   updatedAt: string;
-  playtimeMs: number;          // Phase 14 A4: this is SIMULATION time — paused menus
+  playtimeMs: number;          // Phase 16 A4: this is SIMULATION time — paused menus
                                // do not count. Same number as SaveState.clock.elapsedMs.
   characterName: string;
   level: number;
@@ -328,7 +328,7 @@ interface SaveState {                // the heavy body
 
   variables: Record<string, boolean | number | string>;   // save-scoped only (Phase 12)
 
-  /** Phase 14 §9 A4. The ONE elapsed clock — game time is derived from it. */
+  /** Phase 16 §9 A4. The ONE elapsed clock — game time is derived from it. */
   clock: { elapsedMs: number };
   discovered: { mapIds: UUID[]; worldMapNodeIds: UUID[]; fastTravelNodeIds: UUID[] };
 
@@ -341,13 +341,13 @@ interface SaveState {                // the heavy body
 
 ### 6.1 Faction overrides
 
-Phase 10 §5.6 made `faction` authored data on `CombatantBase`, and Phase 13 adds incite-to-fight. Without this field, provoking an NPC, saving, and reloading gives you a friendly NPC again — a bug a player would read as the game forgetting what they did.
+Phase 10 §5.6 made `faction` authored data on `CombatantBase`, and Phase 14 adds incite-to-fight. Without this field, provoking an NPC, saving, and reloading gives you a friendly NPC again — a bug a player would read as the game forgetting what they did.
 
 ```ts
 factionOverrides: Record<UUID, FactionId>;   // entityId → the faction it is NOW
 ```
 
-One entry per entity whose faction has changed from its authored value. Absent means unchanged, so a save carries nothing for the overwhelming majority of NPCs. Phase 13 writes it; Phase 11 stores and restores it. On load, any override whose entity no longer exists is dropped silently — same reconciliation rule as every other delta.
+One entry per entity whose faction has changed from its authored value. Absent means unchanged, so a save carries nothing for the overwhelming majority of NPCs. Phase 14 writes it; Phase 11 stores and restores it. On load, any override whose entity no longer exists is dropped silently — same reconciliation rule as every other delta.
 
 ### 6.2 Shop stock — three modes, per E
 
@@ -376,7 +376,7 @@ interface ShopState {
 
 **Selling to a shop adds to its stock** under `finite` and `restocking` — you can sell a sword and buy it back. Under `infinite` the sale is accepted and the item vanishes, because tracking stock for a shop that has infinite stock is a contradiction.
 
-**`restockIntervalMs` is elapsed play time, not wall-clock**, for the same reason Phase 13's doodad respawn is: LoreBrix has no clock until Phase 14. When Phase 14 lands, a shop can additionally restock at a time of day — additive, no migration, because `lastRestockAtMs` is already the anchor.
+**`restockIntervalMs` is elapsed play time, not wall-clock**, for the same reason Phase 14's doodad respawn is: LoreBrix has no clock until Phase 16. When Phase 16 lands, a shop can additionally restock at a time of day — additive, no migration, because `lastRestockAtMs` is already the anchor.
 
 **Discarded on save, deliberately:** projectiles in flight and an in-progress cast windup. Both are sub-second state; persisting them means a save can restore mid-swing into a world that no longer has the target.
 
@@ -389,7 +389,7 @@ interface ShopState {
 | kind | policy |
 |---|---|
 | **manual** | **Unlimited, per E.** Never auto-pruned. The player owns these. |
-| **auto** | Rolling window per playthrough, default **3**, oldest evicted. Written on map transition and on level-up. **An autosave requested while in combat waits and is written at the next `combat-ended`; at most one waits** (Phase 16 v2, D209). Leaving a map ends combat, so map-transition autosaves are unaffected. |
+| **auto** | Rolling window per playthrough, default **3**, oldest evicted. Written on map transition and on level-up. **An autosave requested while in combat waits and is written at the next `combat-ended`; at most one waits** (Phase 13 v2, D209). Leaving a map ends combat, so map-transition autosaves are unaffected. |
 | **quick** | Exactly one per playthrough, overwritten. Bound to an input action. Allowed in combat, like manual saves (D209). |
 
 **Under permadeath (§5.1) this table changes:** auto and quick are disabled entirely, and a manual save is **consumed on load** — it suspends a session, it never rewinds one.
@@ -421,7 +421,7 @@ gender  →  preset (sprite + matching portrait)  →  name  →  [attributes]  
 - **Name** defaults to **Elms** (male) or **Chels** (female), overridable by `characterCreation.defaultNames`, and editable unless `allowNameEntry: false`.
 - **Permadeath** appears as a toggle only when `characterCreation.permadeath` is `'optional'`, and as a stated condition when it is `'forced'` (§5.1). The terms are shown here, at the one moment consent is meaningful.
 - **Attributes** appear only when `allowAttributeAllocation` is true, spending `startingPoints` across STR/AGI/INT with a live derived-stats readout — the same readout Phase 6's StatRules panel already renders.
-- **Proficiencies** *(Phase 17 v2, D211)* appear after attributes only when `allowProficiencyAllocation` is true, spending `proficiencyPoints` levels with at most `proficiencyPointCap` in one proficiency, on the same allocation control. Bought levels add to the preset archetype's starting levels. Begin then runs every milestone at or below each starting level once, without events or EXP (`PHASE17_DESIGN.md` §7.2, §7.3).
+- **Proficiencies** *(Phase 18 v2, D211)* appear after attributes only when `allowProficiencyAllocation` is true, spending `proficiencyPoints` levels with at most `proficiencyPointCap` in one proficiency, on the same allocation control. Bought levels add to the preset archetype's starting levels. Begin then runs every milestone at or below each starting level once, without events or EXP (`PHASE18_DESIGN.md` §7.2, §7.3).
 - **Begin** creates the Playthrough, seeds `SaveState.character` from the preset's `startingLoadout` / `startingInventory` / `startingWallet` / `startingSkills`, seeds current pools to derived maxima, places the player at `startMapId`'s spawn marker, and writes save #1.
 
 When `characterCreation.enabled` is false the whole screen is skipped and preset `offeredPresetIds[0]` is used silently — a creator with one fixed protagonist gets no ceremony.
@@ -449,7 +449,7 @@ interface UserPreferences {
   bindings: Record<string, string[]>;     // actionId → KeyboardEvent.code[]
   hexMovementScheme: 'qweadz' | 'numpad';
   volumes: { master: number; music: number; sfx: number };   // SUPERSEDED: F's PlayerPrefs.volumes is { master, music, effects } and live (R.5);
-                                                            // Phase 19 adds ambience, ui, voice and the audio toggles (PHASE19_DESIGN.md §8)
+                                                            // Phase 20 adds ambience, ui, voice and the audio toggles (PHASE20_DESIGN.md §8)
   reducedMotion: boolean;
 }
 ```
@@ -488,9 +488,9 @@ If that parameterization was not built in during Phases 7–10, Phase 11 inherit
 - **Character** — Phase 7's paper-doll, plus level/EXP/unspent points and `allocatePoint` (Phase 9 built the backend, this is its UI).
 - **Inventory** — Phase 8's tabbed panel, plus use/drop and hotbar assignment.
 - **Spells** — Phase 10's list, filtered into Spells and Abilities, plus hotbar assignment.
-- **Map** — **disabled with a tooltip until Phase 15.** A disabled control that explains itself is honest; a control that opens an empty screen is not.
-- **Journal** — **disabled with a tooltip until Phase 13.5**, for the same reason. Shipping the entry now means the menu's shape is settled once rather than twice.
-- **Save** — creates a manual save into the current playthrough. **Available during dialogue too** (Phase 13 §13 G3): dialogue position is not serialized, and Phase 13's entry points make resumption graceful, so there is no reason to restrict it.
+- **Map** — **disabled with a tooltip until Phase 17.** A disabled control that explains itself is honest; a control that opens an empty screen is not.
+- **Journal** — **disabled with a tooltip until Phase 15**, for the same reason. Shipping the entry now means the menu's shape is settled once rather than twice.
+- **Save** — creates a manual save into the current playthrough. **Available during dialogue too** (Phase 14 §13 G3): dialogue position is not serialized, and Phase 14's entry points make resumption graceful, so there is no reason to restrict it.
 - **Options** — bindings, volumes, storage usage.
 - **Exit** — returns to the Launcher, warning if progress is unsaved.
 
@@ -592,7 +592,7 @@ If work stops between chunks, the engine is coherent and the editor still runs; 
 - **A game and a project are one record, two doors.**
 - **Bindings are Tier 0 user preferences keyed on `KeyboardEvent.code`**, not project data.
 - **The hotbar is eight mixed skill/item slots**, stored on the save.
-- **Map and Journal are disabled with tooltips** until Phases 15 and 13.5 respectively — the menu's shape is settled once.
+- **Map and Journal are disabled with tooltips** until Phases 17 and 15 respectively — the menu's shape is settled once.
 - **Playtest runs on an ephemeral save; snapshot/restore is deleted.**
 - **`projectVersionId` is written, not reconciled** — Stage 2 owns reconciliation.
 - **`factionOverrides` and `shopStates` are part of `world`.** Both are deltas keyed by authored id. Shops are authored `infinite | finite | restocking`; infinite shops write nothing to the save.
@@ -650,11 +650,11 @@ Key bindings as the main event: a table of actions with their bound keys, a clic
 1. **Phase 5.5** — the `@deprecated` note on `Project.player` is discharged here; the field is deleted.
 2. **Phases 7, 8, 10** — the "reused verbatim in Phase 11" promise needs the parameterization in §11. Check at each implementation review, not here.
 3. **Phase 9** — `allocatePoint` gets its UI on the Character screen, as that phase anticipated.
-3b. **Phase 8** — `ShopDef` gains `stockMode`, `restockIntervalMs`, and `restockToInitial` (§6.2). Authored fields; Phase 13 builds the shop UI that spends them.
-3c. **Phase 13** — writes `factionOverrides` when an NPC is provoked, and `shopStates` on purchase and sale. Phase 11 owns storing and restoring both.
+3b. **Phase 8** — `ShopDef` gains `stockMode`, `restockIntervalMs`, and `restockToInitial` (§6.2). Authored fields; Phase 14 builds the shop UI that spends them.
+3c. **Phase 14** — writes `factionOverrides` when an NPC is provoked, and `shopStates` on purchase and sale. Phase 11 owns storing and restoring both.
 4. **Phase 12** — save-scoped variables are serialized by this phase; Phase 12 owns the registry, editor, and trigger vocabulary. The ordering works because Phase 5.5 defined the type.
-5. **Phase 15** — the Map menu entry is built here, disabled; Phase 15 enables it.
-5b. **Phase 13.5** — the Journal menu entry is built here, disabled; Phase 13.5 enables it.
+5. **Phase 17** — the Map menu entry is built here, disabled; Phase 17 enables it.
+5b. **Phase 15** — the Journal menu entry is built here, disabled; Phase 15 enables it.
 6. **ROADMAP** — Phase 11's status moves to designed.
 
 ## 19. Open questions

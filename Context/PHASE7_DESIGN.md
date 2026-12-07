@@ -37,9 +37,9 @@ Mechanical only — no design decision is reversed, no scope moves.
 | tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
 | `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
 | entity `UUID`s of placed things | a placement `key` (F §4.5) |
-| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 14's skipped time |
+| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 16's skipped time |
 | Phase 5.5 | F Phase 1 and Phase 2 |
-| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 14 |
+| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 16 |
 | square and hex-iso maps | hex-iso only in this branch (F Q16) |
 
 **v5 revision:** reconciled with the Foundation Rewrite. True immunity, the guardrails, the three magic-weapon knobs, ten slots, and the pipeline order are unchanged. What changes is how a swing reaches `resolveDamage`.
@@ -86,7 +86,7 @@ F's attack contact decides *whether* a swing connects (hitbox, height, cliffs, i
 
 One press runs the main-hand weapon's attack once. On contact, `buildAttackHits()` adds the off-hand weapon's instance, resolved independently through §5. The off-hand stamina surcharge is charged when the windup starts. The off-hand has no separate hitbox or timing.
 
-*(Phase 17 v2, D211, 6 Dec 2026: each weapon's instance also carries the `physDamage` of weapon-gated proficiency bonuses whose tag that weapon carries, added the same way as its `baseDamage`. Those bonuses are kept out of the entity's derived `physDamage`. A `bonusDamage` hit does not carry them. See `PHASE17_DESIGN.md` §7.1.)*
+*(Phase 18 v2, D211, 6 Dec 2026: each weapon's instance also carries the `physDamage` of weapon-gated proficiency bonuses whose tag that weapon carries, added the same way as its `baseDamage`. Those bonuses are kept out of the entity's derived `physDamage`. A `bonusDamage` hit does not carry them. See `PHASE18_DESIGN.md` §7.1.)*
 
 ### R.6 Blocking
 

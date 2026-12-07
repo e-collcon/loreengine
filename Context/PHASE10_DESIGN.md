@@ -1,6 +1,6 @@
 # Phase 10 — Spells, Abilities & Delivery · Technical Design (v7)
 
-**Status:** **v7 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE10_DESIGN_v0.md`.** · **v6 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · supersedes v4 · **durations become a `Duration` union including game time and `until` boundaries (§5.8b), which also delivers the Greater Powers parked in §10.5 — from Phase 14 §9 A1/A2**
+**Status:** **v7 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE10_DESIGN_v0.md`.** · **v6 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · supersedes v4 · **durations become a `Duration` union including game time and `until` boundaries (§5.8b), which also delivers the Greater Powers parked in §10.5 — from Phase 16 §9 A1/A2**
 **Depends on:** Foundation Phases 1–5 (F: `castSegment`, factions, acquisition, `StatusEffectDef`, `ActiveEffects`, `Duration`, executor), Phase 6 v5 (pools, `StatContribution`, `StatRules`), Phase 7 v5 (`resolveDamage`, `deal-damage`), Phase 8 v7 (effects, the `learn-skill` seam), Phase 9 v5 (monster stats, attack selection)
 **Schema:** extends v2
 **Recommended effort:** Extra High throughout. This is the largest phase in the arc.
@@ -16,7 +16,7 @@ A gap analysis run against source (not against the docs) found five things this 
 | **`StatusEffectDef` is v1-shaped and contradicts Phase 6 v2.** It uses the deleted `atk`/`def`/`spd` keys, its duration is turn-only, and `tickDamage` is an untyped number that bypasses `resolveDamage` — breaking the one-pipeline law. | source | §5.7 — rewritten. |
 | **Nothing owns buff lifetime.** Phase 8 introduced timed buffs, Phase 6 accepts them as contributions, Phase 10 makes them common — but no component holds the list, ticks it, expires it, or invalidates the stats cache. Stacking was a bare `stackable: boolean` with undefined semantics. | design | §7 — the `ActiveEffectSet`. |
 | **Turn-based mode underspecified.** `actionPointsPerTurn` exists in `TurnBasedConfig` but skills have no AP cost, so a spell is free relative to attacking. `castTimeMs` had no turn-based meaning, which made the entire interruption system action-mode-only. | source | §5.8 — dual-unit durations and `msPerTurn`. *Removed in v7 (G3): turn-based combat is later (D209).* |
-| **Global cooldown unreconciled.** `ActionRPGConfig.cooldown` is `{ type: 'global' \| 'per-skill' }` — an MMO-style GCD, not what was wanted. | source | §10.5 — `cooldownGroup`, GCD deprecated, Greater Powers parked to Phase 14. |
+| **Global cooldown unreconciled.** `ActionRPGConfig.cooldown` is `{ type: 'global' \| 'per-skill' }` — an MMO-style GCD, not what was wanted. | source | §10.5 — `cooldownGroup`, GCD deprecated, Greater Powers parked to Phase 16. |
 
 Three smaller ambiguities are also resolved: a projectile whose homing target dies mid-flight (§8), whether an explosion hits its own caster (§5.3), and whether cooldowns survive a save (§10.6).
 
@@ -39,9 +39,9 @@ Three smaller ambiguities are also resolved: a projectile whose homing target di
 | tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
 | `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
 | entity `UUID`s of placed things | a placement `key` (F §4.5) |
-| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 14's skipped time |
+| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 16's skipped time |
 | Phase 5.5 | F Phase 1 and Phase 2 |
-| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 14 |
+| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 16 |
 | square and hex-iso maps | hex-iso only in this branch (F Q16) |
 
 **v6 revision:** reconciled with the Foundation Rewrite. Effect and delivery stay orthogonal; one skill schema with two views, `resolveHeal`, the interruption models, spread, pierce, and the dual-source panel are unchanged. Five of v2's "folded gaps" now arrive built, so this phase shrinks to skills, delivery, projectiles, casting, and the formula graph.
@@ -55,13 +55,13 @@ Three smaller ambiguities are also resolved: a projectile whose homing target di
 | §11.1 acquisition | F §7.7, with line of sight and high ground | `fieldOfViewDegrees?` on the `acquisition` component (additive) |
 | §5.7 `StatusEffectDef` v2 | F's `StatusEffectDef` with `restricts`, `flags`, `periodic`, stacking, `stackScope` | The `script` payload (`onApply`, `onTick`, `onExpire`), the `cast` restriction, and the fields `icon`, `dispellable`, `vfxClip` |
 | §7 `ActiveEffectSet` | F's `ActiveEffects` (ticking, expiry, restriction gating, change notification) | Nothing; Phase 6 adds contributions |
-| §5.8b `Duration` (§5.8 removed, G3) | F's `Duration` union (`ms`, `turns`); Phase 14 adds `game-minutes` and `until` | `cooldown` and `castTime` on skills are `Duration`s |
+| §5.8b `Duration` (§5.8 removed, G3) | F's `Duration` union (`ms`, `turns`); Phase 16 adds `game-minutes` and `until` | `cooldown` and `castTime` on skills are `Duration`s |
 
 **Periodic damage stays in one pipeline.** v5's `periodic: { damage, restore }` is superseded by F's `periodic: { interval, actions }`. Poison is `periodic` with a `deal-damage` action (Phase 7 §R.3), so it meets resistances, RPD, and immunity like every hit.
 
 ### R.2 The formula graph is built here
 
-Phase 10 is the first consumer of formula magnitudes, so it builds them: the `FormulaGraph` type, `evaluateFormulaGraph` (pure, in `runtime`), and the node-canvas editor (in `editor`). v0's Phase 4 canvas does not exist in the greenfield repo. Phase 12 later adds the `variable` node; Phase 13 reuses the canvas for dialogue.
+Phase 10 is the first consumer of formula magnitudes, so it builds them: the `FormulaGraph` type, `evaluateFormulaGraph` (pure, in `runtime`), and the node-canvas editor (in `editor`). v0's Phase 4 canvas does not exist in the greenfield repo. Phase 12 later adds the `variable` node; Phase 14 reuses the canvas for dialogue.
 
 ### R.3 Geometry in the hex world
 
@@ -218,7 +218,7 @@ type Effect =
   | { type: 'cure-status'; statusId: UUID }
   | { type: 'buff'; contribution: StatContribution; durationMs: number }   // Phase 8 v2
   | { type: 'learn-skill'; skillId: UUID }          // the spellbook's receiver, §10.4
-  | { type: 'pacify'; durationMs?: number }        // Phase 13 §6.2 — removes a faction
+  | { type: 'pacify'; durationMs?: number }        // Phase 14 §6.2 — removes a faction
                                                     // override. Omit durationMs for a
                                                     // permanent Calm; set it for a timed
                                                     // Charm that reverts on expiry.
@@ -264,7 +264,7 @@ type DeliveryDef = DeliveryBase & (
 );
 ```
 
-`affects` is thin today — LoreBrix has one player character and hostile NPCs — but it costs one field now and becomes load-bearing the moment **Phase 13**'s incite-to-fight makes a third party possible.
+`affects` is thin today — LoreBrix has one player character and hostile NPCs — but it costs one field now and becomes load-bearing the moment **Phase 14**'s incite-to-fight makes a third party possible.
 
 ### 5.4 `ProjectileDef`
 
@@ -324,7 +324,7 @@ interface FactionDef {
 
 Resolution is then mechanical: **`enemies`** = every combatant whose faction appears in the caster's `hostileTo` (or whose faction lists the caster's) · **`allies`** = same faction · **`all`** = everyone in the delivery shape · **`self`** = the caster only. The caster is excluded from `enemies` and `all` unless `includeCaster` is set.
 
-This also makes Phase 13's incite-to-fight buildable — provoking an NPC is a faction change, not a bespoke mechanic.
+This also makes Phase 14's incite-to-fight buildable — provoking an NPC is a faction change, not a bespoke mechanic.
 
 > ⚠ **Superseded — F ships `StatusEffectDef`; Phase 10 adds only `script`, `cast`, `icon`, `dispellable`, `vfxClip` (§R.1).**
 
@@ -391,17 +391,17 @@ interface StatusEffectDef {
 
 **Amendment this forces on Phase 4:** its Status Effects manager panel edits the v1 shape and must be rewritten against this. That is inside Phase 10's scope.
 
-> ⚠ **Superseded — the union lives in F; Phase 14 adds its game-time kinds (§R.1).**
+> ⚠ **Superseded — the union lives in F; Phase 16 adds its game-time kinds (§R.1).**
 
 ### 5.8b The `Duration` union — three units and an anchor
 
-Phase 14 amendment A1. `durationMs` cannot express *"for the rest of the day"*, which is what a day-gated spell needs:
+Phase 16 amendment A1. `durationMs` cannot express *"for the rest of the day"*, which is what a day-gated spell needs:
 
 ```ts
 type Duration =
   | { kind: 'ms'; value: number }
   | { kind: 'turns'; value: number }
-  | { kind: 'game-minutes'; value: number }        // Phase 14 game time
+  | { kind: 'game-minutes'; value: number }        // Phase 16 game time
   | { kind: 'until'; boundary: 'dawn' | 'dusk' | 'midnight'
                              | 'end-of-day' | 'end-of-week'
                              | 'end-of-month' | 'end-of-year' };
@@ -686,7 +686,7 @@ What is wanted splits into two features:
 
 **Shared cooldown groups — built now.** One optional field, `cooldownGroup?: string`. Casting any member of a group starts the timer for every member, using the *cast skill's* own `cooldownMs`. That covers "these three fire spells share a timer," it is a single lookup, and it is the honest version of what "global" was reaching for.
 
-**Once-per-day powers — ~~parked~~ DELIVERED.** Elder-Scrolls-style Greater Powers needed a game clock, and Phase 14 provides one. They require no new field: `cooldown: { kind: 'until', boundary: 'end-of-day' }` via the `Duration` union in §5.8b. The deferral is closed.
+**Once-per-day powers — ~~parked~~ DELIVERED.** Elder-Scrolls-style Greater Powers needed a game clock, and Phase 16 provides one. They require no new field: `cooldown: { kind: 'until', boundary: 'end-of-day' }` via the `Duration` union in §5.8b. The deferral is closed.
 
 **The MMO GCD is deprecated.** Nothing has shipped, so removing `cooldown.type: 'global'` costs nothing and avoids two competing cooldown systems in one engine. Per-skill plus groups covers every case discussed.
 
@@ -782,7 +782,7 @@ Honest scope note: this phase is larger than Phase 7, and the v2 fold made 10A m
 **Phase 10A — Foundations, skills, effects, and instant delivery.**
 `castRay()` and the terrain sight/projectile flags (§6.1) · the faction model (§5.6) · acquisition range (§11.1) · `StatusEffectDef` v2 plus the Phase 4 status panel rewrite (§5.7) · the `ActiveEffectSet` (§7) · `ActiveSkillDef`, the widened `Effect` type, `resolveHeal`, `knownSkills` + cast/learn API, cooldown groups · `resolveTargets` for self/single-target/area/cone/beam, spread-of-beams · the Database editor and the delivery preview · enemy casting for instant shapes. At the end of 10A, everything works except traveling projectiles.
 
-**Honest note on 10A's size after the fold.** A raycast primitive, a faction model, a status-effect rewrite, and a new runtime subsystem are four things that were not in v1's estimate. If 10A needs splitting during implementation, the clean seam is **immediately after the `ActiveEffectSet`**: everything up to that point is engine foundation that Phases 11–17 also consume, and everything after it is skill authoring that only this phase needs.
+**Honest note on 10A's size after the fold.** A raycast primitive, a faction model, a status-effect rewrite, and a new runtime subsystem are four things that were not in v1's estimate. If 10A needs splitting during implementation, the clean seam is **immediately after the `ActiveEffectSet`**: everything up to that point is engine foundation that Phases 11–18 also consume, and everything after it is skill authoring that only this phase needs.
 
 **Phase 10B — The projectile runtime.**
 `ProjectileEntity`, homing steering, collision against the spatial hash, terrain impact, explosions, pierce and spread-of-projectiles.
@@ -844,7 +844,7 @@ Strict `tsc`, production build, runtime tests. The geometry set is the priority,
 - **Factions are explicit data** (`hostileTo` lists), owned here because both spell targeting and acquisition need them.
 - **`StatusEffectDef` v2**: `isPermanent`, a `Duration`, `StatContribution` payloads, typed periodic damage through `resolveDamage`, and `restricts` as the mechanism behind stun. Stacking is a property of the effect (`refresh | stack | ignore | independent`) with `stackScope`.
 - **The `ActiveEffectSet` owns buff and status lifetime** — ticking, expiry, restriction gating, and stats-cache invalidation. **Equipment never enters it.**
-- **Per-skill cooldowns plus `cooldownGroup`.** The MMO-style global cooldown flag is deprecated; once-per-day powers wait for Phase 14's clock.
+- **Per-skill cooldowns plus `cooldownGroup`.** The MMO-style global cooldown flag is deprecated; once-per-day powers wait for Phase 16's clock.
 - **Cooldowns and active effects persist into the save.** In-flight projectiles and in-progress windups do not.
 - **Ships in two verified chunks, 10A and 10B.** 10A is coherent and shippable alone.
 

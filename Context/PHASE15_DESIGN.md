@@ -1,592 +1,367 @@
-# Phase 15 — World Map, Interiors & Fast Travel · Technical Design (v2)
+# Phase 15 — Quests & Journal · Technical Design (v2)
 
-**Status:** v2 — design (no code yet). v1 written on 17 Nov 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**); v2 on 7 Dec 2026 adds lockable doors (§2.6, D230).
-**Depends on:**
-- Foundation Phases 1–5 (F): map lifecycle and cross-map teleport (§6.5), regions and region events, the tint seam, height-aware picking, `castSegment`.
-- Phase 8: wallet, `take-currency`; items and inventories, for keys.
-- Phase 11 v2: menu, save.
-- Phase 12 v8: authoring vocabulary and `explain()`.
-- Phase 14 v2: `skipTime`, hour boundaries, the interruption model.
+*Numbered by D231 (G1), in build order. In Roadmap v0 numbering, and in decision-log entries before D231, this was Phase 13.5.*
 
-**Blocks:**
-- Phase 21: vehicles. The cart driver calls this phase's `fast-travel`.
-- Phase 22: weather, which respects `interior`.
+**Status:** **v2 — reconciled with the Foundation Rewrite (§R).** Design (no code yet)
+**Depends on:** Foundation Phases 1–5 (F: **event bus**, variables, executor, evaluator), Phase 8 v7 (`give-item`, `give-currency`), Phase 11 v2 (menu, save), Phase 12 v8 (`explain()`), Phase 14 v4 (dialogue runner)
+**Stage:** Stage 1 · **Effort:** High · **Chunks:** one
 
-**Stage:** Stage 1 · **Effort:** High. This was Extra High in Roadmap v0; it dropped a level because 15A moved into F §6.5, and doors (15D) bring back about one chunk.
-**Chunks:** four. 15A Interiors and portals, 15B Area map and minimap, 15C World map and fast travel, 15D Doors and locks.
-
-### Revision history
-
-| | Change | Why |
-| --- | --- | --- |
-| v2 | **Lockable doors** (§2.6, chunk 15D): doors, gates and portcullises that open, close and lock, with keys and faction access. A closed door is a per-cell overlay that F's movement, pathfinding and sight check, so there are no entity colliders. NPCs open doors they may open; crowds never do. Q1 answered. | E, 7 Dec 2026: "I want lockable doors" (gap G5, D230) |
-| v1 | First design: seamless interiors, portals, area map and minimap, world map and fast travel. | E, 16–17 Nov 2026 |
+**Design method, worth recording:** this schema was derived by simulating a full Skyrim-style quest — *A Vampire Problem Needs A Vampire Solution* — across four rounds of review. Every field below exists because that scenario broke an earlier version. Nothing here is speculative, and several things I proposed early were **deleted** when the scenario showed they were unnecessary.
 
 ---
 
-## 0. Decisions this design is built on
+## R. Reconciliation with the Foundation Rewrite
 
-| Question | E's decision (16–17 Nov) |
+### R.0 How to read this document now
+
+**This section is authoritative.** The *LoreEngine Foundation — Phases 1–5* (formerly the LoreBrix Foundation Rewrite) (cited as **F**, with its section numbers) replaced the shipped v0 Phases 1–5 and dissolved Phase 5.5. Where anything below this section conflicts with it, this section wins, and each superseded block carries a ⚠ marker pointing back here. Findings that cite `App.tsx`, `playtest.ts`, `types.ts`, or other v0.6.0 files describe code the greenfield rewrite discards; they stay as the reason the design looks the way it does.
+
+| Where this document says | Read it as |
 |---|---|
-| Cross-map teleport (old 15A) | Already in the foundation (F §6.5). This phase only adds the player-facing pieces. |
-| World map form | An authored **node graph** of locations, drawn over a painted image. |
-| Local navigation | An **auto-drawn area map and minimap**, built from the terrain layers, revealed as the player explores. |
-| Fast travel | **Only from travel points.** It costs money and game time, and is never allowed in combat. |
-| Discovery | On entering a region, plus a scripted `discover-location` action (a bought map, a told rumor). |
-| **Going indoors** | **Seamless.** Ground floors share the street's map: walk through the door, the roof and front walls fade, and the street stays visible around the building. No loading screen. |
-| Upper floors, cellars, dungeons | Separate maps joined by two-ended portals, with a ~0.3 s fade. |
-| **Doors** (7 Dec, D230) | **Lockable doors, in this phase.** Doors open and close, and lock with keys or faction access (§2.6). |
+| `TriggerAction`, `TriggerAction[]` | `Action`, `Action[]` (F §4.5) |
+| a field on `CombatantBase`, `CombatantEntity`, `PlayerSprite`, `NPCSprite` | a component on the entity (F §7.3); the player's live values travel in its persistent entity in the save |
+| `CombatantEntity` methods (`equip()`, `useItem()`, `cast()`…) | a runtime system plus a **runtime command** the UI enqueues (F §5.3) |
+| `EntityManager.update(dt)`, a per-frame step | a slot in the fixed 60 Hz tick order (F §5.4) |
+| `App.tsx`, `src/*.ts` integration points | the packages `schema`, `runtime`, `render`, `audio`, `panels`, `editor`, `player` (F §4.3) |
+| "imports nothing from `App.tsx` or React" | the package boundary (F law L1), enforced at compile time |
+| tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
+| `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
+| entity `UUID`s of placed things | a placement `key` (F §4.5) |
+| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 16's skipped time |
+| Phase 5.5 | F Phase 1 and Phase 2 |
+| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 16 |
+| square and hex-iso maps | hex-iso only in this branch (F Q16) |
 
-**Why seamless interiors are cheap here.** The engine already has every hard part: regions with enter and exit events, terrain that blocks sight and movement, and a mesh renderer. An interior is a region with a flag; walls are raised terrain cells; the cutaway is a fade on the camera-facing wall cells and the roof sprites. The new renderer work is a per-vertex alpha and tint attribute on the terrain meshes, about half a chunk. Multi-story buildings inside one map would be expensive, since every system would have to understand stacked floors at the same (q, r). So upper floors stay separate maps.
+**v2 revision:** reconciled with the Foundation Rewrite. Everything the simulated quest proved stands: sequential stages with parallel objectives, four-valued status, `achieve` and `maintain`, counters by tag, alternative groups, nesting, rewards as actions, and authored order.
+
+### R.1 The tracker runs on F
+
+`QuestTracker` lives in the `runtime` package and uses F's bus, evaluator, and executor (F §5.5–§5.6). It holds **scoped subscriptions** (F §5.5), only for objectives in `available` status, and drops them on completion. `JournalView` is exposed through F's read-only view; tracking and journal actions are runtime commands. The package boundary replaces the import-list assertion.
+
+### R.2 Triggers are F's `TriggerDef`
+
+`completeOn`, `failOn`, and `counter.incrementOn` hold F `TriggerDef`s (`when`, `given`, `then`). Counting by tag uses F's `EntityMatch { by: 'tag' }`. The time-limit pattern uses **`elapsed-time-reached`** (Phase 16), the single surviving name for what v1 called `play-time-elapsed`; this document has been updated to match.
+
+### R.3 Rewards use Phase 8's actions
+
+`give-item` and `give-currency` are owned by Phase 8 (Phase 8 §R.3). The quest actions in §5.2 (`start-quest`, `fail-quest`, `set-quest-objective`, `advance-quest-stage`, `track-quest`) are added here.
+
+### R.4 Ids, time, and schema
+
+- `questGiverId` and `markerEntityId` are placement keys (F §4.5).
+- `startedAtMs` and `completedAtMs` are simulation time (ticks × 1000/60, plus Phase 16's skipped time).
+- `quests` joins the project as a minor schema revision; `quests` and `trackedQuestId` join the save.
+
+### R.5 Ownership updates
+
+Non-lethal defeat is owned by Phase 13, now designed (`PHASE13_DESIGN.md` v1, 3 Dec 2026): the `incapacitate` component, the `entity-incapacitated` and `entity-recovered` events, the `incapacitated` condition, and the `revive` and `kill` actions. Companions remain Phase 22.
 
 ---
 
-## 1. What the foundation already gives this phase
+## 0. What the simulation removed
 
-| Need | F provides | This phase adds |
-|---|---|---|
-| Change maps | §6.5 load, unload, persistent entities carried across, `map-loaded` / `map-unloaded` | Portals, fade, map-switch budget |
-| Know where the player is | `RegionDef`, `region-entered` / `region-exited` | The `interior` flag and what it changes |
-| Walls | Terrain with `blocksSight`, impassable `passable`, cliff levels | Nothing. A wall is a raised cell of wall terrain. |
-| Look | Row-strip meshes, depth order, silhouette, `setWorldTint` | Cutaway fade, per-cell tint mask, area map renderer |
-| Time | Phase 14's `skipTime`, hour boundaries, interruption | Travel's own hour events |
-| Money | Phase 8's wallet and `take-currency` | Route prices |
-| Being in combat | Phase 16's `in-combat` (`PHASE16_DESIGN.md` §5; it replaced the interim rule from Phase 13 §13 G1) | Hard block on travel |
-| Doors | Per-cell passability, sight and projectile arrays that movement, A\* and `castSegment` read live (`runtime/src/world.ts`); `interactable` and `interacted` | A per-cell overlay for closed doors, read by the same three (§2.6) |
+More useful than what it added, so it goes first. Three concepts from earlier drafts turned out to be unnecessary:
+
+| Proposed | Why it's gone |
+|---|---|
+| **A reward schema** (exp, currency, items) | Two of the scenario's five rewards were neither — one set a boolean (`isDateAble`), one unlocked a later stage. **Rewards are `TriggerAction[]`.** No schema, no reward type, and "reward" becomes a label on an action list. Smaller *and* strictly more expressive. |
+| **Cross-quest addressing** (`questId::stageId`) | The one apparent cross-quest reference turned out to be the quest referring to its own stage. Quests coordinate through **variables**, which are already the shared bus. A second one would make quests untestable in isolation. |
+| **A special "umbrella objective"** | The Isran objective sits unchecked at the top for the whole quest, which looked like a new concept. It is an ordinary objective whose completion trigger is "talk to Isran once the Lord is dead." **Turn-in is just the last objective.** |
+
+The scenario also killed one of my conventions: **ids are opaque.** The simulation used `stage5_4_1`, encoding hierarchy in the identifier. That works until someone reorders or renames, which is exactly the hazard Phase 12 removed by separating `id` from `key`. Nesting lives in the structure; ids stay meaningless.
+
+## 1. Goal
+
+A quest database, a runtime tracker driven by Phase 12's event bus, quest state in the save, and the Journal screen Phase 11 shipped disabled.
+
+## 2. Non-goals
+
+- **Companions.** Per E: solo-play quests now, companions later, quests updated after. §9 marks exactly which objective types are *authorable but not playable* until companions exist. That gap is named, not hidden.
+- **Non-lethal defeat.** *"Subdue Alva without killing her"* needs a combat outcome that is not death. Owned by Phase 13 (`PHASE13_DESIGN.md` v1, §6).
+- **Faction standing as a system.** Favor is a number variable as of Phase 12 §6.6, which is all the scenario needs.
+- **Branching quest outcomes as a first-class structure.** A stage list plus variables covers it; branching trees are a different product.
 
 ---
 
-## 2. Interiors on the same map (15A)
+## 3. Definition versus instance
 
-### 2.1 How a building is built
+The boundary that every other phase holds, applied here:
 
-- **Floor:** ordinary terrain cells at the street's level (or a step up).
-- **Walls:** cells of a wall terrain raised `wallHeight` levels above the floor. Typically two levels.
-  - The wall terrain has `passable` all false and `blocksSight: true`.
-  - Its `cliff` frame is wall art, so the existing cliff-face pass draws the walls.
-  - Pathing, sight, projectiles, and picking already treat it correctly. Nothing new in the runtime.
-- **Doorways:** gaps in the wall at floor level, left open or holding a door (§2.6).
-- **Roof:** one or more placed prop entities with a `sprite` and the new `cutaway` component. No collider.
-- **The interior region:** a `RegionDef` covering the floor cells, with `interior` set.
+```
+QuestDef       (project)  authored — name, description, stages, objectives, giver, faction
+QuestProgress  (save)     played   — status, stage index, per-objective status, counters, timestamps
+```
 
-### 2.2 The `interior` flag
+E's original schema put Start Time and End Time on the definition. They are per-player facts recorded at runtime, so they live in `QuestProgress`. Timestamps are **elapsed play milliseconds**, not wall-clock, because there is no game clock until Phase 16 — which then makes in-world dates additive.
+
+## 4. `QuestDef`
 
 ```ts
-interface RegionDef {
-  id: Id<'region'>; name: string; cells: Int16Array;
-  interior?: InteriorDef;           // NEW, minor schema revision
-}
+interface QuestDef {
+  id: UUID;
+  name: string;                    // "A Vampire Problem Needs A Vampire Solution"
+  description: string;             // the journal's framing paragraph
+  category?: string;               // "Main" | "Dawnguard" | "Side" — journal grouping
 
-interface InteriorDef {
-  shellDepth: 1 | 2;                // how many wall cells deep the auto cutaway reaches (default 1)
-  cutawayCells?: Int16Array;        // extra cells to fade, beyond the auto shell
-  keepCells?: Int16Array;           // cells the auto shell would fade but must not (a load-bearing pillar)
-  tint?: [number, number, number];  // light inside; default [1, 1, 1] (neutral)
+  questGiverId?: UUID;             // the NPC, for the journal and for map markers
+  questFactionId?: FactionId;      // grouping now; standing later
+
+  availability: Condition[];       // §4.3 — eligibility, distinct from the start trigger
+  stages: QuestStage[];
+
+  onStart?: TriggerAction[];
+  onComplete?: TriggerAction[];    // quest-level rewards
+  onFail?: TriggerAction[];
+
+  repeatable: boolean;             // default false
+  trackByDefault: boolean;         // default true
 }
 ```
 
-What the flag changes, and who reads it:
+Not `State` — that name already belongs to `StatusEffectDef`, `EditorState`, `SaveState`, and Phase 14's `WorldObjectState`.
 
-| Effect | Reader | Rule |
-|---|---|---|
-| Cutaway | `render` | While the camera target stands in the region, its **front shell** fades (§2.3) |
-| Light | `render` | Cells of the region, and entities standing on them, take `tint` instead of the world tint (§2.4) |
-| No fast travel | `runtime` travel system | Refused while the player is inside (§6.2) |
-| No weather | Phase 22 | Weather overlay masked off the region's cells (seam only, no code now) |
-| Muffled outdoor sound | Phase 19 `audio` | While the listener stands inside, outdoor ambience, weather and outdoor emitters pass through a low-pass and −10 dB; emitters inside are muffled when heard from outside (`PHASE19_DESIGN.md` §7.3) |
-| Area map | `render` area map | Interior cells stay hidden until explored from inside (§4.3) |
+### 4.1 Two levels, because the scenario needs both
 
-### 2.3 The cutaway
+The scenario's spine is strictly sequential (talk to Serana → reach Morthal → talk to Idgrod), and its payload is emphatically parallel (kill the Lord, count 25 vampires, spare Alva, in any order). One flat list with an `order` flag cannot express both.
 
-**The front shell** is computed once per map edit, never per frame:
+**Stages are sequential. Objectives within a stage are parallel.**
 
-1. Start from the region's floor cells.
-2. Take every neighbor in the two camera-facing directions (SE and SW, the higher row). Keep the ones whose surface is higher than the floor.
-3. Repeat from those cells `shellDepth − 1` more times.
-4. Add `cutawayCells` and remove `keepCells`.
+```
+Stage 1   Talk to Serana
+Stage 2   Go to Morthal
+Stage 3   Talk to Idgrod Ravencrone
+Stage 4   ├─ Go to Wolfskull Cave
+          ├─ Kill the Vampire Lord
+          ├─ (opt) Kill 25 Morthal Vampires          0/25
+          ├─ (opt, maintain) Do not kill Alva
+          └─ (opt, alt-group) Send Alva to Valerica │ to Janus
+Stage 5   Return to Isran
+```
 
-Side and back walls are never faded, so the room keeps its shape and the street is still visible past the open front.
-
-**At runtime:**
-
-- When the camera target (the player) enters an interior region, the renderer lerps the alpha of the shell cells' top and face vertices to `0.25` over 200 ms. It lerps every `cutaway` entity bound to that region to `0`.
-- On exit, everything lerps back.
-- Two adjacent interiors (a shop and its back room) cross-fade, never pop.
-
-**Implementation:**
-
-- The terrain meshes gain a per-vertex alpha attribute.
-- Each interior's shell becomes a precomputed list of vertex ranges per row strip. A transition writes those ranges only.
-- No geometry rebuild and no allocation (budget §12).
-
-**The occlusion silhouette** (F §6.6) still applies. Anything that still covers the player, such as a neighboring building, draws the silhouette.
+**The journal still renders one flat checklist.** The grouping is structural, not visual — which is what lets the display match E's mockups exactly while the engine knows what may run concurrently.
 
 ```ts
-interface ComponentData {
-  // ...F's components
-  cutaway?: { regionId: Id<'region'> };  // NEW: fades to 0 while the camera target is in that region
+interface QuestStage {
+  id: UUID;
+  objectives: QuestObjective[];
+  completeWhen: 'all-required' | 'any';   // default 'all-required' — optionals never block
+  onEnter?: TriggerAction[];
+  onComplete?: TriggerAction[];
 }
 ```
 
-### 2.4 Light inside, night outside
-
-`setWorldTint` multiplies the whole scene. That is wrong for a lit shop on a night street seen through the cut-away front. So:
-
-- The terrain meshes gain a per-vertex tint factor, 0 to 1, that blends between the world tint and the interior's `tint`. It is written once per map load for interior cells.
-- Entities read the factor of the cell under their feet.
-- Effect: at night the street stays dark blue while the shop interior stays warm. Walk out the door and you step into the dark, with no transition beyond the cell boundary.
-
-This replaces the earlier lean of "no day/night tint inside", which would have lit the visible street too.
-
-### 2.5 Feasibility
-
-| Piece | Cost |
-|---|---|
-| `interior` on regions, `cutaway` component | Schema plus reader manifest. Trivial. |
-| Shell computation | A breadth-first pass over the region. Small and pure, so testable headless. |
-| Per-vertex alpha and tint attributes | The one real renderer change. About half a chunk, including tests on the four spike scenes. |
-| Runtime changes | None, beyond the travel refusal |
-
----
-
-### 2.6 Doors, gates and locks (15D)
-
-E wants lockable doors (D230). They are cheap here because F's world already keeps passability, sight and projectile blocking **per cell**, in arrays the runtime owns and that movement, A\* and `castSegment` read live. A closed door is one more per-cell fact those three readers check. **No entity collider, and no second blocking system.**
-
-**What a door is.** A placement of an archetype with `door` (and `interactable`), standing on a doorway cell. The same component makes a house door, a cell door, a city gate, or a portcullis that stops people but not arrows.
+### 4.2 `QuestObjective`
 
 ```ts
-interface ComponentData {
-  door?: {                                      // NEW (15D)
-    open: boolean;                              // initial state; default false
-    blocksWhenClosed: { move: boolean; sight: boolean; projectiles: boolean };   // default all true; a portcullis: move only
-    bumpOpen: boolean;                          // the player opens it by walking into it, if unlocked; default true
-    closeAfterMs?: number;                      // closes itself this long after opening, once its cell is clear; absent: stays open
-    lock?: {
-      locked: boolean;                          // initial
-      keyItemId?: Id<'item'>;                   // carrying this item opens it (Phase 8)
-      consumeKey?: boolean;                     // default false
-      factions?: Id<'faction'>[];               // members open it as if they carried the key: residents, guards
-      relockOnClose?: boolean;                  // default false
-      lockedText?: string;                      // shown to someone without access; default "Locked."
-    };
+interface QuestObjective {
+  id: UUID;                        // opaque. Never encodes hierarchy.
+  text: string;                    // "Kill 25 Morthal Vampires"
+  optional: boolean;
+
+  startHidden: boolean;            // §5.2 — not in the journal until revealed
+
+  completionMode: 'achieve' | 'maintain';   // §4.2b
+
+  completeOn: Trigger[];           // Phase 12 v5 — when/given/then
+  failOn?: Trigger[];
+
+  counter?: {                      // §4.2c
+    target: number;
+    incrementOn: Trigger[];
+    countdown?: boolean;           // "protect 3 caravans" style
   };
-  movement?: { /* ...F */ opensDoors?: boolean };   // NEW: default true; off for animals and monsters that shouldn't
+
+  alternativeGroupId?: string;     // §4.2d — OR-ed with its group siblings
+  requiresObjectiveIds?: UUID[];   // §4.2e — parent/child
+
+  onComplete?: TriggerAction[];    // ★ per-objective rewards (§4.2f)
+  onFail?: TriggerAction[];
+
+  markerEntityId?: UUID;           // journal and map pointer
+  markerMapId?: UUID;
 }
 ```
 
-**The overlay.**
-- **What the runtime keeps.** At map load it builds one byte per cell: has-door, and closed-blocks-move, closed-blocks-sight and closed-blocks-projectiles. It also keeps a small index from door cells to door entities.
-- **Who owns the state.** The door component is the only truth. The overlay is derived from it: written on every open and close, rebuilt on load, never saved.
+#### 4.2b `achieve` versus `maintain` — the finding I had no concept for
 
-**The three readers** (amendments to F, §15):
+Every objective in my first model began incomplete and completed on a trigger. *"Do NOT kill Alva"* begins **satisfied** and can be permanently lost. It is not "achieve X," it is "maintain X."
 
-| Reader | Rule |
-| --- | --- |
-| **Movement and collision** (F §7.4) | An edge is blocked when `connects` is false for the mode, **or** either cell is a door closed to movement. Knockback obeys it too. |
-| **Sight and projectiles** (F §7.6) | `castSegment` treats a door closed to sight (or projectiles) like a wall cell: an infinitely tall blocker. |
-| **Pathfinding** (F §7.5) | A door closed to movement is passable **only for a requester that may open it** (below). The path follower opens it on arrival, waits for it to open (its `opening` clip, at most 0.5 s), and walks on. Doors a requester cannot open are walls to it. |
+- **`achieve`** — starts incomplete, `completeOn` finishes it, `failOn` fails it.
+- **`maintain`** — starts *satisfied*, `failOn` breaks it irrecoverably, and `completeOn` is optional: with none, it locks in when its stage completes.
 
-**Who may open a door:**
-- **Closed and unlocked:** any entity whose `movement.opensDoors` is on.
-- **Locked:** an entity carrying `keyItemId` in its inventory, or a member of one of `factions`.
-  - Party members count as carrying the protagonist's keys (Phase 20.5).
-  - Opening with a key unlocks the door, and `consumeKey` takes the key.
-- **Crowds never open doors** (Phases 20 and 20.20). Lanes, spokes and commute routes treat door cells as blocked, and a door cell can still be a crowd door, where agents appear and vanish.
+Time limits fall out of the same mechanism — a `maintain` objective whose `failOn` is `elapsed-time-reached`. That is the mark of the right abstraction: it covers a case nobody designed it for.
 
-**The player:**
-- **Interact with a closed door:**
-  - unlocked: it opens;
-  - locked, with access: it unlocks and opens;
-  - locked, without access: `lockedText` shows, a locked-door sound plays, and `door-locked-tried` is raised with the player as subject.
-- **Interact with an open door:** it closes, once its cell is clear.
-- **Walk into a closed, unlocked door** with `bumpOpen`: it opens. Locked doors never open by bumping.
-- **Click-to-move** (F §7.9b) routes through doors the player may open and opens them on arrival.
+#### 4.2c Counters
 
-**The rules every door keeps:**
-- **Closing never crushes.** A door whose cell holds an entity waits until the cell is clear. That applies to `closeAfterMs`, `close-door` and the player alike.
-- **Relocking.** A door with `relockOnClose` locks again when it closes.
-- **Locked portals.** A portal entity (§3) that also carries `door.lock` refuses to be used while locked, by the same access rules: a cellar door to another map.
+`Kill 25 Morthal Vampires. (0/25)` needs the fraction in the journal, not just done/not-done. `incrementOn` is a `Trigger[]`, so it inherits Phase 12's `EntityMatch`: **one trigger matching `{ by: 'tag', tag: 'morthal-vampire' }` counts all 25**, and a creator adding a 26th vampire changes nothing. Without tag matching this objective needs 25 hand-wired hooks.
 
-**Looks and sound:**
-- **Clips.** The animator plays `closed`, `opening`, `open` or `closing` from the door's state (F §7.12, amendment). A set without the transition clips switches at once.
-- **Cutaway.** A door in a camera-facing wall can carry `cutaway`, so it fades with the shell (§2.3).
-- **Sound.** Phase 19 clip cues give opening and closing their sounds. A failed try plays the engine cue `door-locked`.
+Progress lives in `QuestProgress.counters` and completes the objective when it reaches `target`.
 
-**What comes with it, unchanged:**
-- **Schedules (Phase 20).** An NPC with access walks through its own front door, and an activity's `onStart` and `onEnd` can run `lock-door` and `unlock-door`: the shop locks at 20:00.
-- **Crime (Phase 20.18).** Trespass behind a door works as today. Lockpicking is authored: `door-locked-tried` leads to a dialogue or trigger that checks a proficiency, then runs `unlock-door`, `train-proficiency` and `commit-crime`. A lockpicking minigame belongs to the stealth work, which no phase owns yet.
-- **Quests (Phase 13.5).** "Find the key to the crypt" is an item, a locked door and `door-unlocked`.
+#### 4.2d Alternative groups
 
-**Lint** (problems list, refused at publish where marked):
-- A door not on a walkable cell *(refused)*; more than 256 doors on a map *(refused)*.
-- A door whose `blocksWhenClosed` blocks nothing.
-- A locked door that nothing can open: no key, no factions, and no `unlock-door` anywhere in the project.
-- A door with no wall cell on either side, which blocks a cell that can be walked around.
+*"Send Alva to Valerica **OR** to Janus."* Objectives sharing an `alternativeGroupId` are OR-ed: completing any one marks the whole group complete, and the journal shows them as one entry with the chosen branch resolved. The rest become unreachable rather than failed — you did not fail to send her to Skingrad, you sent her to Volkihar.
 
----
+#### 4.2e Parent and child
 
-## 3. Portals and the map switch (15A)
+*"Do not kill Alva"* actually resolves as *maintain Alva alive **and** complete one of the delivery alternatives*. `requiresObjectiveIds` expresses it: the objective cannot complete until its listed children have, even if its own trigger fires. Hierarchy in structure, not in the id.
 
-### 3.1 The component
+> ⚠ **Superseded — `give-item` and `give-currency` are Phase 8's actions (§R.3).**
 
-```ts
-interface ComponentData {
-  portal?: {                         // NEW
-    toMapId: Id<'map'>;
-    toKey: Id<'placement'>;          // the other end, a placement on toMapId
-    mode: 'touch' | 'interact';      // stairs and cave mouths: touch; doors and hatches: interact
-    oneWay?: boolean;                // a pit you drop down; default false
-  };
-}
+#### 4.2f Rewards are actions
+
+Idgrod's three offers are a boolean, a pile of septims, and an item; the Vampire Lord's completion also unlocks a later stage. Making `onComplete` a `TriggerAction[]` covers every one, needs no reward schema, and inherits every action the engine ever gains.
+
+```
+Kill the Vampire Lord      → [ set-variable isDateAble_Idgrod = true,
+                               set-quest-objective <isran> → available ]
+Kill 25 Morthal Vampires   → [ give-currency septims 10000 ]
+Spare and deliver Alva     → [ give-item seers_stone ]
+Send Alva to Valerica      → [ give-item valericas_sword ]
+Send Alva to Janus         → [ give-item janus_ring ]
 ```
 
-A portal is a placement of an archetype carrying `portal` (and `interactable` when `mode` is `interact`).
+### 4.3 Availability versus the start trigger
 
-- **Two-ended by default.** End A names B and B names A. The editor creates both at once (§11).
-- **Lint:** reported in the editor's problems list and refused at publish.
-  - An end whose `toKey` does not exist on `toMapId`.
-  - A two-way end whose target does not point back.
-  - An `interact` portal without `interactable`.
+Two different questions, kept apart: `availability` decides *whether the player may receive it* (level, prior quests, faction favor); the `start-quest` action decides *when they do*. Separating them is what lets a journal list quests you are eligible for but have not begun — and it means a quest-giver's dialogue choice can be gated on availability without duplicating the logic.
 
-### 3.2 Using a portal
+## 5. Runtime
 
-1. **Trigger.** A `touch` portal fires when the player's foot enters its collider radius. An `interact` portal fires on `interacted`.
-2. **Re-entry guard.** A touch portal arms only after the arriving entity has left its radius once. You never bounce back.
-3. **The switch.**
-   - The runtime raises `portal-used`.
-   - The client starts a 150 ms fade to black and enqueues the teleport.
-   - F §6.5 unloads and loads, carrying persistent entities.
-   - The player arrives at the target placement's position, offset one hex along its `facing`, and takes its facing.
-   - The client fades in over 150 ms.
-4. **Total:** about 0.3 s plus the load, which is budgeted to hide inside the fade (§12).
+### 5.1 Four-valued status — the scenario's clearest finding
 
-Within one map (a trapdoor to a sealed cellar region on the same map), the same component works and F's `teleport` just moves the player. The fade is skipped.
+`stage6 = AVAILABLE` is not "revealed," it is **actionable**. Reading the three journal snapshots together:
 
----
-
-## 4. Area map and minimap (15B)
-
-### 4.1 Drawing it
-
-The area map is a top-down picture of the current map, drawn from the layers. No art is authored.
-
-- **Each cell:** its terrain's `ground.mapColor` when set, otherwise the average color of its ground texture (stored at upload), otherwise the average color of its `top` frame (computed when the atlas is baked). Cached per terrain. *(Civ-style terrain, FOUNDATION_DESIGN 6.6a, D205.)*
-- **Height:** each cliff level darkens by 6% downward from the highest. Cliff edges are drawn as 1 px lines. A one-level slope gets no line: the shade step shows it (there are no ramps since D194).
-- **Interiors:** floors in a lighter tone, with wall cells outlined.
-- **Output:** one off-screen texture per map at 2 px per hex (512 × 512 at most). It is redrawn only for dirty cells: map edits in the editor, reveal updates in play.
-
-### 4.2 Exploration
-
-```ts
-// SaveState.world.explored: Record<Id<'map'>, string>  (RLE + base64 bitset, one bit per cell)
-```
-
-- Every 10 ticks, if the player's cell changed, the runtime reveals a disc of `revealRadius` hexes around it. The default is the player's `sight.range`.
-- **No line-of-sight test,** Diablo-style. It is cheap and players expect it.
-- `reveal-area` (a bought map, a told rumor) reveals a whole map, or one region.
-
-### 4.3 Interiors on the map
-
-An interior region's cells are revealed only by standing inside it. From the street you see the building's outline, not its rooms.
-
-### 4.4 Markers
-
-The map shows:
-- The player, with an arrow for facing.
-- Portals, once both their cell and the far end are known.
-- Discovered travel points.
-- Quest markers: Phase 13.5's `markerEntityId`, through its read-only view.
-
-Markers are a projection of the runtime view. The runtime never stores them.
-
-### 4.5 Where it appears
-
-- **Minimap:** a 160 px round overlay in the HUD (`player` package), north-up, centered on the player, hideable in settings.
-- **Full area map:** on the Map tab of Phase 11's menu.
-- **Toggle:** a new `map` input action in the input actions list (F `role` gains `'map'`). Default key: M.
-
----
-
-## 5. World map (15C)
-
-### 5.1 Schema
-
-```ts
-interface Project {
-  // ...
-  worldMap?: WorldMapDef;           // NEW, minor schema revision
-}
-
-interface WorldMapDef {
-  image: AssetRef;                  // the painted map
-  nodes: WorldNodeDef[];
-  routes: WorldRouteDef[];
-  travelConditions?: Condition[];   // optional author gate (§6.2)
-}
-
-interface WorldNodeDef {
-  id: Id<'worldNode'>; name: string;
-  at: { u: number; v: number };     // 0..1 on the image
-  mapId: Id<'map'>;
-  anchorKey: Id<'placement'>;       // the travel point placement; arrival is beside it
-  discoverRegionId?: Id<'region'>;  // entering it discovers the node
-  startsDiscovered?: boolean;       // the home village
-  icon?: AssetRef;
-}
-
-interface WorldRouteDef {
-  id: Id<'worldRoute'>;
-  a: Id<'worldNode'>; b: Id<'worldNode'>;  // undirected
-  gameMinutes: number;              // travel time
-  cost?: { currencyId: Id<'currency'>; amount: number };
-}
-```
-
-**Lint:**
-- `anchorKey` must exist on `mapId` and carry `interactable`.
-- `discoverRegionId` must be on `mapId`.
-- A route's two ends must differ.
-- A node with no routes is flagged: it can be discovered but never traveled to.
-
-### 5.2 Discovery
-
-A node becomes discovered in any of these cases:
-- The player enters `discoverRegionId`.
-- The player interacts with its anchor.
-- `discover-location` runs.
-- It `startsDiscovered`.
-
-The runtime adds it to `SaveState.world.discovered`, raises `location-discovered`, and the HUD shows a toast.
-
-### 5.3 The screen
-
-- **Opened from the Map tab** (view mode), or by interacting with a travel point (travel mode).
-- **Shows:** the painted image, discovered nodes, and routes whose ends are both discovered.
-- **Travel mode:** hovering a node shows the trip's total time and price; clicking confirms.
-
----
-
-## 6. Fast travel (15C)
-
-### 6.1 The trip
-
-1. **Path.** The cheapest path by `gameMinutes`, through discovered nodes only. This is Dijkstra over at most 256 nodes. Time and price are summed along the path.
-2. **Validate** (§6.2).
-3. **Pay** with Phase 8's `take-currency`.
-4. **Fade out.** Raise `travel-started`.
-5. **Skip time** with Phase 14's `skipTime`. At each game-hour boundary, raise `travel-hour-passed { from, to, hour }`.
-   - This is Phase 14's per-hour hook pattern applied to travel.
-   - A global trigger can gate an ambush with `chance` and run `interrupt-travel`.
-6. **Arrive.** Use F §6.5 teleport to the destination anchor, offset one hex along its facing. Persistent entities come along. Raise `travel-arrived`. Fade in.
-
-### 6.2 When travel is refused
-
-Each refusal shows a HUD message saying why:
-
-| Rule | Why |
+| status | journal |
 |---|---|
-| **In combat:** Phase 16's `in-combat` holds (a hostile has acquired the player, or they traded a hit within the linger) | Phase 16 §5 replaced the interim rule from Phase 13 §13 G1. Hard block, not authorable. |
-| Player inside an `interior` region | Travel points stand outside |
-| Destination not discovered, or no route | |
-| Not enough money | |
-| `worldMap.travelConditions` false (optional author gate, e.g. "not while escorting") | Evaluated through F's evaluator; `explain()` names the failing clause |
+| `hidden` | absent entirely |
+| `available` | listed, actionable — ☑️ |
+| `complete` | ✅ |
+| `failed` | ❌ |
 
-### 6.3 Interruption
+A `hidden` boolean plus done/not-done cannot express the difference between *"you have not discovered this"* and *"you have discovered it and cannot act on it yet."* The Isran objective is visible from minute one and not actionable until the Lord is dead.
 
 ```ts
-| { type: 'interrupt-travel'; to: { mapId: Id<'map'>; x: number; y: number; facing?: number } }
+// QuestProgress — in SaveState
+interface QuestProgress {
+  questId: UUID;
+  status: 'available' | 'active' | 'complete' | 'failed';
+  currentStageIndex: number;
+  objectives: Record<UUID, {
+    status: 'hidden' | 'available' | 'complete' | 'failed';
+    startedAtMs?: number;
+    completedAtMs?: number;
+  }>;
+  counters: Record<UUID, number>;
+  startedAtMs: number;
+  completedAtMs?: number;
+
+  /**
+   * Phase 16 §9 A6. Captured AT THE TIME, not derived later — a creator who changes
+   * msPerGameDay afterward would otherwise re-derive a wrong in-world date.
+   * Makes "begun on the 17th of Sun's Height, 4E 201" free in the journal.
+   */
+  startedAtGameTime?: GameTime;
+  completedAtGameTime?: GameTime;
+}
+
+// SaveState
+quests: Record<UUID, QuestProgress>;
+trackedQuestId?: UUID;
 ```
 
-- Stops the skip **at that hour boundary**: Phase 14 §7.2's rule, for the same reason.
-- Teleports to `to` (an authored ambush clearing) instead of the destination.
-- Raises `travel-interrupted`.
-- The fare is not refunded.
+### 5.2 Dynamic reveal is core, not a nicety
 
-### 6.4 Scripted travel
+The scenario reveals objectives in **three separate batches from three different NPCs across the continent** — Isran gives one, Serana adds two, Idgrod adds five. The full list exists from authoring; what changes is visibility.
 
 ```ts
-| { type: 'fast-travel'; toNodeId: Id<'worldNode'>; free?: boolean }
+// TriggerAction — new variants
+| { type: 'start-quest';  questId: UUID }
+| { type: 'fail-quest';   questId: UUID }
+| { type: 'set-quest-objective'; questId: UUID; objectiveId: UUID;
+    to: 'available' | 'complete' | 'failed' }
+| { type: 'advance-quest-stage'; questId: UUID }
+| { type: 'track-quest'; questId: UUID }
 ```
 
-- Skips the world-map screen and runs §6.1 from step 2. A cart driver's dialogue option or a ferry uses it.
-- `free` skips payment, for when the dialogue already took the money.
-- Phase 21's vehicles resolve through this action.
+`set-quest-objective` is the reveal action, and it doubles as the manual completion path for objectives whose logic is easier to express in a dialogue tree than in a trigger.
 
----
+> ⚠ **Superseded — runs in `runtime` on F, with scoped subscriptions (§R.1).**
 
-## 7. Vocabulary added by this phase
-
-The owner of a feature adds its vocabulary (Phase 12 §R). All use the `type` discriminant.
-
-| Kind | Added |
-|---|---|
-| Events | `portal-used { portalKey, fromMapId, toMapId }`, `location-discovered { nodeId }`, `travel-started { from, to }`, `travel-hour-passed { from, to, hour }`, `travel-interrupted`, `travel-arrived { nodeId }` |
-| Conditions | `location-discovered { nodeId }`, `in-interior { who: EntityMatch }` |
-| Actions | `discover-location { nodeId }`, `reveal-area { mapId, regionId? }`, `open-world-map { mode: 'view' \| 'travel' }`, `fast-travel { toNodeId, free? }`, `interrupt-travel { to }` |
-| **Doors (15D)** | Actions `open-door`, `close-door`, `lock-door`, `unlock-door` `{ target: EntityMatch }`. Events `door-opened`, `door-closed`, `door-unlocked`, `door-locked-tried` (subject: who tried). Condition `door-is { target: EntityMatch; open?: boolean; locked?: boolean }`. |
-
-Entering and leaving an interior raises **no new event.** Those are F's `region-entered` and `region-exited` on a region whose `interior` is set (law L6: one pipeline per concern). `in-combat` is owned by Phase 16 (`PHASE16_DESIGN.md` §5, §8).
-
----
-
-## 8. Schema changes
-
-All of these are minor, additive revisions (law L3), behind the E-gated hot file (L4).
-
-| Addition | Where | Reader-manifest entry |
-|---|---|---|
-| `RegionDef.interior` | `MapDef.regions` | `render` cutaway and tint; `runtime` travel refusal; area map |
-| `ComponentData.cutaway` | archetypes, placement overrides | `render` cutaway |
-| `ComponentData.portal` | archetypes, placement overrides | `runtime` portal system; editor lint |
-| `ComponentData.door`, `movement.opensDoors` | archetypes, placement overrides | `runtime` door overlay, movement, A\*, `castSegment`, interaction; animator; editor lint |
-| `Project.worldMap` | project | `runtime` discovery and travel; `player` world map screen |
-| `WorldMapDef.travelConditions?: Condition[]` | project | `runtime` travel |
-| Input role `'map'` | `InputActionDef.role` | `player` HUD |
-| Id brands `worldNode`, `worldRoute` | `schema` | — |
-
----
-
-## 9. Save changes
+### 5.3 The `QuestTracker`
 
 ```ts
-interface SaveState {
-  // ...F §5.10, Phase 11, Phase 14
-  world: {                          // NEW
-    discovered: Id<'worldNode'>[];
-    explored: Record<Id<'map'>, string>;  // RLE + base64 bitset
-  };
+class QuestTracker {
+  constructor(ctx: { defs: QuestDef[]; bus: EventBus; evaluator: ConditionEvaluator;
+                     executor: ActionExecutor; progress: Map<UUID, QuestProgress> });
+  start(questId): boolean;
+  isAvailable(questId): boolean;
+  journal(): JournalView;        // pure data — the UI renders this
+  track(questId): void;
 }
 ```
 
-A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save without `world` loads with nothing discovered except `startsDiscovered` nodes and nothing explored. No version bump.
+It subscribes to the event bus once per active objective trigger, unsubscribes on completion, and **never polls**. `JournalView` is the render seam, matching `DialogueView` in Phase 14 and for the same reason: the tracker decides what to show, the UI decides how, and a test can walk an entire quest with no DOM.
 
-**Doors** need no new save block. A door's `open` and `lock.locked` are component state, saved like any placement override: in the map's delta, full state on the current map. The overlay is rebuilt from them on load.
+**Same isolation assertion as its three predecessors** — the module imports nothing from `App.tsx` or React. Fourth instance of that rule, after Phase 11's panels, Phase 12's executor and evaluator, and Phase 14's runner.
 
----
+### 5.4 Ordering
 
-## 10. Runtime API and commands
+Objectives render in **authored order with per-objective status**, never sorted by completion. The Isran objective sits first and unchecked through the entire quest, above completed ones. That is correct, and sorting by status would destroy the authored narrative reading.
 
-| Command (enqueued by the client) | Effect |
-|---|---|
-| `travel(toNodeId)` | §6.1 from step 1 |
-| `openWorldMap(mode)` | Only raises a UI request. The runtime holds no screen state. |
+## 6. The Journal
 
-| Read-only view | Contents |
-|---|---|
-| `view.world.discovered`, `view.world.routesFrom(nodeId)`, `view.world.quote(from, to)` | For the world map screen: path, minutes, price, and refusal reason |
-| `view.explored(mapId)` | For the area map |
-| `view.interiorOf(entity)` | The interior region the entity stands in, or null; read by the renderer each frame |
+Phase 11 shipped the menu entry disabled with a tooltip. This enables it.
 
----
+Two panes: a quest list on the left, grouped by `category` and filtered Active / Completed / Failed; the selected quest on the right with its name, description, giver, faction, and the flat objective checklist. A **Track** action pins one quest's objectives to the HUD — with forty quests, the journal is otherwise the only way to know what you are doing.
 
-## 11. Editor
+`markerEntityId` and `markerMapId` drive a pointer that Phase 17's world map consumes. Until then it is journal text ("Morthal") rather than a dead control.
 
-- **Region panel:**
-  - An **Interior** toggle.
-  - When on, the auto front shell is highlighted live on the canvas.
-  - Alt-click adds a cell to the shell; Shift-click keeps a cell.
-  - A **Preview cutaway** button fades it in the editor viewport.
-- **Link portal tool:**
-  - Place end A, pick the target map from a dropdown, and the canvas switches to it. Place end B.
-  - Both placements are created in one undoable command, pointing at each other.
-  - Deleting one end offers to delete the other.
-- **Roof tool:** select prop placements, then **Cut away with region…**.
-- **Door tool:** place a Door preset on a doorway cell. The panel sets open or closed, what it blocks, the lock, its key (an item picker) and the factions with access. The playtest overlay tints closed doors and shows who may open the one under the cursor.
-- **World Map database editor:**
-  - Upload the image, then drag nodes onto it.
-  - Draw routes between nodes, and set each route's minutes and price.
-  - Pick the anchor by jumping to the map and clicking a placement.
-  - Database editors use Save and Cancel (F §8.7).
-- **Area map preview:** a panel showing the generated area map, so authors see what players will see.
+## 7. Editor
 
----
+The twelfth sibling of the database pattern: list, form, duplicate. The quest form has the stage and objective outline as its centerpiece — reorderable stages, objectives nested under them, each row showing text, optional, hidden, mode, and counter at a glance.
 
-## 12. Budgets
+Objective triggers reuse **Phase 12's trigger editor** rather than a quest-specific one, which matters more than it sounds: a creator who has authored one trigger has authored all of them.
 
-| Budget | Target | Measured by |
-|---|---|---|
-| Map switch (unload + load), 128 × 128, 500 placements | 100 ms or less, so it hides inside the 0.3 s fade | Node bench and browser bench, production build |
-| Cutaway transition | 0 bytes allocated; vertex-range writes only | Allocation bench (F §9.4) |
-| Area map reveal update | 1 ms or less per update (dirty-cell redraw) | Browser bench |
-| Fast-travel quote (256 nodes, 1,024 routes) | 1 ms or less | Node bench |
-| Front shell computation | Per map edit only; never in the frame loop | Code review |
-| Doors | At most 256 per map; overlay 1 byte per cell; open and close O(1); A\* reads one byte per neighbor, plus an access check only at closed doors; `castSegment` one byte per cell walked | Node bench: F's tick bench with 64 doors toggling |
+**A validation pass, in the spirit of Phase 7's Combat Sanity Check:** flags objectives with no `completeOn` and no counter (unreachable), `startHidden` objectives no action ever reveals (permanently invisible), alternative groups with one member, `requiresObjectiveIds` cycles, and quests with no reachable completion.
 
----
+## 8. Testing
 
-## 13. Tests
+- **★ The full scenario, end to end.** *A Vampire Problem* is authored as a fixture and driven by emitted events: Isran's dialogue starts it with one visible objective; Serana's reveals two more; Idgrod's reveals five; killing the tagged Lord fires per-objective rewards; 25 tagged deaths complete the counter; Alva survives and reaches Volkihar; returning to Isran completes it. **If this passes, the schema is proven against its source.**
+- **Definition/instance:** playing a quest leaves `QuestDef` byte-identical; all mutation lands in `QuestProgress`.
+- **★ Four-valued status:** each of the four renders correctly; a `hidden` objective is absent from `journal()` entirely, not merely styled differently.
+- **★ `maintain`:** starts satisfied, survives its stage, fails permanently when `failOn` fires, and cannot be recovered. A `maintain` objective with `elapsed-time-reached` as `failOn` behaves as a time limit.
+- **★ Counters by tag:** 25 tagged deaths complete a 25-target counter with one authored trigger; adding a 26th tagged entity requires no authoring change; a countdown counter decrements.
+- **Alternative groups:** completing one member completes the group; siblings become unreachable rather than failed; a one-member group is flagged by validation.
+- **Parent/child:** a parent with `requiresObjectiveIds` does not complete while a child is incomplete, even when its own trigger fires; a cycle is caught by validation.
+- **Rewards as actions:** an objective whose `onComplete` sets a variable, grants currency, and reveals another objective lands all three in order.
+- **Ordering:** an incomplete objective authored first renders above completed ones.
+- **Tracking:** one tracked quest at a time; tracking another replaces it; a completed quest untracks.
+- **Save round-trip:** status, stage index, per-objective status, counters, timestamps, and the tracked quest all survive save → quit → load mid-quest.
+- **Failure:** `fail-quest` moves it to failed, fires `onFail`, and stops all its event subscriptions.
+- **★ Tracker isolation:** imports nothing from `App.tsx` or React; a whole quest runs against a synthetic context with no DOM.
+- **No polling:** the tracker holds subscriptions only for objectives in `available` status, and drops them on completion.
 
-**Interiors**
-- The front shell of a 3 × 4 room with 1-thick walls is exactly the SE and SW wall cells. With `shellDepth: 2` it includes the second row. `keepCells` and `cutawayCells` apply.
-- Entering the region fades the shell to 0.25 and the bound roof to 0. Exiting restores both. Two adjacent interiors cross-fade without any frame at full opacity on both.
-- At night tint, a floor cell renders with the interior tint and the street cell beside the doorway with the world tint (render snapshot).
-- An enemy outside cannot see the player inside through a wall cell; it can through the doorway (headless `castSegment`).
+## 9. What is authorable but not yet playable
 
-**Portals**
-- Touch portal: arrive beside the far end and do not bounce back. Leaving and re-entering the radius fires it again.
-- Two-way lint catches an unmatched end; a `oneWay` end needs no return.
-- The player's effects and cooldowns survive the switch. A map's removed placements stay removed after a round trip.
-- Map switch on the bench map meets 100 ms (bench, recorded, not tuned).
+Named rather than hidden, per E's decision to ship solo-play quests first:
 
-**Doors and locks**
-- **★ The smith's door.**
-  - A closed house door blocks walking, sight and arrows.
-  - At 20:00 the smith (a member of the door's faction) walks home through it, opening it on arrival, and it closes behind him after `closeAfterMs`.
-  - The player without the key sees "Locked.", and `door-locked-tried` fires; with the key, it unlocks and opens.
-  - Save and load keep open and locked.
-  - Replays are identical.
-- **Portcullis.** A portcullis closed to movement only stops a walker and lets an arrow and a line of sight through.
-- **Crowds.** Crowd lanes and routes never cross a door cell.
-- **No crushing.** A door does not close while an entity stands in its cell.
-- **Access.** A monster with `opensDoors` off paths around a closed door; a locked door without access is a wall to A\*.
-- **Locked portals.** A locked portal door refuses use until unlocked.
-- **Allocation.** Opening and closing allocate nothing.
+- **Escort and delivery objectives** (*"Send Alva to Valerica"*) author fine and their triggers fire correctly, but the player cannot make Alva accompany them until **companions** exist. The schema needs no change when they arrive.
+- **Non-lethal objectives** (*"subdue without killing"*) have no combat outcome to hang on. Currently expressible only as a `maintain` objective on the target's survival — which is what the scenario does, and it works. *(Phase 13 v1, 3 Dec 2026: once Phase 13 is built, a subdue objective completes on a trigger on `entity-incapacitated` for the target and fails on `entity-died` for it. The target needs an `incapacitate` component or an encounter rule. No new objective type is needed. `PHASE13_DESIGN.md` §6 and §8.)*
+- **Faction favor rewards** work as variables (Phase 12 §6.6). What does not exist is favor *automatically* driving hostility or prices.
 
-**Area map**
-- Revealing at the player position sets exactly the cells within `revealRadius`. The bitset round-trips through RLE + base64.
-- Interior cells stay hidden from outside and reveal from inside.
-- `reveal-area` with a region reveals only that region.
+## 10. Decisions locked
 
-**World map and travel**
-- Region entry discovers a node once and raises `location-discovered` once.
-- The quote picks the cheapest path by minutes through discovered nodes only; an undiscovered middle node blocks the path.
-- Travel refusals: in combat, inside an interior, too poor, undiscovered, failing `travelConditions`. Each gives its own reason.
-- An 8-hour trip expires a 2-hour effect and moves no entity during the skip (Phase 14's `skipTime`).
-- `chance` 1.0 on `travel-hour-passed` with `interrupt-travel` stops at hour 1, lands at the ambush point, and keeps the fare taken.
-- `fast-travel { free: true }` takes no money.
-
-**Laws**
-- Playtesting travel, portals, and exploration leaves the project byte-identical (L7).
-- Replay determinism holds across a portal switch and a fast-travel interruption (L5).
+- **`QuestDef` is authored; `QuestProgress` lives in the save.** Timestamps are elapsed play milliseconds.
+- **Stages are sequential; objectives within a stage are parallel.** The journal renders one flat list regardless.
+- **Objective status is four-valued** — hidden, available, complete, failed.
+- **`achieve` and `maintain` are both first-class.** Time limits are a `maintain` objective with an elapsed-time failure.
+- **Counters use Phase 12 `EntityMatch`**, so counting by tag is authored once.
+- **Alternative groups OR; `requiresObjectiveIds` nests.** Ids stay opaque.
+- **Rewards are `TriggerAction[]`** at objective, stage, and quest level. No reward schema.
+- **Quests coordinate through variables**, not cross-quest addressing.
+- **Turn-in is an ordinary objective.** No umbrella concept.
+- **Objectives render in authored order**, never sorted by status.
+- **The tracker is event-driven and never polls**, with `JournalView` as the render seam.
 
 ---
 
-## 14. Open questions (with leans)
-
-| # | Question | Lean |
-|---|---|---|
-| Q1 | Doors that open and close | **Answered by E (D230): lockable doors, in this phase** (§2.6). The v1 worry, colliders and sight blockers on entities, does not apply: a closed door is a per-cell overlay that F's existing readers check. Closes gap G5. |
-| Q2 | Should a terrain author be able to override its area map color? | **Answered by D205:** `SurfaceTexture.mapColor` exists from v6 of the foundation spec, and defaults to the texture's average color. Per-hex terrains still use the baked average. |
-| Q3 | Fast travel from anywhere outdoors (Skyrim style), as a project setting? | **No.** It conflicts with "only from travel points". Revisit if a game asks for it. |
-| Q4 | Companions and mounts on fast travel | They are `persistent`, so they come along automatically when Phases 20.5 and 21 land. Nothing to decide now. |
-
----
-
-## 15. Amendments elsewhere
-
-| Document | Amendment |
-|---|---|
-| Roadmap v0 / LoreEngine roadmap | Phase 15 is three chunks (15A, 15B, 15C). Old 15A is in F §6.5. Effort is High. Overworld-vs-interior tagging is `RegionDef.interior`, not a `TileMap` flag. |
-| Phase 11 v2 | The menu gains a Map tab (area map and world map). The save gains `world` (§9). |
-| Phase 13.5 v2 | Quest markers appear on the area map through its read-only view. |
-| Phase 14 v2 §9 A7 | Fast travel uses `skipTime` with its own `travel-hour-passed` events and `interrupt-travel`, mirroring rest. |
-| Phase 16 | Replaces the travel combat block, along with rest's. **Done in Phase 16 v1 (3 Dec 2026):** both read `in-combat`. |
-| Phase 21 | Vehicles resolve trips through `fast-travel`. |
-| Phase 22 | Weather is masked off `interior` regions. |
-| F §7.4, §7.5, §7.6, §7.12 (15D) | Movement and collision block edges into doors closed to movement; A\* passes such a door only for a requester that may open it, and the path follower opens it; `castSegment` treats doors closed to sight or projectiles as walls; the animator plays a door's state clips. `movement.opensDoors` joins the movement component. This phase also adds its own map-switch bench. |
-| Phase 8 | Keys are ordinary items, read by doors through the inventory. |
-| Phase 19 | The engine cue `door-locked`; opening and closing sounds come from clip cues. |
-| Phase 20 §8, Phase 20.20 §6.3, §7 | Crowd lanes, spokes and commute routes treat door cells as blocked. |
-| Phase 20.5 | Party members count as carrying the protagonist's keys. |
-| Phase 20.18 §9.4 | Lockpicking is authored through `door-locked-tried` and `unlock-door`. |
+*LoreBrix, ELMSCORP. Phase 15 design — derived from a simulated playthrough.*

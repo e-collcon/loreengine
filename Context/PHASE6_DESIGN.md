@@ -24,9 +24,9 @@
 | tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
 | `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
 | entity `UUID`s of placed things | a placement `key` (F §4.5) |
-| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 14's skipped time |
+| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 16's skipped time |
 | Phase 5.5 | F Phase 1 and Phase 2 |
-| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 14 |
+| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 16 |
 | square and hex-iso maps | hex-iso only in this branch (F Q16) |
 
 **v5 revision:** reconciled with the Foundation Rewrite. The stat model, formulas, coefficients, contributions, and the two-pass rule are unchanged. What changes is where they attach and who owns current health.
@@ -127,7 +127,7 @@ interface DerivationRule {         // one per core stat
 
 **The rule:** `coreStat = min(cap, base + Σ attribute × per[attribute]) + flat`. Every formula in §5 already has this shape. The two-pass rule is unchanged: attribute contributions fold in before the table runs.
 
-**Where the content comes from (E, 17 Nov).** Our first real attribute set is Planet Reset's — Strength, Dexterity, Agility, Endurance, Intelligence, Leadership — adjusted to what applies in this engine. Its coefficients come from the Planet Reset design, not from this document. Leadership's natural consumer, the party, arrives with companions (Phase 20.5), so whether it ships in the first set is E's call. v4's STR, AGI, INT with §5's defaults survive only as a **regression fixture** for the derivation code; Emberfall no longer defines attributes.
+**Where the content comes from (E, 17 Nov).** Our first real attribute set is Planet Reset's — Strength, Dexterity, Agility, Endurance, Intelligence, Leadership — adjusted to what applies in this engine. Its coefficients come from the Planet Reset design, not from this document. Leadership's natural consumer, the party, arrives with companions (Phase 22), so whether it ships in the first set is E's call. v4's STR, AGI, INT with §5's defaults survive only as a **regression fixture** for the derivation code; Emberfall no longer defines attributes.
 
 **Pool names are labels.** The three pools stay engine-fixed, but `statRules.poolNames` lets a game display them its own way, so Planet Reset's mana reads as **Mojo**.
 

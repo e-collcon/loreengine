@@ -123,7 +123,7 @@ export const SaveStateSchema = z
       kind: z.literal(['manual', 'auto', 'playtest']), // playtest saves live in memory only
     }),
     rng: z.tuple([z.int(), z.int(), z.int(), z.int()]),
-    tick, //                                   the one elapsed clock; Phase 14 adds skippedMs
+    tick, //                                   the one elapsed clock; Phase 16 adds skippedMs
     clockMode: z.literal(['continuous', 'stepped']),
     currentMapId: z.string(),
     variables: z.record(z.string(), VariableValueSchema), // variable id -> value; save scope only

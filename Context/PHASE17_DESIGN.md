@@ -1,599 +1,594 @@
-# Phase 17 — Proficiencies: Skills That Grow by Use (TEA) · Technical Design (v2)
+# Phase 17 — World Map, Interiors & Fast Travel · Technical Design (v2)
 
-**Status:** v2 — design (no code yet). Every open question answered (D211). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the designs of Phases 6–16. Uses Roadmap v0 numbering, like every LoreEngine phase document; `ROADMAP_v0.md` calls this phase "TEA (Tie EXP to Action)".
+*Numbered by D231 (G1), in build order. In Roadmap v0 numbering, and in decision-log entries before D231, this was Phase 15.*
 
+**Status:** v2 — design (no code yet). v1 written on 17 Nov 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**); v2 on 7 Dec 2026 adds lockable doors (§2.6, D230).
 **Depends on:**
-- **F:** §5.4 tick order, §5.5 events, §5.6 the one evaluator and executor, §5.10 the save boundary, dodge and i-frames (§7.9), attack contact.
-- **Phase 6:** contributions and `deriveStats` (§6), sprint and block (R.4).
-- **Phase 7:** `EquipmentDef.tags`, `kind`, `bonuses.physDef`; the loadout; `deal-damage` and `resolveDamage` (R.3).
-- **Phase 9:** the `progression` component, the character EXP curve, `level-up`, EXP once per entity (R.4, R.5, D209).
-- **Phase 10:** skills, their `school`, and their effects.
-- **Phase 11:** the persistent player entity in the save; the Character screen; character creation's allocation step.
-- **Phase 16:** `in-combat`, used by the real-use rule (§5.2).
+- Foundation Phases 1–5 (F): map lifecycle and cross-map teleport (§6.5), regions and region events, the tint seam, height-aware picking, `castSegment`.
+- Phase 8: wallet, `take-currency`; items and inventories, for keys.
+- Phase 11 v2: menu, save.
+- Phase 12 v8: authoring vocabulary and `explain()`.
+- Phase 16 v2: `skipTime`, hour boundaries, the interruption model.
 
-All of them are built before this phase (D209 order: 6–12, 16, 13, 13.5, 14, 15, then 17).
+**Blocks:**
+- Phase 26: vehicles. The cart driver calls this phase's `fast-travel`.
+- Phase 27: weather, which respects `interior`.
 
-**Blocks:** Phase 20.19 (Perk Trees, §2), which spends proficiency levels.
-
-**Stage:** Stage 1 · **Effort:** High · **Chunks:** two. 17A Runtime; 17B Authoring and presentation.
+**Stage:** Stage 1 · **Effort:** High. This was Extra High in Roadmap v0; it dropped a level because Roadmap v0's 15A (cross-map teleport) moved into F §6.5. Doors (chunk 17D) bring back about one chunk.
+**Chunks:** four. 17A Interiors and portals, 17B Area map and minimap, 17C World map and fast travel, 17D Doors and locks.
 
 ### Revision history
 
 | | Change | Why |
 | --- | --- | --- |
-| v1 | First design. Authored proficiencies trained by six measured acts plus a script action. Real use only; armor trains split by share. Levels give stat bonuses and fire unlock actions. Kills and proficiency growth both feed the character level. Perk trees are a separate phase. | E's answers, 6 Dec 2026 (§0.1). |
-| v2 | Q1–Q4 answered. Players can spend points on starting proficiencies at character creation (§7.3). A weapon proficiency's damage bonus lands only on that weapon's hits (§7.1). Milestones at or below starting levels now run once when a new game begins, so bought levels unlock what they should (§7.2). No decay; no engine limits on trainers and books. | E's answers, 6 Dec 2026 (§0.1). |
+| v2 | **Lockable doors** (§2.6, chunk 15D): doors, gates and portcullises that open, close and lock, with keys and faction access. A closed door is a per-cell overlay that F's movement, pathfinding and sight check, so there are no entity colliders. NPCs open doors they may open; crowds never do. Q1 answered. | E, 7 Dec 2026: "I want lockable doors" (gap G5, D230) |
+| v1 | First design: seamless interiors, portals, area map and minimap, world map and fast travel. | E, 16–17 Nov 2026 |
 
 ---
 
-## 0. Decisions and findings this design is built on
+## 0. Decisions this design is built on
 
-### 0.1 E's decisions (6 Dec 2026)
+| Question | E's decision (16–17 Nov) |
+|---|---|
+| Cross-map teleport (old 17A) | Already in the foundation (F §6.5). This phase only adds the player-facing pieces. |
+| World map form | An authored **node graph** of locations, drawn over a painted image. |
+| Local navigation | An **auto-drawn area map and minimap**, built from the terrain layers, revealed as the player explores. |
+| Fast travel | **Only from travel points.** It costs money and game time, and is never allowed in combat. |
+| Discovery | On entering a region, plus a scripted `discover-location` action (a bought map, a told rumor). |
+| **Going indoors** | **Seamless.** Ground floors share the street's map: walk through the door, the roof and front walls fade, and the street stays visible around the building. No loading screen. |
+| Upper floors, cellars, dungeons | Separate maps joined by two-ended portals, with a ~0.3 s fade. |
+| **Doors** (7 Dec, D230) | **Lockable doors, in this phase.** Doors open and close, and lock with keys or faction access (§2.6). |
 
-| Question | E's decision | What it means here |
-| --- | --- | --- |
-| How skill growth relates to the character level | **Both feed the level.** | Kill EXP (Phase 9) and proficiency level-ups both add character EXP. Each game sets the mix with two numbers (§6.3). Setting either to 0 gives Skyrim's model or separate tracks. |
-| What a higher level does | **Stat bonuses, unlocks and perk trees. Perk trees go to a separate phase.** | Each level adds authored stat bonuses, and reaching a level can fire actions (§7). Perk trees are a later phase; nothing here reserves fields for them. |
-| Armor training with mixed armor | **Split by share.** | Each armor type trains in proportion to its share of the worn armor (§5.4). |
-| Grinding | **Real use only.** | Only real practice trains: hits that land on hostiles, hits actually blocked or evaded, spells that do something real. No rate cap (§5.2). |
-
-Follow-up answers, 6 Dec 2026 (v1's open questions):
-
-| Question | E's decision | What it means here |
-| --- | --- | --- |
-| Q1 Choose starting proficiencies at character creation | **Yes, if cheap.** | Cheap: Phase 11's creation already has a point-allocation step for attributes, and proficiencies reuse it (§7.3). |
-| Q2 Decay from disuse | **No.** | Not built. |
-| Q3 Engine limits on trainers and books | **No; author them with variables.** | Not built. |
-| Q4 Per-weapon bonuses when dual-wielding | **Yes, if cheap.** | Cheap for damage: a weapon-gated `physDamage` bonus is added to that weapon's own hit, the way Phase 7 already adds each weapon's `baseDamage`. Other weapon-gated bonuses stay entity-wide while the weapon is wielded (§7.1). |
-
-### 0.2 Is this the right phase?
-
-Yes. Roadmap v0's Phase 17 is TEA, after Phase 10 (spell schools) and Phase 11 (a Character screen). Roadmap v0 listed three things this phase "must build". None of them needs building any more:
-
-| Roadmap v0 said this phase must build | Now |
-| --- | --- |
-| A dodge mechanic | **Exists.** F Phase 4 ships dodge with i-frames. |
-| Weapon-type and armor-type taxonomies | **Not needed as engine code.** Phase 7's `EquipmentDef.tags` are authored; a game tags its swords `sword` and its plate `heavy`. An engine taxonomy would be one game's list hard-coded. |
-| The jump input | **Decided away.** F Q7: no jump input, only scripted jumps. Speed trains from sprinting alone. |
-
-### 0.3 Findings from source
-
-| # | Verified | Where | Consequence |
-| --- | --- | --- | --- |
-| 1 | Phase 10 already uses "skill" for active abilities: `ActiveSkillDef`, the `skills` component, the Skill Database, `skill-cast`, `learn-skill`. | `PHASE10_DESIGN.md` §5.1, R.5 | A second meaning of "skill" would be one name for two things. This phase's identifiers say **proficiency**; a game's players can still see "Skills" (§3.2). |
-| 2 | Phase 9 named E's six TEA triggers and reserved `ProgressionRules.mode: 'general' \| 'tea'` "so this needs no migration". | `PHASE9_DESIGN.md` §7.1, §7.2 | The mode toggle is replaced by two numbers (§6.3). Phase 9 must not ship `mode`, since nothing would read it before this phase (§18). |
-| 3 | Gear and buffs reach stats only as contributions, merged in two passes by `deriveStats(base, { equipment, buffs })`. The stat cache is invalidated by attribute, loadout and equipment-database changes. | `PHASE6_DESIGN.md` §6, R.7; `PHASE7_DESIGN.md` 392 | Proficiency bonuses are a third contribution bag. A level-up invalidates the cache like a loadout change does (§7.1). |
-| 4 | `resolveDamage` is pure and returns `final`, `immune`, `blocked`, `type`. Phase 7's `deal-damage` applies it and raises `entity-damaged`. Phase 10 calls `resolveDamage` "from a completely different code path". | `PHASE7_DESIGN.md` R.3, §5 | Two paths apply hits. Training must see both, so both must apply through one step (§5.3, amendment in §18). |
-| 5 | A weapon hit is built inside `deal-damage { hits: 'weapon' }` from the attacker's loadout, one instance per wielded weapon. The executor context carries only `subject` and `other`. | `PHASE7_DESIGN.md` R.3, R.5; `runtime/src/match.ts` 10–15 | The weapon behind each instance is known where the hit is built, so no new context field is needed. |
-| 6 | Attack contact skips a victim carrying the invulnerable flag. Dodge i-frames are an engine-owned effect (`FX_IFRAMES`); a scripted jump uses a different engine effect. | `runtime/src/combat.ts` 203–205, 356–357; F §7.9c | The one place an evasion can be seen. Only dodge i-frames count, so a scripted jump does not train evasion (§5.3). |
-| 7 | Phase 10's `school` is a creator-defined string, marked "RESERVED" for TEA, with no reader before this phase. | `PHASE10_DESIGN.md` §5.1 | An authored field with no reader fails the reader manifest (`schema/src/readers.ts`). Phase 10 must give it a reader (§18). |
-| 8 | Phase 10 effects: `damage`, `restore`, `restore-percent`, `apply-status`, `cure-status`, `buff`, `learn-skill`, `pacify`, `script`. | `PHASE10_DESIGN.md` §5.2 | The real-use rule for a cast is defined per effect (§5.2). |
-| 9 | Level, EXP and unspent points are the `progression` component on the player's persistent entity. EXP is awarded once per entity (D209). | `PHASE9_DESIGN.md` R.4, R.5; `PHASE11_DESIGN.md` 52 | Proficiency state rides in the same persistent entity. Character EXP from proficiencies goes through Phase 9's one award function. |
-| 10 | Conditions compare with F's `Comparator`. | F §4.5 | `proficiency-level` uses it. |
-| 11 | Phase 16's `in-combat` exists before this phase. | `PHASE16_DESIGN.md` §5, D209 | Support magic trains only in combat (§5.2). |
+**Why seamless interiors are cheap here.** The engine already has every hard part: regions with enter and exit events, terrain that blocks sight and movement, and a mesh renderer. An interior is a region with a flag; walls are raised terrain cells; the cutaway is a fade on the camera-facing wall cells and the roof sprites. The new renderer work is a per-vertex alpha and tint attribute on the terrain meshes, about half a chunk. Multi-story buildings inside one map would be expensive, since every system would have to understand stacked floors at the same (q, r). So upper floors stay separate maps.
 
 ---
 
-## 1. Goal
+## 1. What the foundation already gives this phase
 
-At the end of this phase a game can define its own skills, called proficiencies in the engine. One-Handed, Heavy Armor, Evasion, Athletics, Destruction and Fire Resistance are examples. Each grows only from real use of what it names: landing sword hits on hostiles, taking hits in heavy armor, evading attacks, sprinting, casting fire that hurts something, surviving fire spells. Each level gives authored stat bonuses and can unlock things: a spell, an item, a dialogue line. Proficiency growth and kills both raise the character level, in proportions each game sets.
-
-## 2. Non-goals
-
-| Deferred | Owner |
-| --- | --- |
-| **Perk trees** (Skyrim-style perks bought with points at proficiency thresholds) | **Phase 20.19 (Perk Trees), a separate phase before Phase 21** (E, 6 Dec), unplaced until the LoreEngine `ROADMAP.md` places it. No perk points or perk fields are reserved here; milestones (§7.2) are the seam it will build on. |
-| An engine skill list (Skyrim's eighteen) | Never. Proficiencies are content. Emberfall's set is a test fixture (§14). |
-| Weapon and armor taxonomies in the engine | Never. `EquipmentDef.tags` carry them (§0.2). |
-| Jump training | Never; there is no jump input (F Q7). |
-| A rate cap or diminishing returns on training | Not built (E: real use only). |
-| Proficiency decay through disuse | Not built (D211). |
-| Limits on trainers and skill books (such as five paid trainings per level) | Not built (D211). Authored with variables and conditions. |
-| Per-weapon bonuses other than damage (attack speed or stamina for one weapon's swings) | Not built. Only `physDamage` is added per hit; the rest stays entity-wide (§7.1). |
-| Majors and minors (Morrowind's faster-training chosen proficiencies) | Not built. Creation buys starting levels only (§7.3). |
-| NPCs gaining proficiency | Never. Only the player earns EXP. NPCs may have **fixed** authored levels, which give them the same bonuses (§4.1). |
-
-## 3. The central design decision
-
-### 3.1 The engine measures acts; games author skills
-
-The engine measures a small, fixed set of **practice** acts, each at the one place it is decided: a hit applied, an attack evaded, a stride sprinted, a spell that did something. Everything a game calls a skill is authored data that subscribes to those acts through **training rules**.
-
-| Practice | Measured at | Who decides it already |
-| --- | --- | --- |
-| `weapon-hit` | Phase 7's hit application | Phase 7 |
-| `armor-hit`, `block`, `skill-taken` | Phase 7's hit application, defender side | Phase 7 |
-| `evade` | F's attack contact, invulnerable branch | F |
-| `sprint` | F's movement step, with Phase 6's sprint state | F, Phase 6 |
-| `skill-use` | Phase 10's effect application | Phase 10 |
-| Anything else | The `train-proficiency` action, from triggers | The author |
-
-The alternatives lose:
-- **Triggers alone** (when `attack-hit`, given a weapon condition, then give EXP). A trigger cannot see which weapon struck, the armor share, whether a hit was blocked, evaded or immune, or which cast a hit belongs to. Every game would rebuild the same plumbing, and a trigger evaluated on every hit costs more than a precompiled rule table.
-- **A fixed skill list.** It hard-codes one game's design into the engine, which F Q15 ruled out for attributes.
-
-### 3.2 One word, one meaning: "proficiency"
-
-Phase 10 owns "skill": a learned, castable ability. This phase's growable competence is a **proficiency** in every identifier, document and editor label.
-- Players see whatever the game calls them. `ProgressionRules.proficiencyLabel` defaults to **"Skills"**.
-- That does not clash in play, because Phase 11 shows Phase 10's skills on the **Spells** screen (Phase 11 R.8).
-- In the editor, the two databases are **Skills** (Phase 10) and **Proficiencies** (this phase).
+| Need | F provides | This phase adds |
+|---|---|---|
+| Change maps | §6.5 load, unload, persistent entities carried across, `map-loaded` / `map-unloaded` | Portals, fade, map-switch budget |
+| Know where the player is | `RegionDef`, `region-entered` / `region-exited` | The `interior` flag and what it changes |
+| Walls | Terrain with `blocksSight`, impassable `passable`, cliff levels | Nothing. A wall is a raised cell of wall terrain. |
+| Look | Row-strip meshes, depth order, silhouette, `setWorldTint` | Cutaway fade, per-cell tint mask, area map renderer |
+| Time | Phase 16's `skipTime`, hour boundaries, interruption | Travel's own hour events |
+| Money | Phase 8's wallet and `take-currency` | Route prices |
+| Being in combat | Phase 13's `in-combat` (`PHASE13_DESIGN.md` §5; it replaced the interim rule from Phase 14 §13 G1) | Hard block on travel |
+| Doors | Per-cell passability, sight and projectile arrays that movement, A\* and `castSegment` read live (`runtime/src/world.ts`); `interactable` and `interacted` | A per-cell overlay for closed doors, read by the same three (§2.6) |
 
 ---
 
-## 4. Data model
+## 2. Interiors on the same map (17A)
 
-All additions are minor, additive schema revisions (L3), behind the E-gated hot file (L4).
+### 2.1 How a building is built
 
-### 4.1 Authored
+- **Floor:** ordinary terrain cells at the street's level (or a step up).
+- **Walls:** cells of a wall terrain raised `wallHeight` levels above the floor. Typically two levels.
+  - The wall terrain has `passable` all false and `blocksSight: true`.
+  - Its `cliff` frame is wall art, so the existing cliff-face pass draws the walls.
+  - Pathing, sight, projectiles, and picking already treat it correctly. Nothing new in the runtime.
+- **Doorways:** gaps in the wall at floor level, left open or holding a door (§2.6).
+- **Roof:** one or more placed prop entities with a `sprite` and the new `cutaway` component. No collider.
+- **The interior region:** a `RegionDef` covering the floor cells, with `interior` set.
+
+### 2.2 The `interior` flag
 
 ```ts
-interface ProficiencyDef {                 // Project.proficiencies — at most 64
-  id: Id<'proficiency'>;
-  key: string;                             // 'one-handed'
-  name: string;                            // 'One-Handed'
-  description?: string;
-  icon?: AssetRef;
-  group?: string;                          // 'Combat', 'Magic'… groups the Character screen
-  max: number;                             // level cap, 1..1000; default 100
-  training: TrainingRule[];                // at most 8; may be empty (trained only by action)
-  perLevel?: GatedContribution;            // stat bonuses, multiplied by the level (§7.1)
-  milestones?: { level: number; actions: Action[] }[];   // at most 32 (§7.2)
+interface RegionDef {
+  id: Id<'region'>; name: string; cells: Int16Array;
+  interior?: InteriorDef;           // NEW, minor schema revision
 }
 
-/** What this proficiency learns from. One variant per measured act (§5). */
-type TrainingRule =
-  | { practice: 'weapon-hit';  exp: number; weaponTag: string }   // 'unarmed' when no weapon
-  | { practice: 'armor-hit';   exp: number; armorTag: string }    // 'unarmored' when no armor; split by share
-  | { practice: 'block';       exp: number }
-  | { practice: 'evade';       exp: number }
-  | { practice: 'sprint';      exp: number; perHexes: number }    // exp per perHexes sprinted
-  | { practice: 'skill-use';   exp: number; school: string }      // once per cast
-  | { practice: 'skill-taken'; exp: number; school?: string; damageType?: DamageType };
-
-/** Phase 6's StatContribution, optionally gated by what is equipped. */
-interface GatedContribution {
-  contribution: StatContribution;          // Phase 6 §6: attributeBonuses, bonuses, resistBonuses
-  whenWeaponTag?: string;                  // only while a wielded weapon carries it ('unarmed' allowed);
-                                           // its bonuses.physDamage goes to that weapon's hits only (§7.1)
-  whenArmorTag?: string;                   // scaled by that tag's share of worn armor (§5.4)
+interface InteriorDef {
+  shellDepth: 1 | 2;                // how many wall cells deep the auto cutaway reaches (default 1)
+  cutawayCells?: Int16Array;        // extra cells to fade, beyond the auto shell
+  keepCells?: Int16Array;           // cells the auto shell would fade but must not (a load-bearing pillar)
+  tint?: [number, number, number];  // light inside; default [1, 1, 1] (neutral)
 }
+```
 
+What the flag changes, and who reads it:
+
+| Effect | Reader | Rule |
+|---|---|---|
+| Cutaway | `render` | While the camera target stands in the region, its **front shell** fades (§2.3) |
+| Light | `render` | Cells of the region, and entities standing on them, take `tint` instead of the world tint (§2.4) |
+| No fast travel | `runtime` travel system | Refused while the player is inside (§6.2) |
+| No weather | Phase 27 | Weather overlay masked off the region's cells (seam only, no code now) |
+| Muffled outdoor sound | Phase 20 `audio` | While the listener stands inside, outdoor ambience, weather and outdoor emitters pass through a low-pass and −10 dB; emitters inside are muffled when heard from outside (`PHASE20_DESIGN.md` §7.3) |
+| Area map | `render` area map | Interior cells stay hidden until explored from inside (§4.3) |
+
+### 2.3 The cutaway
+
+**The front shell** is computed once per map edit, never per frame:
+
+1. Start from the region's floor cells.
+2. Take every neighbor in the two camera-facing directions (SE and SW, the higher row). Keep the ones whose surface is higher than the floor.
+3. Repeat from those cells `shellDepth − 1` more times.
+4. Add `cutawayCells` and remove `keepCells`.
+
+Side and back walls are never faded, so the room keeps its shape and the street is still visible past the open front.
+
+**At runtime:**
+
+- When the camera target (the player) enters an interior region, the renderer lerps the alpha of the shell cells' top and face vertices to `0.25` over 200 ms. It lerps every `cutaway` entity bound to that region to `0`.
+- On exit, everything lerps back.
+- Two adjacent interiors (a shop and its back room) cross-fade, never pop.
+
+**Implementation:**
+
+- The terrain meshes gain a per-vertex alpha attribute.
+- Each interior's shell becomes a precomputed list of vertex ranges per row strip. A transition writes those ranges only.
+- No geometry rebuild and no allocation (budget §12).
+
+**The occlusion silhouette** (F §6.6) still applies. Anything that still covers the player, such as a neighboring building, draws the silhouette.
+
+```ts
 interface ComponentData {
-  // ...F §4.5 and later phases
-  proficiencies?: {                        // NEW. Starting levels for the player; fixed levels for NPCs
-    levels: Record<Id<'proficiency'>, number>;   // a missing id means level 0
-  };
-}
-
-interface ProgressionRules {               // Phase 9 §7.1; `mode` is removed (§18)
-  // ...expCurveBase, expCurveGrowth, attributePointsPerLevel
-  levelExp: {                              // NEW. What feeds the character level (§6.3)
-    fromKills: number;                     // × Phase 9's expReward; default 1, 0 turns kill EXP off
-    fromProficiency: number;               // × the level reached, per proficiency level-up; default 1
-  };
-  proficiencyCurve: { base: number; growth: number };   // NEW. EXP from level L to L+1 (§6.1)
-  proficiencyLabel: string;                // NEW. What players call them; default 'Skills'
-}
-
-interface CharacterCreationRules {         // Phase 11 §8
-  // ...allowNameEntry, defaultNames, allowAttributeAllocation, startingPoints
-  allowProficiencyAllocation: boolean;     // NEW. Default false (§7.3)
-  proficiencyPoints: number;               // NEW. Levels to spend; default 0
-  proficiencyPointCap: number;             // NEW. Most levels bought in one proficiency; default 10
+  // ...F's components
+  cutaway?: { regionId: Id<'region'> };  // NEW: fades to 0 while the camera target is in that region
 }
 ```
 
-`Id<'proficiency'>` is a new id brand. Placement overrides can set `proficiencies` per placement, as for every component.
+### 2.4 Light inside, night outside
 
-### 4.2 Played (save)
+`setWorldTint` multiplies the whole scene. That is wrong for a lit shop on a night street seen through the cut-away front. So:
+
+- The terrain meshes gain a per-vertex tint factor, 0 to 1, that blends between the world tint and the interior's `tint`. It is written once per map load for interior cells.
+- Entities read the factor of the cell under their feet.
+- Effect: at night the street stays dark blue while the shop interior stays warm. Walk out the door and you step into the dark, with no transition beyond the cell boundary.
+
+This replaces the earlier lean of "no day/night tint inside", which would have lit the visible street too.
+
+### 2.5 Feasibility
+
+| Piece | Cost |
+|---|---|
+| `interior` on regions, `cutaway` component | Schema plus reader manifest. Trivial. |
+| Shell computation | A breadth-first pass over the region. Small and pure, so testable headless. |
+| Per-vertex alpha and tint attributes | The one real renderer change. About half a chunk, including tests on the four spike scenes. |
+| Runtime changes | None, beyond the travel refusal |
+
+---
+
+### 2.6 Doors, gates and locks (17D)
+
+E wants lockable doors (D230). They are cheap here because F's world already keeps passability, sight and projectile blocking **per cell**, in arrays the runtime owns and that movement, A\* and `castSegment` read live. A closed door is one more per-cell fact those three readers check. **No entity collider, and no second blocking system.**
+
+**What a door is.** A placement of an archetype with `door` (and `interactable`), standing on a doorway cell. The same component makes a house door, a cell door, a city gate, or a portcullis that stops people but not arrows.
 
 ```ts
-// The player's persistent entity (Phase 11), beside Phase 9's `progression`:
-proficiencyState: {
-  levels: Record<Id<'proficiency'>, number>;
-  exp: Record<Id<'proficiency'>, number>;            // progress toward the next level
-  sprintCarry: number;                                // hexes sprinted, not yet awarded
+interface ComponentData {
+  door?: {                                      // NEW (17D)
+    open: boolean;                              // initial state; default false
+    blocksWhenClosed: { move: boolean; sight: boolean; projectiles: boolean };   // default all true; a portcullis: move only
+    bumpOpen: boolean;                          // the player opens it by walking into it, if unlocked; default true
+    closeAfterMs?: number;                      // closes itself this long after opening, once its cell is clear; absent: stays open
+    lock?: {
+      locked: boolean;                          // initial
+      keyItemId?: Id<'item'>;                   // carrying this item opens it (Phase 8)
+      consumeKey?: boolean;                     // default false
+      factions?: Id<'faction'>[];               // members open it as if they carried the key: residents, guards
+      relockOnClose?: boolean;                  // default false
+      lockedText?: string;                      // shown to someone without access; default "Locked."
+    };
+  };
+  movement?: { /* ...F */ opensDoors?: boolean };   // NEW: default true; off for animals and monsters that shouldn't
 }
 ```
 
-**Rules on load:**
-- An id the project no longer has is dropped, with a diagnostic (F §5.10's content-changed rule).
-- A proficiency added since the save starts at the player's archetype level, or 0.
-- A saved level above a lowered `max` is clamped.
-- A save without the block loads with the archetype's starting levels. No version bump.
+**The overlay.**
+- **What the runtime keeps.** At map load it builds one byte per cell: has-door, and closed-blocks-move, closed-blocks-sight and closed-blocks-projectiles. It also keeps a small index from door cells to door entities.
+- **Who owns the state.** The door component is the only truth. The overlay is derived from it: written on every open and close, rebuilt on load, never saved.
 
-### 4.3 Runtime state and owners
+**The three readers** (amendments to F, §15):
 
-| State | Owner (only writer) | Readers |
-| --- | --- | --- |
-| The player's levels, EXP and sprint carry | `Proficiencies` system (17A), session scope | Conditions, stat derivation, the Character screen, the save |
-| NPC levels | Authored data, never written at run time | Stat derivation |
-| The compiled rule table and tag masks | `Proficiencies`, built at session start from project data | Practice notes |
-| Character EXP and level | Phase 9's `progression`, unchanged. This phase calls its one award function. | Phase 9 |
+| Reader | Rule |
+| --- | --- |
+| **Movement and collision** (F §7.4) | An edge is blocked when `connects` is false for the mode, **or** either cell is a door closed to movement. Knockback obeys it too. |
+| **Sight and projectiles** (F §7.6) | `castSegment` treats a door closed to sight (or projectiles) like a wall cell: an infinitely tall blocker. |
+| **Pathfinding** (F §7.5) | A door closed to movement is passable **only for a requester that may open it** (below). The path follower opens it on arrival, waits for it to open (its `opening` clip, at most 0.5 s), and walks on. Doors a requester cannot open are walls to it. |
 
----
+**Who may open a door:**
+- **Closed and unlocked:** any entity whose `movement.opensDoors` is on.
+- **Locked:** an entity carrying `keyItemId` in its inventory, or a member of one of `factions`.
+  - Party members count as carrying the protagonist's keys (Phase 22).
+  - Opening with a key unlocks the door, and `consumeKey` takes the key.
+- **Crowds never open doors** (Phases 21 and 25). Lanes, spokes and commute routes treat door cells as blocked, and a door cell can still be a crowd door, where agents appear and vanish.
 
-## 5. Practice: what trains
+**The player:**
+- **Interact with a closed door:**
+  - unlocked: it opens;
+  - locked, with access: it unlocks and opens;
+  - locked, without access: `lockedText` shows, a locked-door sound plays, and `door-locked-tried` is raised with the player as subject.
+- **Interact with an open door:** it closes, once its cell is clear.
+- **Walk into a closed, unlocked door** with `bumpOpen`: it opens. Locked doors never open by bumping.
+- **Click-to-move** (F §7.9b) routes through doors the player may open and opens them on arrival.
 
-### 5.1 Who trains
+**The rules every door keeps:**
+- **Closing never crushes.** A door whose cell holds an entity waits until the cell is clear. That applies to `closeAfterMs`, `close-door` and the player alike.
+- **Relocking.** A door with `relockOnClose` locks again when it closes.
+- **Locked portals.** A portal entity (§3) that also carries `door.lock` refuses to be used while locked, by the same access rules: a cellar door to another map.
 
-Only the player. Every practice note checks first that the acting entity is the player and returns at once otherwise. NPCs never train.
+**Looks and sound:**
+- **Clips.** The animator plays `closed`, `opening`, `open` or `closing` from the door's state (F §7.12, amendment). A set without the transition clips switches at once.
+- **Cutaway.** A door in a camera-facing wall can carry `cutaway`, so it fades with the shell (§2.3).
+- **Sound.** Phase 20 clip cues give opening and closing their sounds. A failed try plays the engine cue `door-locked`.
 
-### 5.2 Real use, defined once
+**What comes with it, unchanged:**
+- **Schedules (Phase 21).** An NPC with access walks through its own front door, and an activity's `onStart` and `onEnd` can run `lock-door` and `unlock-door`: the shop locks at 20:00.
+- **Crime (Phase 23).** Trespass behind a door works as today. Lockpicking is authored: `door-locked-tried` leads to a dialogue or trigger that checks a proficiency, then runs `unlock-door`, `train-proficiency` and `commit-crime`. A lockpicking minigame belongs to the stealth work, which no phase owns yet.
+- **Quests (Phase 15).** "Find the key to the crypt" is an item, a locked door and `door-unlocked`.
 
-E's rule: only real practice counts. Concretely:
-- **The other side must be hostile.** The counterpart must be an entity the player's faction regards as hostile (F §7.7), alive, and not incapacitated. Neutrals and allies teach nothing, so a game's practice dummy should be neutral.
-- **The act must do something.**
-  - An immune hit trains nothing on either side.
-  - A blocked hit trains Block.
-  - Armor trains only on damage that got through (`final > 0`).
-- **Support magic trains only in combat.** A `restore`, `buff`, `cure-status` or `apply-status` on yourself or an ally trains only while Phase 16's `in-combat` holds, and only if it changed something: health actually restored, a status actually applied or removed. That is what stops "cast a heal at full health in town for an hour".
-- **Hostile-targeted magic** (`damage`, `pacify`, `apply-status` on a hostile) trains anywhere, as long as it lands.
-
-There is no rate cap and no diminishing return.
-
-### 5.3 The six measured acts
-
-| Practice | Counts when | EXP | Where it is noted |
-| --- | --- | --- | --- |
-| `weapon-hit` | A weapon instance of the player's lands on a hostile and is not immune. Off-hand instances count separately (Phase 7 R.5). | `exp` to each proficiency whose `weaponTag` the weapon carries. A hit with no weapon carries the reserved tag `unarmed`. | Phase 7's hit application |
-| `armor-hit` | A hostile's hit lands on the player with `final > 0`. | `exp`, split by armor share (§5.4) | The same, defender side |
-| `block` | A hostile's hit lands on the player with `blocked: true`. | `exp` | The same |
-| `evade` | A hostile's active hitbox reaches the player while dodge i-frames (`FX_IFRAMES`) are active: the hit F's contact skips because of the invulnerable flag. At most once per attack activation. Other invulnerability, such as a scripted jump's, does not count. | `exp` | F's attack contact (`combat.ts`, the invulnerable branch) |
-| `sprint` | The player moves while sprinting. Distance is real displacement, so pushing against a wall earns nothing. | `exp` for each whole `perHexes` hexes; the remainder carries over | F's movement step |
-| `skill-use` | A cast of a Phase 10 skill with that `school` passes §5.2 on at least one target. Once per cast, however many targets it hits. | `exp` | Phase 10's effect application |
-| `skill-taken` | A hostile's skill damages the player (`final > 0`, not immune), matching the rule's `school` and/or `damageType`. A rule with neither matches any skill. | `exp` | Phase 7's hit application, with the skill as source |
-
-**Why the two hit paths matter:** Phase 7's `deal-damage` and Phase 10's damage effect both apply resolved hits (§0.3 #4). This phase requires them to apply through **one** step that knows the hit's source: a weapon instance, a skill, or something else such as poison or lava. That is F law L6 (one pipeline per concern). The practice note sits in that step (§18).
-
-**Damage over time** from a status effect has no weapon or skill as its source, so it trains nothing. A poison does not train Resist Poison tick by tick. A `skill-taken` rule trains on the hit that applied it, if that hit dealt damage.
-
-**Bookkeeping:**
-- **Evade once per activation:** a 16-entry ring of recently evaded activations (attacker, activation start tick).
-- **`skill-use` once per cast:** a 32-entry ring of trained cast ids.
-
-Both are fixed-size and allocate nothing.
-
-### 5.4 Armor: split by share
-
-When `armor-hit` counts, the rule's `exp` is shared out across the armor the player wears:
-
-```
-worn armor = equipped items with kind 'armor' (Phase 7's head, torso, hands, feet)
-weight(piece) = max(0, piece.bonuses.physDef ?? 0)
-                — if every worn piece weighs 0, each weighs 1
-share(tag) = Σ weight(pieces carrying tag) / Σ weight(all worn armor pieces)
-a rule with armorTag T gains exp × share(T)
-no armor worn → the reserved tag 'unarmored' has share 1
-```
-
-A heavy chest and light boots therefore train Heavy Armor more than Light Armor, in proportion to what each piece contributes. Mixing is neither punished nor a shortcut. Shields (`kind: 'shield'`) are not armor here; they train Block. The same `share(tag)` scales armor-gated bonuses (§7.1), so the rule that trains a type is the rule that rewards it.
-
-### 5.5 Training by script
-
-`train-proficiency { proficiencyId, exp?, levels? }` adds EXP or whole levels to the player. It covers everything the engine does not measure: lockpicking, speech, smithing, a trainer who takes gold, a skill book. Real use is the author's responsibility here; a book read twice should be authored with a variable or `once`.
+**Lint** (problems list, refused at publish where marked):
+- A door not on a walkable cell *(refused)*; more than 256 doors on a map *(refused)*.
+- A door whose `blocksWhenClosed` blocks nothing.
+- A locked door that nothing can open: no key, no factions, and no `unlock-door` anywhere in the project.
+- A door with no wall cell on either side, which blocks a cell that can be walked around.
 
 ---
 
-## 6. Levels
+## 3. Portals and the map switch (17A)
 
-### 6.1 The curve
+### 3.1 The component
 
+```ts
+interface ComponentData {
+  portal?: {                         // NEW
+    toMapId: Id<'map'>;
+    toKey: Id<'placement'>;          // the other end, a placement on toMapId
+    mode: 'touch' | 'interact';      // stairs and cave mouths: touch; doors and hatches: interact
+    oneWay?: boolean;                // a pit you drop down; default false
+  };
+}
 ```
-expToNext(L) = round(curve.base × curve.growth ^ L)        // from level L to L + 1
-```
 
-`proficiencyCurve` is project-wide. Phase 9's character curve has the same shape, so authors tune one kind of curve. Individual proficiencies learn faster or slower through their rules' `exp`, not through a second curve.
+A portal is a placement of an archetype carrying `portal` (and `interactable` when `mode` is `interact`).
 
-### 6.2 When levels resolve
+- **Two-ended by default.** End A names B and B names A. The editor creates both at once (§11).
+- **Lint:** reported in the editor's problems list and refused at publish.
+  - An end whose `toKey` does not exist on `toMapId`.
+  - A two-way end whose target does not point back.
+  - An `interact` portal without `interactable`.
 
-- **Notes** add EXP to the player's state at once, which costs one addition.
-- **Level-ups resolve once per tick** in a new tick slot, `progression`, right after Phase 16's `combat` slot. The tick reads: … 8 health · 8b combat and encounters · **8c progression** · 9 terrain contact · …
-- **Notes raised during event dispatch** (step 12, such as `train-proficiency` from a trigger) resolve in the next tick's slot.
+### 3.2 Using a portal
 
-In the slot, for each proficiency with `exp ≥ expToNext(level)`, until it is below:
-1. Level up and subtract the cost.
-2. Run that level's milestones (§7.2).
-3. Raise `proficiency-leveled`, with the new level.
-4. Award character EXP (§6.3).
-5. Invalidate the stat cache.
+1. **Trigger.** A `touch` portal fires when the player's foot enters its collider radius. An `interact` portal fires on `interacted`.
+2. **Re-entry guard.** A touch portal arms only after the arriving entity has left its radius once. You never bounce back.
+3. **The switch.**
+   - The runtime raises `portal-used`.
+   - The client starts a 150 ms fade to black and enqueues the teleport.
+   - F §6.5 unloads and loads, carrying persistent entities.
+   - The player arrives at the target placement's position, offset one hex along its `facing`, and takes its facing.
+   - The client fades in over 150 ms.
+4. **Total:** about 0.3 s plus the load, which is budgeted to hide inside the fade (§12).
 
-**At `max`** the EXP is discarded. Several levels in one tick resolve in order.
-
-### 6.3 What feeds the character level (E: both)
-
-- **Kills:** Phase 9 awards `expReward × levelExp.fromKills`, once per entity, on incapacitation or death (D209).
-- **Proficiencies:** each proficiency level reached awards `levelExp.fromProficiency × L` character EXP, where L is the new level. Higher proficiency levels are worth more, as in Skyrim.
-
-Both go through Phase 9's one award function, which owns the curve, `level-up` and attribute points. Setting `fromKills: 0` gives Skyrim's model; setting `fromProficiency: 0` gives separate tracks.
+Within one map (a trapdoor to a sealed cellar region on the same map), the same component works and F's `teleport` just moves the player. The fade is skipped.
 
 ---
 
-## 7. What a level does
+## 4. Area map and minimap (17B)
 
-### 7.1 Stat bonuses
+### 4.1 Drawing it
 
-- **A third contribution bag.** `deriveStats` gains a third bag beside `equipment` and `buffs`: `proficiencies: StatContribution[]`. For each proficiency with `perLevel`, the bag holds its contribution × the entity's level, folded in by Phase 6's two-pass rule. An attribute bonus per level, such as Athletics giving Agility, raises everything that attribute derives.
-- **`whenWeaponTag`** applies only while a wielded weapon carries the tag. `unarmed` applies with no weapon. Its damage is per weapon (below).
-- **`whenArmorTag`** is multiplied by `share(tag)` from §5.4, so half-heavy armor gives half the Heavy Armor bonus.
-- **The player** reads levels from its state; **an NPC** reads them from its `proficiencies` component. Both use the same code (§2).
-- **The cache** is invalidated by a level-up as well as by Phase 7's existing triggers (loadout change, attribute change, database edit). A loadout change already re-evaluates the gates.
+The area map is a top-down picture of the current map, drawn from the layers. No art is authored.
 
-**Per-weapon damage (E, Q4).** A weapon-gated contribution's `bonuses.physDamage` is **not** added to the entity's derived `physDamage`. `buildAttackHits()` adds it to the hit of each weapon that carries the tag, exactly as Phase 7 already adds each weapon's own `baseDamage` per hit.
-- A sword-and-axe dual-wielder's sword bonus lands on the sword's hits only, and the axe bonus on the axe's.
-- With one weapon, or two of the same type, the result is the same as an entity-wide bonus.
-- The weapon's extra `bonusDamage` hit does not get it, since that hit is the enchantment's, not the swing's.
-- **Everything else** in a weapon-gated contribution (attribute bonuses, other core stats, resistances) stays entity-wide while any wielded weapon carries the tag. Per-swing attack speed or stamina would need per-swing stats in Phase 7, which is not cheap (§2).
+- **Each cell:** its terrain's `ground.mapColor` when set, otherwise the average color of its ground texture (stored at upload), otherwise the average color of its `top` frame (computed when the atlas is baked). Cached per terrain. *(Civ-style terrain, FOUNDATION_DESIGN 6.6a, D205.)*
+- **Height:** each cliff level darkens by 6% downward from the highest. Cliff edges are drawn as 1 px lines. A one-level slope gets no line: the shade step shows it (there are no ramps since D194).
+- **Interiors:** floors in a lighter tone, with wall cells outlined.
+- **Output:** one off-screen texture per map at 2 px per hex (512 × 512 at most). It is redrawn only for dirty cells: map edits in the editor, reveal updates in play.
 
-### 7.2 Unlocks: milestones
+### 4.2 Exploration
 
-`milestones: { level, actions }[]` run in the progression slot when the player **reaches** that level. They run with the player as subject. Typical uses:
-- `learn-skill` (Phase 10): Firebolt at Destruction 15.
-- `give-item`, `set-variable`, or a `show-message` toast line.
-
-Rules:
-- **Starting levels unlock too, once.** When a new game begins, after creation and before save #1, every milestone at or below each starting level runs once, in level order. Starting levels include the preset archetype's and any bought at creation. This raises no `proficiency-leveled` and gives no character EXP, since nothing was earned in play. Loading a save never runs them. So a player who starts at Destruction 15 knows Firebolt, whether the author set that level or the player bought it.
-- **NPC levels never change,** so NPC milestones never fire.
-- **`proficiency-leveled`** is raised for every level, so global triggers and Phase 13.5 quests can react without a milestone.
-
-Phase 20.19 (Perk Trees) builds on this seam (§2).
-
-### 7.3 Choosing starting proficiencies (E, Q1)
-
-Phase 11's creation flow gains one optional step, built from the same allocation control as its attribute step:
-
-```
-gender  →  preset  →  name  →  [attributes]  →  [proficiencies]  →  begin
+```ts
+// SaveState.world.explored: Record<Id<'map'>, string>  (RLE + base64 bitset, one bit per cell)
 ```
 
-- **When it appears:** only when `allowProficiencyAllocation` is true.
-- **What it does:** the player spends `proficiencyPoints` levels across the proficiencies, at most `proficiencyPointCap` in any one. Bought levels add to the preset archetype's starting levels, capped at each proficiency's `max`.
-- **Layout:** grouped by `group`, with a live readout of what each level gives, read from `perLevel`, beside the attribute step's derived-stats readout.
-- **Begin** writes the result into `proficiencyState` as starting levels, then runs the starting milestones (§7.2).
+- Every 10 ticks, if the player's cell changed, the runtime reveals a disc of `revealRadius` hexes around it. The default is the player's `sight.range`.
+- **No line-of-sight test,** Diablo-style. It is cheap and players expect it.
+- `reveal-area` (a bought map, a told rumor) reveals a whole map, or one region.
 
-Nothing about bought levels is remembered apart from the levels themselves, so there is nothing new in the save.
+### 4.3 Interiors on the map
+
+An interior region's cells are revealed only by standing inside it. From the street you see the building's outline, not its rooms.
+
+### 4.4 Markers
+
+The map shows:
+- The player, with an arrow for facing.
+- Portals, once both their cell and the far end are known.
+- Discovered travel points.
+- Quest markers: Phase 15's `markerEntityId`, through its read-only view.
+
+Markers are a projection of the runtime view. The runtime never stores them.
+
+### 4.5 Where it appears
+
+- **Minimap:** a 160 px round overlay in the HUD (`player` package), north-up, centered on the player, hideable in settings.
+- **Full area map:** on the Map tab of Phase 11's menu.
+- **Toggle:** a new `map` input action in the input actions list (F `role` gains `'map'`). Default key: M.
 
 ---
 
-## 8. Vocabulary added
+## 5. World map (17C)
 
-The owner of a feature adds its vocabulary (Phase 12 §R). F §8.6's generated forms make each authorable.
+### 5.1 Schema
+
+```ts
+interface Project {
+  // ...
+  worldMap?: WorldMapDef;           // NEW, minor schema revision
+}
+
+interface WorldMapDef {
+  image: AssetRef;                  // the painted map
+  nodes: WorldNodeDef[];
+  routes: WorldRouteDef[];
+  travelConditions?: Condition[];   // optional author gate (§6.2)
+}
+
+interface WorldNodeDef {
+  id: Id<'worldNode'>; name: string;
+  at: { u: number; v: number };     // 0..1 on the image
+  mapId: Id<'map'>;
+  anchorKey: Id<'placement'>;       // the travel point placement; arrival is beside it
+  discoverRegionId?: Id<'region'>;  // entering it discovers the node
+  startsDiscovered?: boolean;       // the home village
+  icon?: AssetRef;
+}
+
+interface WorldRouteDef {
+  id: Id<'worldRoute'>;
+  a: Id<'worldNode'>; b: Id<'worldNode'>;  // undirected
+  gameMinutes: number;              // travel time
+  cost?: { currencyId: Id<'currency'>; amount: number };
+}
+```
+
+**Lint:**
+- `anchorKey` must exist on `mapId` and carry `interactable`.
+- `discoverRegionId` must be on `mapId`.
+- A route's two ends must differ.
+- A node with no routes is flagged: it can be discovered but never traveled to.
+
+### 5.2 Discovery
+
+A node becomes discovered in any of these cases:
+- The player enters `discoverRegionId`.
+- The player interacts with its anchor.
+- `discover-location` runs.
+- It `startsDiscovered`.
+
+The runtime adds it to `SaveState.world.discovered`, raises `location-discovered`, and the HUD shows a toast.
+
+### 5.3 The screen
+
+- **Opened from the Map tab** (view mode), or by interacting with a travel point (travel mode).
+- **Shows:** the painted image, discovered nodes, and routes whose ends are both discovered.
+- **Travel mode:** hovering a node shows the trip's total time and price; clicking confirms.
+
+---
+
+## 6. Fast travel (17C)
+
+### 6.1 The trip
+
+1. **Path.** The cheapest path by `gameMinutes`, through discovered nodes only. This is Dijkstra over at most 256 nodes. Time and price are summed along the path.
+2. **Validate** (§6.2).
+3. **Pay** with Phase 8's `take-currency`.
+4. **Fade out.** Raise `travel-started`.
+5. **Skip time** with Phase 16's `skipTime`. At each game-hour boundary, raise `travel-hour-passed { from, to, hour }`.
+   - This is Phase 16's per-hour hook pattern applied to travel.
+   - A global trigger can gate an ambush with `chance` and run `interrupt-travel`.
+6. **Arrive.** Use F §6.5 teleport to the destination anchor, offset one hex along its facing. Persistent entities come along. Raise `travel-arrived`. Fade in.
+
+### 6.2 When travel is refused
+
+Each refusal shows a HUD message saying why:
+
+| Rule | Why |
+|---|---|
+| **In combat:** Phase 13's `in-combat` holds (a hostile has acquired the player, or they traded a hit within the linger) | Phase 13 §5 replaced the interim rule from Phase 14 §13 G1. Hard block, not authorable. |
+| Player inside an `interior` region | Travel points stand outside |
+| Destination not discovered, or no route | |
+| Not enough money | |
+| `worldMap.travelConditions` false (optional author gate, e.g. "not while escorting") | Evaluated through F's evaluator; `explain()` names the failing clause |
+
+### 6.3 Interruption
+
+```ts
+| { type: 'interrupt-travel'; to: { mapId: Id<'map'>; x: number; y: number; facing?: number } }
+```
+
+- Stops the skip **at that hour boundary**: Phase 16 §7.2's rule, for the same reason.
+- Teleports to `to` (an authored ambush clearing) instead of the destination.
+- Raises `travel-interrupted`.
+- The fare is not refunded.
+
+### 6.4 Scripted travel
+
+```ts
+| { type: 'fast-travel'; toNodeId: Id<'worldNode'>; free?: boolean }
+```
+
+- Skips the world-map screen and runs §6.1 from step 2. A cart driver's dialogue option or a ferry uses it.
+- `free` skips payment, for when the dialogue already took the money.
+- Phase 26's vehicles resolve through this action.
+
+---
+
+## 7. Vocabulary added by this phase
+
+The owner of a feature adds its vocabulary (Phase 12 §R). All use the `type` discriminant.
 
 | Kind | Added |
-| --- | --- |
-| Event | `proficiency-leveled { who: EntityMatch; proficiencyId?: Id<'proficiency'> }`; the new level is the event's number. With no id it matches any. |
-| Condition | `proficiency-level { who: EntityMatch; proficiencyId; comparator: Comparator; value: number }`: dialogue gates ("One-Handed 50"), trainer checks, quest stages. True when any matched entity compares true. |
-| Action | `train-proficiency { proficiencyId; exp?: number; levels?: number }`: the player only; exactly one of `exp` and `levels`. |
+|---|---|
+| Events | `portal-used { portalKey, fromMapId, toMapId }`, `location-discovered { nodeId }`, `travel-started { from, to }`, `travel-hour-passed { from, to, hour }`, `travel-interrupted`, `travel-arrived { nodeId }` |
+| Conditions | `location-discovered { nodeId }`, `in-interior { who: EntityMatch }` |
+| Actions | `discover-location { nodeId }`, `reveal-area { mapId, regionId? }`, `open-world-map { mode: 'view' \| 'travel' }`, `fast-travel { toNodeId, free? }`, `interrupt-travel { to }` |
+| **Doors (17D)** | Actions `open-door`, `close-door`, `lock-door`, `unlock-door` `{ target: EntityMatch }`. Events `door-opened`, `door-closed`, `door-unlocked`, `door-locked-tried` (subject: who tried). Condition `door-is { target: EntityMatch; open?: boolean; locked?: boolean }`. |
+
+Entering and leaving an interior raises **no new event.** Those are F's `region-entered` and `region-exited` on a region whose `interior` is set (law L6: one pipeline per concern). `in-combat` is owned by Phase 13 (`PHASE13_DESIGN.md` §5, §8).
 
 ---
 
-## 9. Save
+## 8. Schema changes
 
-As §4.2. The state lives in the player's persistent entity, so it crosses maps with the player and is written by every save kind in Phase 11. NPC levels are authored and never saved.
+All of these are minor, additive revisions (law L3), behind the E-gated hot file (L4).
 
----
-
-## 10. Validation and lint
-
-**Validator errors:**
-- More than 64 proficiencies, 8 rules on one proficiency, or 32 milestones on one proficiency.
-- `max` outside 1..1000.
-- A rule's `exp` ≤ 0, or `perHexes` ≤ 0.
-- A milestone level outside 1..`max`, or two milestones on the same level.
-- `proficiencyCurve.base` ≤ 0, or `growth` < 1.
-- `levelExp` values < 0.
-- More than 64 distinct tags used in rules and gates. They compile to bit masks (§12).
-- `train-proficiency` with both or neither of `exp` and `levels`.
-- A `proficiencies` level outside 0..`max`.
-- `proficiencyPoints` < 0, or `proficiencyPointCap` < 1.
-
-**Lint warnings:**
-- A `weaponTag` or `armorTag` that no equipment carries (except `unarmed` and `unarmored`).
-- A `school` that no skill uses.
-- A proficiency with no training rule. This is fine if it is trained by script; the note says so.
-- `allowProficiencyAllocation` is on but `proficiencyPoints` is 0.
+| Addition | Where | Reader-manifest entry |
+|---|---|---|
+| `RegionDef.interior` | `MapDef.regions` | `render` cutaway and tint; `runtime` travel refusal; area map |
+| `ComponentData.cutaway` | archetypes, placement overrides | `render` cutaway |
+| `ComponentData.portal` | archetypes, placement overrides | `runtime` portal system; editor lint |
+| `ComponentData.door`, `movement.opensDoors` | archetypes, placement overrides | `runtime` door overlay, movement, A\*, `castSegment`, interaction; animator; editor lint |
+| `Project.worldMap` | project | `runtime` discovery and travel; `player` world map screen |
+| `WorldMapDef.travelConditions?: Condition[]` | project | `runtime` travel |
+| Input role `'map'` | `InputActionDef.role` | `player` HUD |
+| Id brands `worldNode`, `worldRoute` | `schema` | — |
 
 ---
 
-## 11. Provider split
+## 9. Save changes
 
-| Runtime | Clients |
-| --- | --- |
-| Practice notes, levels, milestones, character EXP, stat contributions, conditions and events | The `panels` Character screen (Phase 11) reads the levels from the view; the HUD shows a toast on the presentation event `proficiency-leveled` |
-| The practice log for playtests (§13.2) | The editor's playtest bar shows it |
+```ts
+interface SaveState {
+  // ...F §5.10, Phase 11, Phase 16
+  world: {                          // NEW
+    discovered: Id<'worldNode'>[];
+    explored: Record<Id<'map'>, string>;  // RLE + base64 bitset
+  };
+}
+```
 
----
+A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save without `world` loads with nothing discovered except `startsDiscovered` nodes and nothing explored. No version bump.
 
-## 12. Resource budgets
-
-| System | Per tick | Memory | Allocation |
-| --- | --- | --- | --- |
-| Practice notes | O(matching rules) per note. Rules are indexed by practice kind, and tags are tested as bit masks, so a weapon hit costs a mask test per rule of that kind. | Rule table ≤ 64 × 8 entries | None |
-| Sprint | One subtraction and a compare per tick, player only | One number | None |
-| Level resolution | O(proficiencies) compare per tick, ≤ 64 | Two numbers per proficiency for the player | None |
-| Stat bag | Rebuilt only when the cache is invalidated: O(proficiencies with `perLevel`) | Preallocated bag of ≤ 64 contributions per entity that has levels | None per tick |
-| Rings | — | 16 evaded activations, 32 trained casts | None |
-
-The tick bench gains a variant with 64 proficiencies and a player in a 60-entity fight. The added cost must stay under 0.05 ms against F's 4 ms tick budget (F §9.1), and the zero-allocation gate covers every note path.
-
-**Lifetimes:** the rule table, masks, rings and the player's state belong to the session. Nothing is map-scoped.
+**Doors** need no new save block. A door's `open` and `lock.locked` are component state, saved like any placement override: in the map's delta, full state on the current map. The overlay is rebuilt from them on load.
 
 ---
 
-## 13. UI
+## 10. Runtime API and commands
 
-### 13.1 Editor (17B)
+| Command (enqueued by the client) | Effect |
+|---|---|
+| `travel(toNodeId)` | §6.1 from step 1 |
+| `openWorldMap(mode)` | Only raises a UI request. The runtime holds no screen state. |
 
-- **Proficiencies database,** beside Attributes, from F §8.6's generated forms:
-  - name, key, icon, group, max;
-  - training rules: practice picker, then the filter that practice takes. Tag pickers are filled from the tags the Equipment database uses; the school picker from the Skills database; damage types from Phase 7.
-  - per-level bonuses with their gate;
-  - milestones as level → action list.
-- **Progression settings:** the two `levelExp` numbers, the proficiency curve, the label. A small preview shows the EXP needed for levels 1, 10, 25, 50 and `max`.
-- **Archetype and placement inspector:** a `proficiencies` section listing every proficiency with a level field.
-
-### 13.2 Playtest (17B)
-
-A **practice log** in the playtest bar shows the last 20 notes ("One-Handed +2, sword hit on Bandit"), so an author can see why something trained or didn't while tuning. The playtest readout shows the current levels.
-
-### 13.3 Player (17B)
-
-- **Character screen** (Phase 11's `panels`): a tab named by `proficiencyLabel`, grouped by `group`, each row with icon, name, level and a progress bar to the next level. It ships in the interim skin until the v0.3 UI redesign.
-- **Level-up toast:** "One-Handed 35". When a milestone ran, its `show-message`, if any, follows.
-- **Character creation** (Phase 11): the optional proficiency step of §7.3.
-
-### 13.4 Editor additions for v2
-
-- Character creation settings gain the toggle, the points and the cap, beside the attribute allocation fields.
+| Read-only view | Contents |
+|---|---|
+| `view.world.discovered`, `view.world.routesFrom(nodeId)`, `view.world.quote(from, to)` | For the world map screen: path, minutes, price, and refusal reason |
+| `view.explored(mapId)` | For the area map |
+| `view.interiorOf(entity)` | The interior region the entity stands in, or null; read by the renderer each frame |
 
 ---
 
-## 14. Emberfall
+## 11. Editor
 
-A test set covering every practice, authored on the fixture project:
-
-| Proficiency | Trains on | Per level |
-| --- | --- | --- |
-| One-Handed | `weapon-hit`, tag `sword` | +0.5 `physDamage` while a `sword` is wielded |
-| Unarmed | `weapon-hit`, tag `unarmed` | +0.5 `physDamage` while unarmed |
-| Heavy Armor / Light Armor | `armor-hit`, tags `heavy` / `light` | +0.3 `physDef` × share |
-| Block | `block` | +0.002 `blockReduction` (Phase 6's cap of 0.85 still applies) |
-| Evasion | `evade` | +0.01 `moveSpeed` |
-| Athletics | `sprint`, 1 exp per 5 hexes | +0.5 `maxStamina` |
-| Destruction | `skill-use`, school `fire`; milestone 10 → `learn-skill` Firebolt | +0.5 `spellPower` |
-| Restoration | `skill-use`, school `restoration` | +0.5 `maxMana` |
-| Fire Resistance | `skill-taken`, damage type `fire` | +0.5 fire resist |
-| Lockpicking | none; `train-proficiency` from the chest trigger | none |
-
-- **Tagging:** the fixture's equipment is tagged `sword`, `heavy` and `light`.
-- **NPC levels:** the bandit captain gets fixed levels of One-Handed 30 and Heavy Armor 20, to test NPC bonuses.
-- **Character EXP:** `levelExp` stays at defaults (1, 1), so both feeds are exercised.
-- **Creation:** `allowProficiencyAllocation` on, 10 points, cap 5.
-- **Dual-wield:** a test loadout holds a `sword` in the main hand and an `axe` in the off hand. The fixture adds an Axe proficiency (`weapon-hit`, tag `axe`, +0.5 `physDamage` while an `axe` is wielded).
-- These numbers exist to test, not to balance.
+- **Region panel:**
+  - An **Interior** toggle.
+  - When on, the auto front shell is highlighted live on the canvas.
+  - Alt-click adds a cell to the shell; Shift-click keeps a cell.
+  - A **Preview cutaway** button fades it in the editor viewport.
+- **Link portal tool:**
+  - Place end A, pick the target map from a dropdown, and the canvas switches to it. Place end B.
+  - Both placements are created in one undoable command, pointing at each other.
+  - Deleting one end offers to delete the other.
+- **Roof tool:** select prop placements, then **Cut away with region…**.
+- **Door tool:** place a Door preset on a doorway cell. The panel sets open or closed, what it blocks, the lock, its key (an item picker) and the factions with access. The playtest overlay tints closed doors and shows who may open the one under the cursor.
+- **World Map database editor:**
+  - Upload the image, then drag nodes onto it.
+  - Draw routes between nodes, and set each route's minutes and price.
+  - Pick the anchor by jumping to the map and clicking a placement.
+  - Database editors use Save and Cancel (F §8.7).
+- **Area map preview:** a panel showing the generated area map, so authors see what players will see.
 
 ---
 
-## 15. Build order
+## 12. Budgets
 
-| Chunk | Contents | Seam |
-| --- | --- | --- |
-| **17A Runtime** | Schema; the compiled rule table; the six practice notes and their hooks in Phase 7's hit application, F's contact and movement, and Phase 10's effect application; the shared apply step (§18); armor share; the `progression` slot; the curve, milestones and character EXP through Phase 9; the `proficiencies` contribution bag and its gates; per-weapon damage in `buildAttackHits()`; starting milestones at new-game begin; the vocabulary; save; reader-manifest rows; headless tests. | Complete and testable headless: an Emberfall replay trains, levels, unlocks and saves. |
-| **17B Authoring and presentation** | The Proficiencies database and the archetype section; progression settings with the curve preview; the creation-settings fields and the creation step (§7.3); the practice log; the Character screen tab; the toast; lint; Emberfall's set; UI tests. | Builds on 17A only. |
-
-Each chunk passes F §9.6's gates.
-
----
-
-## 16. Testing
-
-### 16.1 ★ Signature tests
-
-1. **★ Real use only** (17A). In a scripted Emberfall replay:
-   - Sword hits on a hostile train One-Handed. Hits on a neutral dummy, an immune target or an incapacitated bandit train nothing.
-   - A dodge that a hostile swing passes through trains Evasion once. Dodging in empty space, or a scripted jump through the same swing, trains nothing.
-   - A heal at full health, or any heal out of combat, trains nothing; a heal that restores health in combat trains Restoration once per cast, however many allies it reaches.
-   - Pushing against a wall while sprinting trains nothing.
-2. **★ Armor by share** (17A). Hit while wearing a heavy chest with `physDef` 30 and light boots with `physDef` 10, with both rules at `exp` 4: Heavy Armor gains exactly 3 and Light Armor exactly 1. Unequip everything: `unarmored` gains 4. The same shares scale the armor bonuses.
-3. **★ Both feed the level** (17A). With `levelExp` (1, 1), a proficiency reaching level 12 awards 12 character EXP through Phase 9's function and can trigger `level-up`. With `fromKills: 0`, a kill awards none; with `fromProficiency: 0`, a proficiency level-up awards none.
-4. **★ Levels change play and unlock** (17A). Destruction reaching 10 runs `learn-skill` Firebolt exactly once and raises `proficiency-leveled` with 10. Swapping a sword for an axe removes the One-Handed bonus from derived `physDamage` at once. Everything survives save and load: levels, EXP, sprint carry, no milestone run twice.
-
-### 16.2 Behavior tests
-
-- One test per row of §5.3 and per filter, including the off-hand instance, `unarmed`, and `skill-taken` with school only, damage type only, both, and neither.
-- Curve values against §6.1; several levels in one tick resolve in order; EXP at `max` is discarded.
-- **Starting milestones:** a new game whose archetype starts Destruction at 15 runs the level-10 milestone once at begin, with no `proficiency-leveled` and no character EXP. Loading that save does not run it again. `train-proficiency { levels: 3 }` crossing two milestones fires both, in order.
-- **Creation:** spending 10 points with cap 5 adds to the archetype's levels, refuses a sixth point in one proficiency, never exceeds `max`, and the result reaches `proficiencyState`. A level bought past a milestone unlocks it at begin.
-- **Per-weapon damage:** sword in the main hand and axe in the off hand, with One-Handed 20 and Axe 0. The sword's hit carries the One-Handed bonus; the axe's hit and the sword's `bonusDamage` hit carry none; derived `physDamage` excludes it. With a sword in each hand, both hits carry it.
-- NPC fixed levels give bonuses and never change.
-- Load rules of §4.2: removed id, added proficiency, lowered `max`, missing block.
-- Damage over time trains nothing; a `skill-taken` rule trains on the hit that applied a damaging status.
-- One validation test per error in §10, and one lint test per warning.
-
-### 16.3 Determinism, isolation, budgets
-
-- The Emberfall replay with training produces identical state on every run (F's replay gate).
-- `proficiencies.ts` lives in `runtime` and imports no client package.
-- The bench variant and the zero-allocation gate (§12).
-
-### 16.4 Reader manifest
-
-| Field | Reader | Test id |
-| --- | --- | --- |
-| `ProficiencyDef.key name max` | `runtime/proficiencies` | `17A.proficiency.levels` |
-| `ProficiencyDef.description icon group` | `panels/character` | `17B.panel.proficiencies` |
-| `ProficiencyDef.training` (each variant and filter) | `runtime/proficiencies` | `17A.practice.<kind>` |
-| `ProficiencyDef.perLevel` (and both gates) | `runtime/stats` | `17A.proficiency.bonuses` |
-| `ProficiencyDef.milestones` | `runtime/proficiencies` | `17A.proficiency.milestones` |
-| `ComponentData.proficiencies.levels` | `runtime/proficiencies`, `runtime/stats` | `17A.proficiency.start-levels` |
-| `ProgressionRules.levelExp` | `runtime/progression` | `17A.progression.level-exp` |
-| `ProgressionRules.proficiencyCurve` | `runtime/proficiencies` | `17A.proficiency.curve` |
-| `ProgressionRules.proficiencyLabel` | `panels/character` | `17B.panel.label` |
-| `CharacterCreationRules.allowProficiencyAllocation proficiencyPoints proficiencyPointCap` | `panels/character-creation`, `runtime/proficiencies` (begin) | `17B.creation.proficiencies` |
-| Phase 10 `ActiveSkillDef.school` | `runtime/proficiencies` (and Phase 10's own reader, §18) | `17A.practice.skill-use` |
-
-### 16.5 Non-regression
-
-Every earlier test passes unchanged. The only behavior change outside this phase's code is the shared hit-application step (§18), which is a refactor: Phase 7's and Phase 10's hit tests must pass untouched across it.
+| Budget | Target | Measured by |
+|---|---|---|
+| Map switch (unload + load), 128 × 128, 500 placements | 100 ms or less, so it hides inside the 0.3 s fade | Node bench and browser bench, production build |
+| Cutaway transition | 0 bytes allocated; vertex-range writes only | Allocation bench (F §9.4) |
+| Area map reveal update | 1 ms or less per update (dirty-cell redraw) | Browser bench |
+| Fast-travel quote (256 nodes, 1,024 routes) | 1 ms or less | Node bench |
+| Front shell computation | Per map edit only; never in the frame loop | Code review |
+| Doors | At most 256 per map; overlay 1 byte per cell; open and close O(1); A\* reads one byte per neighbor, plus an access check only at closed doors; `castSegment` one byte per cell walked | Node bench: F's tick bench with 64 doors toggling |
 
 ---
 
-## 17. Decisions locked
+## 13. Tests
 
-- Proficiencies are authored per game; the engine ships none and has no weapon or armor taxonomy.
-- The engine word is "proficiency", because Phase 10 owns "skill". Players see `proficiencyLabel`, "Skills" by default.
-- Six measured practices (`weapon-hit`, `armor-hit`, `block`, `evade`, `sprint`, `skill-use`, plus `skill-taken` on the defender's side), and `train-proficiency` for everything else.
-- Only the player trains. NPCs may have fixed authored levels, which give them bonuses.
-- Real use only, defined once (§5.2): hostile and standing counterparts, effects that did something, support magic only in combat. No rate cap.
-- Evasion means a hostile swing passed through dodge i-frames, once per activation.
-- Armor trains, and armor bonuses scale, by each tag's share of worn armor, weighted by `physDef`.
-- One project-wide proficiency curve. Level-ups resolve once per tick in a `progression` slot after Phase 16's `combat` slot.
-- Kills and proficiencies both feed the character level through Phase 9's one function: `expReward × fromKills` and `level × fromProficiency`.
-- Each level adds a contribution × level, optionally gated by weapon tag or scaled by armor share. A weapon-gated `physDamage` bonus lands only on that weapon's hits; the rest of a weapon-gated contribution is entity-wide.
-- Milestones fire on reaching a level in play, and once at new-game begin for starting levels, without events or character EXP.
-- Character creation can let players buy starting levels, reusing Phase 11's allocation step.
-- No decay; no engine limits on trainers or books.
-- Perk trees are a separate phase, 20.19. Nothing is reserved for them.
+**Interiors**
+- The front shell of a 3 × 4 room with 1-thick walls is exactly the SE and SW wall cells. With `shellDepth: 2` it includes the second row. `keepCells` and `cutawayCells` apply.
+- Entering the region fades the shell to 0.25 and the bound roof to 0. Exiting restores both. Two adjacent interiors cross-fade without any frame at full opacity on both.
+- At night tint, a floor cell renders with the interior tint and the street cell beside the doorway with the world tint (render snapshot).
+- An enemy outside cannot see the player inside through a wall cell; it can through the doorway (headless `castSegment`).
 
-## 18. Amendments this requires elsewhere
+**Portals**
+- Touch portal: arrive beside the far end and do not bounce back. Leaving and re-entering the radius fires it again.
+- Two-way lint catches an unmatched end; a `oneWay` end needs no return.
+- The player's effects and cooldowns survive the switch. A map's removed placements stay removed after a round trip.
+- Map switch on the bench map meets 100 ms (bench, recorded, not tuned).
 
-**Applied in this change** (design documents only):
+**Doors and locks**
+- **★ The smith's door.**
+  - A closed house door blocks walking, sight and arrows.
+  - At 20:00 the smith (a member of the door's faction) walks home through it, opening it on arrival, and it closes behind him after `closeAfterMs`.
+  - The player without the key sees "Locked.", and `door-locked-tried` fires; with the key, it unlocks and opens.
+  - Save and load keep open and locked.
+  - Replays are identical.
+- **Portcullis.** A portcullis closed to movement only stops a walker and lets an arrow and a line of sight through.
+- **Crowds.** Crowd lanes and routes never cross a door cell.
+- **No crushing.** A door does not close while an entity stands in its cell.
+- **Access.** A monster with `opensDoors` off paths around a closed door; a locked door without access is a wall to A\*.
+- **Locked portals.** A locked portal door refuses use until unlocked.
+- **Allocation.** Opening and closing allocate nothing.
 
-| Document | Section | Was | Now |
-| --- | --- | --- | --- |
-| Phase 9 | §7.1 | `mode: 'general' \| 'tea'`, "reserved now so no future migration is needed" | `mode` is removed; nothing would read it before Phase 17. Phase 17 adds `levelExp`, `proficiencyCurve` and `proficiencyLabel` (additive). |
-| Phase 9 | §7.2 heading | "TEA — confirmed out of scope" | Points to `PHASE17_DESIGN.md`; the six triggers are answered there (§0.2, §5.3). |
-| Phase 7 | R.5 (v2) | "On contact, `buildAttackHits()` adds the off-hand weapon's instance" | Each instance also carries the weapon-gated proficiency `physDamage` for the tags its weapon carries (Phase 17 §7.1). |
-| Phase 11 | §8 (v2) | `gender → preset → name → [attributes] → begin` | An optional `[proficiencies]` step after attributes, with `allowProficiencyAllocation`, `proficiencyPoints` and `proficiencyPointCap`; begin runs starting milestones (Phase 17 §7.2, §7.3). |
-| `ROADMAP_GAP.md` | Phase 17 section; G6; Closed | — | v1: this phase's questions and the unplaced perk-tree phase. v2: P17-Q1 to Q4 closed with D211. |
-| `DECISIONS_LOG.md` | D210, D211 | — | E's answers of 6 Dec. |
-| `PROGRESS.md`, `README.md` | Status row; folder index | — | This design. |
+**Area map**
+- Revealing at the player position sets exactly the cells within `revealRadius`. The bitset round-trips through RLE + base64.
+- Interior cells stay hidden from outside and reveal from inside.
+- `reveal-area` with a region reveals only that region.
 
-**Outstanding**, to apply when the code lands or the phase is reconciled:
+**World map and travel**
+- Region entry discovers a node once and raises `location-discovered` once.
+- The quote picks the cheapest path by minutes through discovered nodes only; an undiscovered middle node blocks the path.
+- Travel refusals: in combat, inside an interior, too poor, undiscovered, failing `travelConditions`. Each gives its own reason.
+- An 8-hour trip expires a 2-hour effect and moves no entity during the skip (Phase 16's `skipTime`).
+- `chance` 1.0 on `travel-hour-passed` with `interrupt-travel` stops at hour 1, lands at the ambush point, and keeps the fare taken.
+- `fast-travel { free: true }` takes no money.
 
-| Document | Amendment | When |
-| --- | --- | --- |
-| Phase 7 R.3 and Phase 10 §5.2 (the `damage` effect) | **One hit-application step.** Phase 10's damage effect applies through Phase 7's apply step (final damage, stamina cost, guard break, `entity-damaged`), with the hit's source: a weapon instance, a skill, or other. L6. Phase 17's practice notes sit in that step. | At Phase 10's build; Phase 17A depends on it |
-| Phase 10 §5.1 | `school` needs a reader in Phase 10's own build, or the reader manifest fails. Proposed: the Skill Database groups and filters by school. | At Phase 10's build |
-| Phase 10 | A projectile fired by a weapon attack, if Phase 10 or a later phase adds bows, carries that weapon as its hit's source. | When ranged weapons are designed |
-| Phase 6 §6 | `DerivationInputs` gains `proficiencies?: StatContribution[]`, without weapon-gated `physDamage`, which goes per hit (§7.1). The stat cache is also invalidated by a proficiency level-up. | With 17A |
-| Phase 7 | Where Phase 7's panels show a weapon's damage, they count that weapon's proficiency bonus. | With 17B |
-| Phase 9 R.4 | Kill EXP is multiplied by `levelExp.fromKills`; the award function is shared with Phase 17. | With 17A |
-| Phase 11 R.8 | The Character screen gains the proficiency tab. The persistent entity carries `proficiencyState`. | With 17B |
-| F §5.4 | The `progression` slot after Phase 16's `combat` slot. | With 17A |
-| F §9.2 | Caps: 64 proficiencies, 8 rules and 32 milestones each, 64 filter tags. | With 17A |
-| `ROADMAP_v0.md` | Nothing. It is frozen. | — |
+**Laws**
+- Playtesting travel, portals, and exploration leaves the project byte-identical (L7).
+- Replay determinism holds across a portal switch and a fast-travel interruption (L5).
 
-## 19. Questions
+---
 
-All of v1's questions are answered (D211, §0.1).
+## 14. Open questions (with leans)
 
-| # | Question | Answer |
-| --- | --- | --- |
-| Q1 | Choose starting proficiencies at character creation? | **Yes,** reusing Phase 11's allocation step (§7.3). |
-| Q2 | Decay from disuse? | **No.** |
-| Q3 | Engine limits on trainers and skill books? | **No;** authored with variables. |
-| Q4 | Per-weapon bonuses when dual-wielding? | **Yes, for damage:** a weapon-gated `physDamage` bonus lands only on that weapon's hits (§7.1). |
+| # | Question | Lean |
+|---|---|---|
+| Q1 | Doors that open and close | **Answered by E (D230): lockable doors, in this phase** (§2.6). The v1 worry, colliders and sight blockers on entities, does not apply: a closed door is a per-cell overlay that F's existing readers check. Closes gap G5. |
+| Q2 | Should a terrain author be able to override its area map color? | **Answered by D205:** `SurfaceTexture.mapColor` exists from v6 of the foundation spec, and defaults to the texture's average color. Per-hex terrains still use the baked average. |
+| Q3 | Fast travel from anywhere outdoors (Skyrim style), as a project setting? | **No.** It conflicts with "only from travel points". Revisit if a game asks for it. |
+| Q4 | Companions and mounts on fast travel | They are `persistent`, so they come along automatically when Phases 22 and 26 land. Nothing to decide now. |
 
-Nothing outstanding for E in this document.
+---
+
+## 15. Amendments elsewhere
+
+| Document | Amendment |
+|---|---|
+| Roadmap v0 / LoreEngine roadmap | Phase 17 is three chunks (17A, 17B, 17C). Roadmap v0's old 15A is in F §6.5. Effort is High. Overworld-vs-interior tagging is `RegionDef.interior`, not a `TileMap` flag. |
+| Phase 11 v2 | The menu gains a Map tab (area map and world map). The save gains `world` (§9). |
+| Phase 15 v2 | Quest markers appear on the area map through its read-only view. |
+| Phase 16 v2 §9 A7 | Fast travel uses `skipTime` with its own `travel-hour-passed` events and `interrupt-travel`, mirroring rest. |
+| Phase 13 | Replaces the travel combat block, along with rest's. **Done in Phase 13 v1 (3 Dec 2026):** both read `in-combat`. |
+| Phase 26 | Vehicles resolve trips through `fast-travel`. |
+| Phase 27 | Weather is masked off `interior` regions. |
+| F §7.4, §7.5, §7.6, §7.12 (17D) | Movement and collision block edges into doors closed to movement; A\* passes such a door only for a requester that may open it, and the path follower opens it; `castSegment` treats doors closed to sight or projectiles as walls; the animator plays a door's state clips. `movement.opensDoors` joins the movement component. This phase also adds its own map-switch bench. |
+| Phase 8 | Keys are ordinary items, read by doors through the inventory. |
+| Phase 20 | The engine cue `door-locked`; opening and closing sounds come from clip cues. |
+| Phase 21 §8, Phase 25 §6.3, §7 | Crowd lanes, spokes and commute routes treat door cells as blocked. |
+| Phase 22 | Party members count as carrying the protagonist's keys. |
+| Phase 23 §9.4 | Lockpicking is authored through `door-locked-tried` and `unlock-door`. |

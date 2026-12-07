@@ -87,7 +87,7 @@ export type System = (sim: Sim) => void;
  * UI-driven changes to the game (spec 5.3). The client enqueues; the
  * runtime applies them at step 1 of the next tick, in enqueue order. The
  * foundation ships the channel and one test-only command; each later phase
- * adds its own (Phase 7 `equip`, Phase 8 `use-item`, Phase 13 `dialogue-choose`).
+ * adds its own (Phase 7 `equip`, Phase 8 `use-item`, Phase 14 `dialogue-choose`).
  */
 export type RuntimeCommand = { type: 'test-actions'; actions: Action[] };
 

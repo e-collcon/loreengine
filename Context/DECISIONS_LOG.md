@@ -588,3 +588,43 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **What stays in F:** stepped mode and the `turns` duration. F is built, and the editor's pause-and-step uses stepped mode.
   - **G1, renumbering:** last, once everything else is clean.
   - *(`PHASE15_DESIGN.md` v2; `ROADMAP.md` v2.5; `ROADMAP_GAP.md` v21)*
+
+## Renumbering (7 Dec 2026)
+
+- **D231 — Every phase is a whole number in build order (gap G1, F Q10).** E, 7 Dec 2026: "rename every phase as Phase + integer sequentially from Phase 1 to Phase n. This include future phases covered in Stage 2 and beyond as far as we define it." E's two calls:
+  - **Build order.** A phase's number is its place in the build order, so Combat Encounters (built before Dialogue, D209) is 13.
+  - **History kept as written.** Decision-log entries D1–D230, revision-history rows, quotes, `ROADMAP_v0.md` and the frozen `_v0` copies keep the old numbers; `ROADMAP.md` §6 maps them.
+  - **The map** (new ← before D231):
+
+    | New | Phase | Before |
+    | --- | --- | --- |
+    | 1–12 | Foundation … Gameplay Constants, Variables & Flags | 1–12 |
+    | 13 | Combat Encounters & Non-Lethal Defeat | 16 |
+    | 14 | Dialogue, Shops & World Interaction | 13 |
+    | 15 | Quests & Journal | 13.5 |
+    | 16 | World Clock, Calendar & Rest | 14 |
+    | 17 | World Map, Interiors & Fast Travel | 15 |
+    | 18 | Proficiencies (TEA) | 17 |
+    | 19 | Faction Relations, Standing & Friendly Fire | 18 |
+    | 20 | Audio | 19 |
+    | 21 | NPC Schedules & Crowds | 20 |
+    | 22 | Companions & Followers | 20.5 |
+    | 23 | Crime & Bounty | 20.18 |
+    | 24 | Perk Trees | 20.19 |
+    | 25 | Crowd Scripting | 20.20 |
+    | 26–29 | Traversal, Weather, Economy & Trade, NPC Crime & Gang Wars | 21–24 |
+    | 30–36 | Localization … Mobile & Touch | 25–31 (Roadmap v0: 24–30) |
+
+  - **Phase 5.5** dissolved into the foundation and has no number; `PHASE5.5_DESIGN.md` stays as history.
+  - **What changed:**
+    - File names, with the `_v0` copies following their phase.
+    - Every live phase reference in the design documents, `ROADMAP.md`, `ROADMAP_GAP.md`, `README.md`, F's forward references, `V0.2_PLAN.md` and `ART_CONTRACT.md`.
+    - Chunk names (16A → 13A), question ids (P16-Q6 → P13-Q6) and reader-manifest test ids.
+    - Six code comments.
+  - **What did not:**
+    - History, as above.
+    - F §11, which records 16 Nov 2026.
+    - Sentences that name Roadmap v0's numbers on purpose ("Roadmap v0's Phase 17 is TEA").
+    - `PROGRESS.md`'s status rows, which are a log.
+  - **Numbers follow the build order from now on:** a phase added or moved renumbers the ones after it in its own change (`ROADMAP.md`, "How to keep it current").
+  - *(`ROADMAP.md` v3.0; `ROADMAP_GAP.md` v22; G1 closed)*

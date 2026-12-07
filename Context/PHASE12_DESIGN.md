@@ -1,8 +1,8 @@
 # Phase 12 — Gameplay Constants, Variables & Flags · Technical Design (v9)
 
-**Status:** **v9 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE12_DESIGN_v0.md`.** · **v8 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **v7 — time events and conditions, plus the general `chance` condition, added from Phase 14 §9 A3 (§6.4b). v6 — all four gaps closed; three of them moved to Phase 5.5 v2 where they belong. v5 — the EVENT BUS and `Trigger.given` added (§6.4–6.6), completing Event/Condition/Action; v4 — `conversation` scope; v3 — the `ConditionEvaluator` (§8.3) and `has-item` (§6.2b) folded in; all five open questions answered (§11)**
+**Status:** **v9 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE12_DESIGN_v0.md`.** · **v8 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **v7 — time events and conditions, plus the general `chance` condition, added from Phase 16 §9 A3 (§6.4b). v6 — all four gaps closed; three of them moved to Phase 5.5 v2 where they belong. v5 — the EVENT BUS and `Trigger.given` added (§6.4–6.6), completing Event/Condition/Action; v4 — `conversation` scope; v3 — the `ConditionEvaluator` (§8.3) and `has-item` (§6.2b) folded in; all five open questions answered (§11)**
 **Depends on:** Foundation Phases 1–5 (F: variables, bus, triggers, evaluator, executor), Phase 10 v6 (the formula graph), Phase 11 v2 (save scoping)
-**Blocks:** Phase 13 (dialogue gating, shop conditions), Phase 14 (time conditions), Phase 15 (discovery gating)
+**Blocks:** Phase 14 (dialogue gating, shop conditions), Phase 16 (time conditions), Phase 17 (discovery gating)
 **Stage:** Stage 1 · **Effort:** High · **Chunks:** one
 
 ---
@@ -24,9 +24,9 @@
 | tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
 | `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
 | entity `UUID`s of placed things | a placement `key` (F §4.5) |
-| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 14's skipped time |
+| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 16's skipped time |
 | Phase 5.5 | F Phase 1 and Phase 2 |
-| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 14 |
+| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 16 |
 | square and hex-iso maps | hex-iso only in this branch (F Q16) |
 
 **v8 revision:** reconciled with the Foundation Rewrite. Most of this phase's machinery moved into F Phase 2, because the foundation's rule is that anything a later phase would otherwise restructure belongs there. Phase 12 becomes the **authoring and inspection layer** over a state model that already runs.
@@ -36,7 +36,7 @@
 | v7 section | Now in F |
 |---|---|
 | §4 `ProjectVariable` (with `id`, `key`, `name`, `type`, `initial`, `scope`, `readonly`, `description`, `category`) | F `VariableDef`, adopted from this design field for field (F §4.5) |
-| §4.2 scopes `save`, `session`, `global` (reserved, treated as `save` with a one-time log) | F §5.7. `conversation` is added by Phase 13. |
+| §4.2 scopes `save`, `session`, `global` (reserved, treated as `save` with a one-time log) | F §5.7. `conversation` is added by Phase 14. |
 | §5 `VariableStore` | F §5.7, including readonly and type-mismatch rejection |
 | §6.1 `set-variable` with `VariableOp` (`set`, `add`, `toggle`, `set-from`) | F's action vocabulary |
 | §6.2 `variable` condition (`variableId`, `comparator`, `value`) | F's condition vocabulary |
@@ -53,7 +53,7 @@
 - The **usage view**, scanning the whole project including dialogue trees, cached and invalidated on edit.
 - **Delete protection** naming counts, and the **runaway-counter warning**.
 - The playtest **watch panel**.
-- **`explain()`**, added to F's evaluator: an additive method that Phase 13 uses for locked dialogue choices.
+- **`explain()`**, added to F's evaluator: an additive method that Phase 14 uses for locked dialogue choices.
 - **Constants in formula graphs**: the `variable` node, on Phase 10's graph.
 - **Faction favor sugar**: creating a faction auto-creates `favor_<factionId>`.
 - The **`fire-event`** action and the **`custom`** event.
@@ -70,8 +70,8 @@ v7 listed every event and several conditions here. Under F, each entry is added 
 | `skill-learned`, `skill-cast` | Phase 10 |
 | `level-up` | Phase 9 |
 | `game-started`, `save-loaded` | Phase 11 |
-| `dialogue-*`, `shop-transaction`, `faction-changed` | Phase 13 |
-| time events and time conditions, `elapsed-time-reached` | Phase 14 |
+| `dialogue-*`, `shop-transaction`, `faction-changed` | Phase 14 |
+| time events and time conditions, `elapsed-time-reached` | Phase 16 |
 | `map-loaded`, `map-unloaded`, `region-entered`, `region-exited`, `interacted`, `entity-died`, `entity-spawned`, `variable-changed`, `timer-fired` | F |
 | `custom` | Phase 12 |
 
@@ -193,9 +193,9 @@ Give LoreBrix a complete **Event / Condition / Action** model: authored constant
 ## 3. Non-goals
 
 - **A scripting language.** §1.3. Named constants in formula graphs plus variable actions and conditions are the sanctioned power.
-- **Quests.** Built on top of this, and now owned: **Phase 13.5**. It needs a quest database, a runtime tracker, a journal screen, and save state — a phase, not a field. Phase 12 supplies the conditions its objectives are written in.
-- **Dialogue gating UI.** Phase 13. Phase 12 supplies the condition type; Phase 13 puts it on dialogue branches.
-- **Time-based conditions.** Phase 14 adds them to the same vocabulary once a clock exists.
+- **Quests.** Built on top of this, and now owned: **Phase 15**. It needs a quest database, a runtime tracker, a journal screen, and save state — a phase, not a field. Phase 12 supplies the conditions its objectives are written in.
+- **Dialogue gating UI.** Phase 14. Phase 12 supplies the condition type; Phase 14 puts it on dialogue branches.
+- **Time-based conditions.** Phase 16 adds them to the same vocabulary once a clock exists.
 - **Global/cross-save variables** (a "you have beaten this game before" flag surviving a new playthrough). Deliberately omitted — see §11 Q3.
 
 ---
@@ -234,7 +234,7 @@ Keys are `[a-z0-9_]+`, unique per project, validated on entry.
 
 - **`save`** — persists into `SaveState.variables` (Phase 11 §6). Story flags, counters, quest state.
 - **`session`** — resets to `initial` on load. Puzzle state within a room, a temporary "the guard is alerted" flag. Keeps the save file free of state nobody needs preserved.
-- **`conversation`** — resets when a conversation ends by any route: a choice with `next: null`, a node chain running out, the player closing the window, or an interruption. *"Has he already mentioned the war in this conversation?"* — state that should vanish when you walk away. Owned by Phase 13's `DialogueRunner`, which fires the reset from its single `end()` exit point. **Never serialized**, since a save taken mid-conversation is not a supported state.
+- **`conversation`** — resets when a conversation ends by any route: a choice with `next: null`, a node chain running out, the player closing the window, or an interruption. *"Has he already mentioned the war in this conversation?"* — state that should vanish when you walk away. Owned by Phase 14's `DialogueRunner`, which fires the reset from its single `end()` exit point. **Never serialized**, since a save taken mid-conversation is not a supported state.
 - **`global`** — **RESERVED, Stage 2.** Survives across every playthrough of a project: *"you have beaten this before,"* *"you unlocked the third class."* A global properly belongs to a player **account**, not a save, so implementing it against local storage now means implementing it twice. The enum value exists from day one because adding it later would migrate every save — the same trick as Phase 9's `mode: 'general' | 'tea'` toggle and Phase 11's `projectVersionId`.
 
   **In Stage 1 the editor does not offer `global`**, and a project that somehow contains one treats it as `save`-scoped with a one-time log. Nothing silently misbehaves.
@@ -276,7 +276,7 @@ type SetResult =
 
 **Unknown keys never throw.** A dangling reference to a deleted variable returns the type's zero value and logs once. A game that crashes because a creator deleted a flag is worse than one where a door quietly stays shut — and §9's usage view makes the dangling reference findable.
 
-`onChange` exists because Phase 13's dialogue and Phase 15's discovery both need to react to a variable changing without polling.
+`onChange` exists because Phase 14's dialogue and Phase 17's discovery both need to react to a variable changing without polling.
 
 ---
 
@@ -316,13 +316,13 @@ One variant covers every case. `met_annwen == true` is a flag check; `keys_held 
 
 ### 6.2b `has-item` lands here too
 
-Phase 8 noted that a "player has item X" condition would arrive "with Phase 13's door and dialogue work." It belongs **here** instead, for the same reason `variable` does: Phase 12 owns the `Condition` vocabulary and the evaluator that reads it. Phase 13 is a *consumer* of conditions, not their author.
+Phase 8 noted that a "player has item X" condition would arrive "with Phase 13's door and dialogue work." It belongs **here** instead, for the same reason `variable` does: Phase 12 owns the `Condition` vocabulary and the evaluator that reads it. Phase 14 is a *consumer* of conditions, not their author.
 
 ```ts
 | { type: 'has-item'; itemDefId: UUID; quantity: number }   // quantity defaults to 1
 ```
 
-Evaluated against `SaveState.character.inventory` (Phase 11). It is what makes a locked door work — *"the iron key opens this"* — without a script, and Phase 13's dialogue gating gets it for free rather than inventing a parallel check.
+Evaluated against `SaveState.character.inventory` (Phase 11). It is what makes a locked door work — *"the iron key opens this"* — without a script, and Phase 14's dialogue gating gets it for free rather than inventing a parallel check.
 
 > ⚠ **Superseded — the bus is F's; each event is owned by its emitter, and names follow §R.4.**
 
@@ -346,7 +346,7 @@ type GameEvent =
   | { kind: 'entity-spawned';     match: EntityMatch }
   | { kind: 'faction-changed';    match: EntityMatch }
 
-  // ── DIALOGUE (Phase 13) ─────────────────────────────────
+  // ── DIALOGUE (Phase 14) ─────────────────────────────────
   | { kind: 'dialogue-choice-taken'; treeId: UUID; nodeId: string; choiceId: string }
   | { kind: 'dialogue-node-reached'; treeId: UUID; nodeId: string }
   | { kind: 'dialogue-ended';        treeId: UUID }
@@ -370,7 +370,7 @@ type GameEvent =
   | { kind: 'save-loaded' }
   | { kind: 'play-time-elapsed'; ms: number }   // fires once, at N ms of elapsed play
 
-  // ── TIME (Phase 14) ─────────────────────────────────────
+  // ── TIME (Phase 16) ─────────────────────────────────────
   | { kind: 'game-hour-changed' }
   | { kind: 'game-day-changed' }
   | { kind: 'game-month-changed' }
@@ -406,8 +406,8 @@ Without matching by tag, *"kill 25 Morthal vampires"* needs 25 hand-placed hooks
 ```ts
 // TriggerAction — additional variants
 | { type: 'fire-event'; name: string }
-| { type: 'advance-time'; gameMinutes: number }   // Phase 14 rest and Phase 15 travel
-| { type: 'interrupt-rest' }                      // Phase 14 §7.2
+| { type: 'advance-time'; gameMinutes: number }   // Phase 16 rest and Phase 17 travel
+| { type: 'interrupt-rest' }                      // Phase 16 §7.2
 ```
 
 **The bus itself:**
@@ -421,14 +421,14 @@ class EventBus {
 
 **Emission is synchronous and reentrant-safe.** An action that fires an event whose trigger fires another action must not recurse forever. The bus queues events raised *during* dispatch and drains them after the current dispatch completes, with a depth cap (default 32) that logs and stops rather than freezing the tab. A creator can build an infinite loop; it should cost them a warning, not the browser.
 
-> ⚠ **Superseded — time entries are Phase 14's; `chance` is F's (§R.3).**
+> ⚠ **Superseded — time entries are Phase 16's; `chance` is F's (§R.3).**
 
 ### 6.4b Time conditions, and the general `chance` gate
 
-Phase 14 amendment A3. Its two motivating examples need one of each kind, which is why both exist: *"only on Mondays"* is a condition; *"every 21st"* is an event.
+Phase 16 amendment A3. Its two motivating examples need one of each kind, which is why both exist: *"only on Mondays"* is a condition; *"every 21st"* is an event.
 
 ```ts
-// Condition — time variants (Phase 14)
+// Condition — time variants (Phase 16)
 | { kind: 'game-time-between'; fromHour: number; toHour: number }   // wraps past midnight
 | { kind: 'game-day-name-is'; dayNameIndex: number }
 | { kind: 'game-month-is'; monthIndex: number }
@@ -440,7 +440,7 @@ Phase 14 amendment A3. Its two motivating examples need one of each kind, which 
 | { kind: 'chance'; probability: number }    // 0..1, evaluated once per check
 ```
 
-**★ `chance` is a Phase 12 gap that only surfaced through a Phase 14 example.** *"Waiting in a hostile area has a 10% chance of a random encounter every hour"* has no probabilistic condition to hang on — Phase 4's formula evaluator has an RNG, but the condition vocabulary has none. It belongs here rather than in Phase 14 because gating a random ambush on a zone entry is the same need with no clock involved.
+**★ `chance` is a Phase 12 gap that only surfaced through a Phase 16 example.** *"Waiting in a hostile area has a 10% chance of a random encounter every hour"* has no probabilistic condition to hang on — Phase 4's formula evaluator has an RNG, but the condition vocabulary has none. It belongs here rather than in Phase 16 because gating a random ambush on a zone entry is the same need with no clock involved.
 
 **Seeded from the save**, so reloading and re-triggering the same check yields the same answer rather than letting a player reroll a failed gate.
 
@@ -544,8 +544,8 @@ Every UI concern is an **optional callback**. The executor never imports React, 
 | Dialogue node actions | Phase 1 | works, via the closure |
 | **Item scripts** | Phase 8 | works — Phase 5.5 extracted the executor first |
 | **Status effect scripts** (`onApply`/`onTick`/`onExpire`) | Phase 10 | works — same |
-| Dialogue gating | Phase 13 | will assume it |
-| Quest objectives and turn-in | Phase 13.5 | will assume the executor, the evaluator, **and the event bus** |
+| Dialogue gating | Phase 14 | will assume it |
+| Quest objectives and turn-in | Phase 15 | will assume the executor, the evaluator, **and the event bus** |
 
 Moving the extraction to Phase 5.5 is what makes the first two rows true rather than aspirational.
 
@@ -577,7 +577,7 @@ class ConditionEvaluator {
 
 Same enforcement as the executor: **the module imports nothing from `App.tsx` or React**, asserted over its import list.
 
-**Consumers, and the two that are currently broken:** behavior-machine transitions (works today, moves here), win/lose conditions (**broken today** — presence-checked, never evaluated), **trigger gating via `Trigger.given` (§6.5 — has nowhere to attach today)**, dialogue gating (Phase 13), and quest objectives (Phase 13.5).
+**Consumers, and the two that are currently broken:** behavior-machine transitions (works today, moves here), win/lose conditions (**broken today** — presence-checked, never evaluated), **trigger gating via `Trigger.given` (§6.5 — has nowhere to attach today)**, dialogue gating (Phase 14), and quest objectives (Phase 15).
 
 > ⚠ **Superseded — there is no `run-script`; use F's `show-message` (§R.5).**
 
@@ -593,11 +593,11 @@ A Variables tab, sibling of the five database panels — but with one addition n
 
 **The list:** grouped by `category`, showing key, name, type, initial value, scope, and a constant badge. Create, edit, duplicate, delete.
 
-**★ The usage view.** Select a variable and see every place it is read and written, with a jump-to link: which triggers set it, which conditions test it, which dialogue nodes gate on it (Phase 13), which formula graphs reference it. It converts the single worst failure mode of any flag system ("what breaks if I delete this?") into an answerable question.
+**★ The usage view.** Select a variable and see every place it is read and written, with a jump-to link: which triggers set it, which conditions test it, which dialogue nodes gate on it (Phase 14), which formula graphs reference it. It converts the single worst failure mode of any flag system ("what breaks if I delete this?") into an answerable question.
 
 **The scan covers the entire project — every map, not just the open one — and is cached, invalidated on edit.** A partial scan is worse than none here: a creator deletes a variable that *looks* unreferenced, and a door on map 7 silently never opens, with the failure surfacing hours of playtime later and disconnected from its cause. That is precisely the failure this panel exists to prevent, so a half-answer defeats the panel.
 
-The scan must cover **dialogue trees as well**, since Phase 5.5 promoted them to their own top-level database and Phase 13 will gate branches on variables. Deciding "everything" now means the scan is built once with the right shape rather than widened twice.
+The scan must cover **dialogue trees as well**, since Phase 5.5 promoted them to their own top-level database and Phase 14 will gate branches on variables. Deciding "everything" now means the scan is built once with the right shape rather than widened twice.
 
 Cost is a cache invalidated on edit. Stage 1 projects are small; this is cheap now and structurally correct later.
 
@@ -653,7 +653,7 @@ Answering your ask directly — gaps first, since two of them are things this ph
 |---|---|---|
 | **G1** | `flag-set` shipped inert — authorable since Phase 1, settable by nothing, readable by nothing, and win/lose conditions only *presence-check* their type so it could never have fired. | **Deleted in Phase 5.5 v2 §3.7.** Removing something that does nothing is zero behavior change, and doing it there spares seven phases of a broken affordance. §6.2's `variable` condition replaces it. |
 | **G2** | The executor Phases 8 and 10 assume did not exist — only a React closure. Worse, Phase 8 ships item scripts **four phases before** Phase 12 would have built it. | **Extracted in Phase 5.5 v2 §3.8**, as a pure refactor verified by that phase's 88-unmodified-tests gate. Phase 12 inherits it working and only injects `variables` and adds variants. |
-| **G3** | Nothing owned quests. | **Phase 13.5 owns them**, derived from a simulated playthrough. Phase 12 supplies the events, conditions, and actions its objectives are written in. |
+| **G3** | Nothing owned quests. | **Phase 15 owns them**, derived from a simulated playthrough. Phase 12 supplies the events, conditions, and actions its objectives are written in. |
 | **G4** | Variables and undo — and underneath it, no stated undo story for *any* of the twelve database editors. | **Phase 5.5 v2 §3.9 states one policy for all of them:** undo covers canvas edits; database edits use explicit Save and Cancel, with destructive deletions protected by count-naming confirmations. A shared stack would make Ctrl-Z unpredictable across canvas and data. |
 
 **What this phase actually owns after the move:** the variable registry and store, the four scopes, the new action and condition variants, the **event bus** (§6.4), `Trigger.given` (§6.5), the `ConditionEvaluator` (§8.3), faction favor sugar (§6.6), and the editor with its usage view.

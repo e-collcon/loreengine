@@ -25,14 +25,14 @@ Everything a new session (any Claudia, Lexie, or a fresh agent) needs to get up 
 
 | File | What it is |
 |---|---|
-| `PHASE6_DESIGN.md` … `PHASE20.20_DESIGN.md` | Later phases (stats, items, loadouts, enemies, abilities, saves and title screen, and on). Context only until a phase is started; each has a §R Reconciliation section that supersedes older text. |
+| `PHASE6_DESIGN.md` … `PHASE25_DESIGN.md` | Later phases (stats, items, loadouts, enemies, abilities, saves and title screen, and on). Context only until a phase is started; each has a §R Reconciliation section that supersedes older text. |
 
 ## 4. History (why things are the way they are)
 
 | File | What it is |
 |---|---|
 | `ROADMAP_v0.md`, `ARCHITECTURE.md`, `FEATURES.md`, `PHASE5.5_DESIGN.md` | Earlier plans and architecture notes. Superseded where the spec or a §R section says so; kept for rationale. |
-| `PHASE6_DESIGN_v0.md`, `PHASE8_DESIGN_v0.md`, `PHASE9_DESIGN_v0.md`, `PHASE10_DESIGN_v0.md`, `PHASE12_DESIGN_v0.md`, `PHASE13_DESIGN_v0.md`, `PHASE14_DESIGN_v0.md` | Frozen copies of those phases from before their turn-based parts were removed (D230). Kept for the turn-based combat phase; never edited. |
+| `PHASE6_DESIGN_v0.md`, `PHASE8_DESIGN_v0.md`, `PHASE9_DESIGN_v0.md`, `PHASE10_DESIGN_v0.md`, `PHASE12_DESIGN_v0.md`, `PHASE14_DESIGN_v0.md`, `PHASE16_DESIGN_v0.md` | Frozen copies of those phases from before their turn-based parts were removed (D230). Kept for the turn-based combat phase; never edited. |
 
 ## Not in this folder
 

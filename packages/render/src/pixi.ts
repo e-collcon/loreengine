@@ -294,7 +294,7 @@ export class PixiRenderer {
     return { texture, frame };
   }
 
-  /** The tint seam (spec 6.6): multiplies the scene. Nothing calls it until Phase 14. */
+  /** The tint seam (spec 6.6): multiplies the scene. Nothing calls it until Phase 16. */
   setWorldTint(rgb: number): void {
     this.world.tint = rgb;
   }
