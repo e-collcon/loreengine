@@ -1,27 +1,29 @@
-# Phase 20.20 — Crowd Scripting · Technical Design (v2)
+# Phase 25 — Crowd Scripting · Technical Design (v2)
 
-**Status:** v2 — design (no code yet); every open question answered (D229). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20.19. Uses Roadmap v0 numbering; 20.20 comes after 20.19 (D218, D224).
+*Numbered by D231 (G1), in build order. In Roadmap v0 numbering, and in decision-log entries before D231, this was Phase 20.20.*
+
+**Status:** v2 — design (no code yet); every open question answered (D229). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–24. Phase numbers follow the build order (D231).
 
 **Depends on:**
 - **F:** the pathfinder and its request budget, `canSee`, `EntityMatch`, commands, brains, map saves.
-- **Phase 13:** dialogue.
-- **Phase 14:** the clock and day names.
-- **Phase 15:** doorways, for crowd doors.
-- **Phase 16:** incapacitation.
-- **Phase 18:** the relation resolver; witnessed harm to standing.
-- **Phase 19:** the voice bus, captions.
-- **Phase 20:** crowds, anchors, regions, remarks, promotion, scatter.
-- **Phase 20.5:** the party; the controlled character.
-- **Phase 20.18:** laws, calls, suspicion, the `apprehend` behavior, the disguise and wanted-state layers, the dismissal of responders.
-- **Phase 20.19:** the modifier registry; the stable-condition rule.
+- **Phase 14:** dialogue.
+- **Phase 16:** the clock and day names.
+- **Phase 17:** doorways, for crowd doors.
+- **Phase 13:** incapacitation.
+- **Phase 19:** the relation resolver; witnessed harm to standing.
+- **Phase 20:** the voice bus, captions.
+- **Phase 21:** crowds, anchors, regions, remarks, promotion, scatter.
+- **Phase 22:** the party; the controlled character.
+- **Phase 23:** laws, calls, suspicion, the `apprehend` behavior, the disguise and wanted-state layers, the dismissal of responders.
+- **Phase 24:** the modifier registry; the stable-condition rule.
 
 All of them are built before this phase.
 
 **Blocks:**
-- **Phase 24 (NPC Crime & Gang Wars)** builds on the mob outbreak and temporary promotion.
-- **Phase 21 (Traversal)** builds traffic on the lane seam (§3).
+- **Phase 29 (NPC Crime & Faction Wars)** builds on the mob outbreak and temporary promotion.
+- **Phase 26 (Traversal)** builds traffic on the lane seam (§3).
 
-**Stage:** Stage 1, its last phase (D224) · **Effort:** Extra High · **Chunks:** three. 20.20A Directives, commutes and scripted promotion; 20.20B Mobs and witnesses; 20.20C Ambient reactions.
+**Stage:** Stage 1, its last phase (D224) · **Effort:** Extra High · **Chunks:** three. 25A Directives, commutes and scripted promotion; 25B Mobs and witnesses; 25C Ambient reactions.
 
 ### Revision history
 
@@ -38,39 +40,39 @@ All of them are built before this phase.
 
 E: *"Conjure Phase 20.20 design. Make crowd scripting scalable and as future-proof as possible. Come back to me with qualifying questions before assuming anything."*
 
-Phase 20.20's place was already set: Crowd Scripting closes Stage 1 (D224). Its core was named in D217: an agent spawning as a full NPC through a script; an aligned crowd turning hostile because its faction is hostile; crowds that report in person. Before any design, E answered four questions (D227):
+Phase 25's place was already set: Crowd Scripting closes Stage 1 (D224). Its core was named in D217: an agent spawning as a full NPC through a script; an aligned crowd turning hostile because its faction is hostile; crowds that report in person. Before any design, E answered four questions (D227):
 
 | Question | E's answer | Where |
 | --- | --- | --- |
-| What else belongs in 20.20? | **All three offered:** crowd directives (gather, avoid, follow, queue, clear a district), commuter flows between regions by the hour, and ambient reactions | §6, §7, §11 |
+| What else belongs in Phase 25? | **All three offered:** crowd directives (gather, avoid, follow, queue, clear a district), commuter flows between regions by the hour, and ambient reactions | §6, §7, §11 |
 | When a crowd's faction turns hostile, how much of it fights? | **A capped mob:** the nearest aligned passersby, up to an authored number, step out as hostile NPCs; the rest flee; more step in as fighters fall, until the crowd runs dry | §9 |
-| How does a passerby who sees a crime report it? | **The author picks per law:** call on the spot (20.18's interruptible call) or run to the nearest guard or report point. Default: call. | §10 |
-| What happens to 20.18's busy-street suspicion? | **Keep both:** a passerby who sees a crime reports it, and suspicion still covers crimes nobody saw | §10.1 |
+| How does a passerby who sees a crime report it? | **The author picks per law:** call on the spot (Phase 23's interruptible call) or run to the nearest guard or report point. Default: call. | §10 |
+| What happens to Phase 23's busy-street suspicion? | **Keep both:** a passerby who sees a crime reports it, and suspicion still covers crimes nobody saw | §10.1 |
 
 ### 0.2 Is this the right phase?
 
 Yes. Every piece it needs exists:
-- **Phase 20** built the crowd as a pure function, with promotion and scatter as seams (Phase 20 §2).
-- **Phase 20.18** built laws, calls and watched regions, and named in-person reports as this phase's (20.18 §2).
-- **Phase 20.19** built the modifier registry, which perks use to change crowd numbers.
+- **Phase 21** built the crowd as a pure function, with promotion and scatter as seams (Phase 21 §2).
+- **Phase 23** built laws, calls and watched regions, and named in-person reports as this phase's (Phase 23 §2).
+- **Phase 24** built the modifier registry, which perks use to change crowd numbers.
 
-Phase 24 needs this phase's mobs and temporary promotion.
+Phase 29 needs this phase's mobs and temporary promotion.
 
 ### 0.3 Findings from source
 
 | # | Verified | Where | Consequence |
 | --- | --- | --- | --- |
-| 1 | A crowd agent's position is a pure function of the spawner's seed, the agent's index and the tick. The simulation evaluates it only at promotion; the renderer evaluates it for drawn agents. Crowds cost the tick nothing and the save nothing but promoted indices and the scatter ring. | `PHASE20_DESIGN.md` §3.2, §8.3, §9 | **Everything a script does to a crowd is a record the function reads** (§4). The tick cost stays zero between events. |
-| 2 | Scatter is already such a record: (tick, position, radius, duration) in a ring of 8 per map, saved with the current map, folded into the function. | Phase 20 §8.6 | Scatter becomes one kind of directive, and its ring becomes the directive log (§6). One mechanism, not two. |
-| 3 | Promotion is a generic command by spawner and index: idempotent, lasting, capped at 32 per map, with the placement key `crowd:<crowdId>:<index>`. | Phase 20 §8.4 | Scripts promote through the same step. **Temporary** promotion is added for mobs, reporters and approaches (§8). The key gains a generation after a death, so a new person never inherits a corpse's saved state (§8.4). |
-| 4 | A template names an archetype, which carries the faction. Templates without one cannot be promoted. | Phase 20 §8.2 | A passerby's faction **is its archetype's faction.** No faction field on templates: one owner (§5). |
-| 5 | Phase 18's resolver answers `stance`, `hostile` and `ally` in O(1). Its layers: grudge, the grid (with cells owned by standing bands), and 20.18's disguise and wanted-state layers. | `PHASE18_DESIGN.md` §4.2, §7.3; `PHASE20.18_DESIGN.md` §7.2, §10.1 | A mob asks the resolver whether the **faction** is hostile to a party member, skipping the grudge layer, since agents hold none (§9.1). No second hostility rule. |
-| 6 | 20.18's witnesses are entities only. Calls are interruptible, at most 16 in flight. Unseen crimes in watched regions raise suspicion. Responders are dismissed before `leaveMap()`. | 20.18 §6.1–§6.4, §8.7 | Passersby slot in between entity witnesses and suspicion (§10.1). Temporary promotions are dismissed the same way (§8.2). |
-| 7 | 20.18 added the F behavior `apprehend`: walk to the protagonist, bark once, then start a dialogue at 2 hexes. Phase 20.5's `follow` is a brain behavior that keeps a follower in its party slot. It is not a way to walk up to someone, and Phase 20 has no activity that targets an entity. | 20.18 §7.4; `PHASE20.5_DESIGN.md` §5.2 | Approaching the player and running to report use one generalized behavior, `approach` (§8.3). `apprehend` becomes its law preset. |
+| 1 | A crowd agent's position is a pure function of the spawner's seed, the agent's index and the tick. The simulation evaluates it only at promotion; the renderer evaluates it for drawn agents. Crowds cost the tick nothing and the save nothing but promoted indices and the scatter ring. | `PHASE21_DESIGN.md` §3.2, §8.3, §9 | **Everything a script does to a crowd is a record the function reads** (§4). The tick cost stays zero between events. |
+| 2 | Scatter is already such a record: (tick, position, radius, duration) in a ring of 8 per map, saved with the current map, folded into the function. | Phase 21 §8.6 | Scatter becomes one kind of directive, and its ring becomes the directive log (§6). One mechanism, not two. |
+| 3 | Promotion is a generic command by spawner and index: idempotent, lasting, capped at 32 per map, with the placement key `crowd:<crowdId>:<index>`. | Phase 21 §8.4 | Scripts promote through the same step. **Temporary** promotion is added for mobs, reporters and approaches (§8). The key gains a generation after a death, so a new person never inherits a corpse's saved state (§8.4). |
+| 4 | A template names an archetype, which carries the faction. Templates without one cannot be promoted. | Phase 21 §8.2 | A passerby's faction **is its archetype's faction.** No faction field on templates: one owner (§5). |
+| 5 | Phase 19's resolver answers `stance`, `hostile` and `ally` in O(1). Its layers: grudge, the grid (with cells owned by standing bands), and Phase 23's disguise and wanted-state layers. | `PHASE19_DESIGN.md` §4.2, §7.3; `PHASE23_DESIGN.md` §7.2, §10.1 | A mob asks the resolver whether the **faction** is hostile to a party member, skipping the grudge layer, since agents hold none (§9.1). No second hostility rule. |
+| 6 | Phase 23's witnesses are entities only. Calls are interruptible, at most 16 in flight. Unseen crimes in watched regions raise suspicion. Responders are dismissed before `leaveMap()`. | Phase 23 §6.1–§6.4, §8.7 | Passersby slot in between entity witnesses and suspicion (§10.1). Temporary promotions are dismissed the same way (§8.2). |
+| 7 | Phase 23 added the F behavior `apprehend`: walk to the protagonist, bark once, then start a dialogue at 2 hexes. Phase 22's `follow` is a brain behavior that keeps a follower in its party slot. It is not a way to walk up to someone, and Phase 21 has no activity that targets an entity. | Phase 23 §7.4; `PHASE22_DESIGN.md` §5.2 | Approaching the player and running to report use one generalized behavior, `approach` (§8.3). `apprehend` becomes its law preset. |
 | 8 | F's pathfinder allows 8 requests per tick and 256 cells per path. | F §9.2 | Routes are built **per lane, never per agent**, at most 4 requests per tick, leaving the rest for NPCs (§6.3). |
 | 9 | `EntityMatch` matches by tag, and `subject` names an event's entity. | F §4.5 | A promoted NPC can carry a tag, and `crowd-agent-promoted` names it as subject, so triggers can act on it (§8.1). |
-| 10 | Remarks are display-only (L1): no event, no state, no replay change. E kept them that way (D217). | Phase 20 §8.5 | Ambient reactions follow the same rule (§11). Conditions on remarks are read by the runtime, which changes nothing. |
-| 11 | Phase 18 charges standing for harm only if a member of the victim's faction witnesses it, through a search of at most 16 candidates per act. | Phase 18 §7.4 | Passersby count for that too (Q1, D229; §10.4). |
+| 10 | Remarks are display-only (L1): no event, no state, no replay change. E kept them that way (D217). | Phase 21 §8.5 | Ambient reactions follow the same rule (§11). Conditions on remarks are read by the runtime, which changes nothing. |
+| 11 | Phase 19 charges standing for harm only if a member of the victim's faction witnesses it, through a search of at most 16 candidates per act. | Phase 19 §7.4 | Passersby count for that too (Q1, D229; §10.4). |
 
 ---
 
@@ -95,29 +97,29 @@ All of it costs nothing per tick while nothing changes, and a 2,000-agent market
 | --- | --- |
 | Agents as entities, or a simulated tier between the formula and full NPCs | Not planned (§4). Anything that needs a mind becomes an NPC. |
 | Passersby holding grudges or remembering the player | Not planned. A promoted NPC can; an agent never does. |
-| Crowds crossing maps as crowds | Not planned. Residents (Phase 20) cross maps. Crowd hours plus doors give the look of people coming and going. |
-| Traffic: carts and vehicles on roads | Phase 21, on the lane seam (§3). |
-| NPCs against NPCs: gang crowds fighting each other; pickpockets robbing passersby | Phase 24 (D224). Mobs target the party now; the shape is keyed for other targets (§9.6). |
-| Agents colliding with each other or with entities | Not planned (Phase 20). Step-aside is display-only (§11.2). |
+| Crowds crossing maps as crowds | Not planned. Residents (Phase 21) cross maps. Crowd hours plus doors give the look of people coming and going. |
+| Traffic: carts and vehicles on roads | Phase 26, on the lane seam (§3). |
+| NPCs against NPCs: gang crowds fighting each other; pickpockets robbing passersby | Phase 29 (D224). Mobs target the party now; the shape is keyed for other targets (§9.6). |
+| Agents colliding with each other or with entities | Not planned (Phase 21). Step-aside is display-only (§11.2). |
 | Pathfinding per agent | Never. Routes are built per lane (§6.3). |
 
 ## 3. Considering future phases: the seams
 
 | Phase | Needs | Seam here | That phase adds |
 | --- | --- | --- | --- |
-| 21 Traversal | Carts, traffic, mounted crowds | Lanes are built over a cell filter, by default every walkable cell. An agent's look and gait are only an animation set moving along a lane. | Road filters, vehicle animation sets, a `stop` directive at crossings |
-| 22 Weather | People sheltering from rain; markets thinning out | Routines take `when` (§6.4). `gather` targets anchors by tag (`shelter`). Spawner density already takes `when`. | `is-raining` and the other weather conditions |
-| 23 Economy | Shoppers that drive demand; queues at stalls | Queue routines at stall anchors; `crowd-directive-active` | Demand from queues |
-| 24 NPC Crime & Gang Wars | Gang crowds fighting each other; pickpockets; reinforcements stepping out of crowds | Outbreaks keyed by target, the party now (§9.6); temporary promotion; vacancies | Targets other than the party; response waves drawn from crowds |
-| 25 Localization | Remarks and barks | All text authored | Locales |
-| 31 Mobile & Touch | Fewer agents drawn | Draw caps and ambient reactions are client settings | Lower caps |
-| 20.19 Perk Trees (built) | "Inconspicuous": passersby notice you less | The `crowd.witness-range` modifier key (§10.2) | — |
+| 26 Traversal | Carts, traffic, mounted crowds | Lanes are built over a cell filter, by default every walkable cell. An agent's look and gait are only an animation set moving along a lane. | Road filters, vehicle animation sets, a `stop` directive at crossings |
+| 27 Weather | People sheltering from rain; markets thinning out | Routines take `when` (§6.4). `gather` targets anchors by tag (`shelter`). Spawner density already takes `when`. | `is-raining` and the other weather conditions |
+| 28 Economy | Shoppers that drive demand; queues at stalls | Queue routines at stall anchors; `crowd-directive-active` | Demand from queues |
+| 29 NPC Crime & Faction Wars | Faction crowds, gangs among them, fighting each other; pickpockets; reinforcements stepping out of crowds | Outbreaks keyed by target, the party now (§9.6); temporary promotion; vacancies | Targets other than the party; response waves drawn from crowds |
+| 30 Localization | Remarks and barks | All text authored | Locales |
+| 36 Mobile & Touch | Fewer agents drawn | Draw caps and ambient reactions are client settings | Lower caps |
+| 24 Perk Trees (built) | "Inconspicuous": passersby notice you less | The `crowd.witness-range` modifier key (§10.2) | — |
 
 ---
 
 ## 4. The central design decision: the crowd stays a formula
 
-Phase 20 made a crowd free by making it a function, not a simulation. Every script E wants could break that: a speech pulls people off their lanes, a riot needs fighters, a witness needs eyes. **This phase keeps the formula, and adds only two things:**
+Phase 21 made a crowd free by making it a function, not a simulation. Every script E wants could break that: a speech pulls people off their lanes, a riot needs fighters, a witness needs eyes. **This phase keeps the formula, and adds only two things:**
 
 1. **Directives.** Anything a script does to a crowd is a timed record in a per-map log: who it claimed, when it started, and when it ended. The formula reads the log. Positions stay exact at any tick, for the renderer and for promotion, with no per-tick stepping.
 2. **Stepping out.** Anyone who needs a mind becomes a real NPC: to fight, to report, to approach the player, or because the player clicked them. Mobs, witnesses and strangers are ordinary NPCs from that moment, with ordinary brains, and they return to the crowd when their job ends.
@@ -129,7 +131,7 @@ Phase 20 made a crowd free by making it a function, not a simulation. Every scri
 | 1 | Has this index stepped out as an NPC, or died and not yet been replaced? Then it is absent. | §8 |
 | 2 | Who is it? The template and look come from the seed, the index and its generation. | §8.4 |
 | 3 | Where does it live right now? Its home lanes, its away lanes, or a route between them (commutes). | §7 |
-| 4 | Is it present? Density from hours, `when`, the density variable and `density` directives. Appearing and vanishing happen only at region edges and crowd doors. | Phase 20 §8.3; §6.2 |
+| 4 | Is it present? Density from hours, `when`, the density variable and `density` directives. Appearing and vanishing happen only at region edges and crowd doors. | Phase 21 §8.3; §6.2 |
 | 5 | Where is it on its lane? `phase + speed × tick`, folded back at the edges of `avoid` areas. | §6.2 |
 | 6 | Is a directive using it? Then its position comes from that directive's route, or from its walk back to its lane after the directive ends. | §6 |
 | 7 | *Client only:* glance and step-aside offsets. | §11 |
@@ -144,8 +146,8 @@ Phase 20 made a crowd free by making it a function, not a simulation. Every scri
 ## 5. Templates and spawners: what is added
 
 ```ts
-interface CrowdTemplate {                    // Phase 20 §8.2, extended; at most 16 per crowd (NEW cap)
-  // ...animSetId, archetypeId?, remarks?, speakerName?, weight (Phase 20)
+interface CrowdTemplate {                    // Phase 21 §8.2, extended; at most 16 per crowd (NEW cap)
+  // ...animSetId, archetypeId?, remarks?, speakerName?, weight (Phase 21)
   tags?: string[];                           // NEW: 'pickpocket', 'child', 'gang', read by filters (§6.1)
   reports?: boolean;                         // NEW: may witness and report crimes (§10); default true
   mobRole?: 'fight' | 'flee';                // NEW: in an outbreak (§9); default 'fight' when it has an archetype
@@ -153,7 +155,7 @@ interface CrowdTemplate {                    // Phase 20 §8.2, extended; at mos
 }
 // Remarks gain `on` and `when` (§11.1).
 
-interface CrowdSpawnerDef {                  // Phase 20 §8.2, extended
+interface CrowdSpawnerDef {                  // Phase 21 §8.2, extended
   // ...id, name, regionId, count, templates, hours?, when?, densityVariable?, scatterOnViolence, speed
   routines?: CrowdRoutine[];                 // NEW: standing directives by the clock (§6.4); at most 4
   commutes?: CrowdCommute[];                 // NEW: §7; at most 2
@@ -167,13 +169,13 @@ interface CrowdSpawnerDef {                  // Phase 20 §8.2, extended
 
 ---
 
-## 6. Directives (20.20A)
+## 6. Directives (25A)
 
 ### 6.1 The record and its claims
 
 ```ts
 type CrowdDirective =
-  | { kind: 'scatter'; at: CrowdTarget; radius: number; durationMs: number }      // Phase 20 §8.6, folded in
+  | { kind: 'scatter'; at: CrowdTarget; radius: number; durationMs: number }      // Phase 21 §8.6, folded in
   | { kind: 'gather'; at: CrowdTarget; radius: number; clip?: Id<'clip'>; maxTravelMs?: number }
   | { kind: 'avoid'; area: CrowdArea }
   | { kind: 'follow'; leader: EntityMatch; spacingMs: number; maxFollowers: number }
@@ -212,12 +214,12 @@ interface CrowdFilter {
 
 | Kind | What claimed agents do | Ends | Back to the lane |
 | --- | --- | --- | --- |
-| **`scatter`** | Phase 20 §8.6, unchanged: they move away from the point, along their lane or off it | After `durationMs` | Phase 20's rule |
+| **`scatter`** | Phase 21 §8.6, unchanged: they move away from the point, along their lane or off it | After `durationMs` | Phase 21's rule |
 | **`gather`** | Walk to the target and stand in a slot around it, facing it, playing `clip` (cheer, listen, kneel). Slots fill a disk of `radius` over walkable cells, nearest first, in claim order. Agents more than `maxTravelMs` away (default 60 s) are not claimed. | Duration, key, routine | Walk back (§6.3) |
 | **`avoid`** | Not a claim. Every lane is cut where it crosses the area, and agents walk back and forth on the part they are on, turning at the edge. Agents inside at the start walk out to the nearer edge at 1.5× speed. A lane wholly inside hides its agents at its nearest appear point. New routes treat the area as closed. | Duration, key | They carry on from where they are |
 | **`follow`** | Walk to the leader's position at the start, then trail it as a column, each `spacingMs` behind the one before, along the path the leader walked (§6.3). At most `maxFollowers` (≤ 24), nearest first. | Duration, key, the leader dying, despawning or leaving the map | Linger, then return once no party member has seen them for 5 s (§6.3) |
 | **`queue`** | Line up behind the anchor, opposite its facing, 0.8 hex apart, at most `maxLength` (≤ 12). The head is served for `serviceMs`, and then everyone moves up one place. With `loop`, the claimed agents take turns for as long as it runs, in a fixed order; without it, each is served once. | Duration, key, routine, or everyone served | Walk back (§6.3) |
-| **`density`** | Not a claim. Multiplies the crowd's density by `value`, ramping over `rampMs`. Agents leave and arrive only at edges and doors (Phase 20 §8.3). | Duration, key | Density ramps back over `rampMs` |
+| **`density`** | Not a claim. Multiplies the crowd's density by `value`, ramping over `rampMs`. Agents leave and arrive only at edges and doors (Phase 21 §8.3). | Duration, key | Density ramps back over `rampMs` |
 
 **How a queue's timing is set.**
 - Service slot *j* reaches the head at H_j = start + j × `serviceMs`.
@@ -253,9 +255,9 @@ interface CrowdRoutine {
   key: string;                               // unique within the spawner
   directive: CrowdDirective;                 // gather, avoid, queue or density; not scatter or follow
   who?: CrowdFilter;
-  hours: { from: number; to: number };       // minutes of the day (Phase 14); may wrap past midnight
-  days?: string[];                           // Phase 14 day names; absent: every day
-  when?: Condition[];                        // stable conditions (20.19 §5.4), re-checked hourly
+  hours: { from: number; to: number };       // minutes of the day (Phase 16); may wrap past midnight
+  days?: string[];                           // Phase 16 day names; absent: every day
+  when?: Condition[];                        // stable conditions (Phase 24 §5.4), re-checked hourly
 }
 ```
 
@@ -270,7 +272,7 @@ interface CrowdRoutine {
 | { type: 'start-crowd-directive'; key: string; crowds?: Id<'crowd'>[]; who?: CrowdFilter;
     directive: CrowdDirective; durationMs?: number }     // crowds absent: every crowd on the current map
 | { type: 'end-crowd-directive'; key: string }
-// Phase 20's `crowd-scatter` stays, as sugar for a scatter directive.
+// Phase 21's `crowd-scatter` stays, as sugar for a scatter directive.
 
 // Conditions
 | { type: 'crowd-directive-active'; key: string }
@@ -281,19 +283,19 @@ interface CrowdRoutine {
 
 ---
 
-## 7. Commutes (20.20A)
+## 7. Commutes (25A)
 
 ```ts
 interface CrowdCommute {
   regionId: Id<'region'>;                    // where they go, on the same map
   share: number;                             // of the crowd's agents; chosen by a hash, so the same people commute daily
-  from: number; to: number;                  // minutes of the day they are away (Phase 14)
+  from: number; to: number;                  // minutes of the day they are away (Phase 16)
   spreadMin: number;                         // departures spread over this many minutes; default 60
 }
 ```
 
 **At map load:**
-- **Away lanes.** The away region gets lanes of its own for the commuters, built like Phase 20's lanes.
+- **Away lanes.** The away region gets lanes of its own for the commuters, built like Phase 21's lanes.
 - **Routes.** Each home lane gets one **route**: an F path from its point nearest the away region to the nearest away lane. Routes come back the same way.
 - **Commuters.** An agent commutes if its hash falls under the commute's `share`. With two commutes, the first one an agent qualifies for wins, so they never overlap.
 
@@ -305,11 +307,11 @@ interface CrowdCommute {
 **What commutes do not change:**
 - **Cost.** It is all closed-form, so commutes cost nothing per tick and save nothing.
 - **Density.** The crowd's hours and `when` still apply to its commuters wherever they are.
-- **Commuting between maps** needs nothing new. Give each map's crowd matching `hours` and a crowd door at the portal (Phase 20 §8.3), and people appear to leave one map and arrive on the other.
+- **Commuting between maps** needs nothing new. Give each map's crowd matching `hours` and a crowd door at the portal (Phase 21 §8.3), and people appear to leave one map and arrive on the other.
 
 ---
 
-## 8. Scripted promotion (20.20A)
+## 8. Scripted promotion (25A)
 
 ### 8.1 Promoting by script
 
@@ -327,21 +329,21 @@ interface CrowdCommute {
 ```
 
 - **Who is picked.** The nearest present agents within `radius` whose template has an archetype, matching `who`, and that have not stepped out. Up to `count`, nearest first, with ties broken by crowd order, then index.
-- **How each one steps out.** As Phase 20 §8.4 does it: at the formula's exact position, with the same idempotence, and ending any claim it held. Then the `tag` is added, and `crowd-agent-promoted` is raised with the NPC as subject.
+- **How each one steps out.** As Phase 21 §8.4 does it: at the formula's exact position, with the same idempotence, and ending any claim it held. Then the `tag` is added, and `crowd-agent-promoted` is raised with the NPC as subject.
 - **When nobody qualifies,** nothing happens, with a diagnostic in playtest.
-- **The player's click is unchanged.** It is still Phase 20's lasting promotion.
+- **The player's click is unchanged.** It is still Phase 21's lasting promotion.
 
 ### 8.2 Lasting and temporary
 
-| | Lasting (Phase 20) | Temporary (NEW) |
+| | Lasting (Phase 21) | Temporary (NEW) |
 | --- | --- | --- |
 | Made by | The player's click; `promote-crowd { mode: 'lasting' }` | Mobs (§9), reporters (§10), `promote-crowd { mode: 'temporary' }` |
-| Saved | In the map's delta, kept across visits | With the current map only; dismissed before `leaveMap()`, as 20.18 dismisses responders |
-| Cap | 32 per map (Phase 20) | 24 per map |
-| Back to the crowd | Phase 20's rule: the oldest one that nothing holds, when the cap is passed, on load | **When its job ends** (outbreak over, report filed or cancelled, approach done) or at `return-to-crowd` |
+| Saved | In the map's delta, kept across visits | With the current map only; dismissed before `leaveMap()`, as Phase 23 dismisses responders |
+| Cap | 32 per map (Phase 21) | 24 per map |
+| Back to the crowd | Phase 21's rule: the oldest one that nothing holds, when the cap is passed, on load | **When its job ends** (outbreak over, report filed or cancelled, approach done) or at `return-to-crowd` |
 
 **How a temporary NPC returns:**
-- It stops fighting, the way 20.18's disengaging responders do.
+- It stops fighting, the way Phase 23's disengaging responders do.
 - It walks away from the party with F's `flee` behavior.
 - It despawns once no party member has seen it for 5 s.
 - Its index then counts as present again, and it reappears on its lane by the normal appear rule.
@@ -352,12 +354,12 @@ interface CrowdCommute {
 
 `approach` gives the promoted NPC an `approach` brain:
 1. It walks to the protagonist.
-2. Within 2 hexes it starts the dialogue (20.18's `start-dialogue`).
+2. Within 2 hexes it starts the dialogue (Phase 23's `start-dialogue`).
 3. It gives up after `giveUpMs` (default 30,000) if it cannot reach the protagonist.
 
 A temporary approacher returns to the crowd after the dialogue or the give-up.
 
-**One behavior, not two.** 20.18's `apprehend` already walks to the protagonist, barks, and starts a dialogue at 2 hexes. This phase generalizes it into an F behavior used by enforcers, strangers and runners (§10.3), and `apprehend` becomes its law preset (amendment, §21):
+**One behavior, not two.** Phase 23's `apprehend` already walks to the protagonist, barks, and starts a dialogue at 2 hexes. This phase generalizes it into an F behavior used by enforcers, strangers and runners (§10.3), and `apprehend` becomes its law preset (amendment, §21):
 
 ```ts
 | { kind: 'approach'; withinHexes: number; bark?: { sound: SoundRef; subtitle?: string }; onArrive: Action[] }
@@ -369,7 +371,7 @@ A temporary approacher returns to the crowd after the dialogue or the give-up.
 When a promoted crowd NPC dies, lasting or temporary:
 1. **Vacant.** Its index becomes vacant: absent from the crowd.
 2. **Refilled.** After `refillHours` game hours (default 24; `null` never refills; `skipTime` counts), the index returns as a **new person**. Its generation goes up by one, and its template and look are re-rolled from the seed, the index and the generation.
-3. **Keyed apart.** Its placement key carries the generation: `crowd:<crowdId>:<index>` for generation 0 (Phase 20's key, unchanged), `crowd:<crowdId>:<index>:<generation>` after. The new person never inherits the dead one's saved state, and the corpse follows F's rules untouched.
+3. **Keyed apart.** Its placement key carries the generation: `crowd:<crowdId>:<index>` for generation 0 (Phase 21's key, unchanged), `crowd:<crowdId>:<index>:<generation>` after. The new person never inherits the dead one's saved state, and the corpse follows F's rules untouched.
 
 **Why it matters.** Without this, killing a market crowd one by one would empty it forever, or bring the dead back walking. Mobs make it a real case (§9).
 
@@ -377,7 +379,7 @@ When a promoted crowd NPC dies, lasting or temporary:
 
 ---
 
-## 9. Mobs: aligned crowds turn hostile (20.20B)
+## 9. Mobs: aligned crowds turn hostile (25B)
 
 ### 9.1 When an outbreak starts
 
@@ -393,7 +395,7 @@ interface MobDef {                           // CrowdSpawnerDef.mob — NEW
 ```
 
 **Hostility has one owner, the resolver.** Every 0.5 s, for each crowd on the current map that has `mob`:
-1. **Is the faction hostile?** For each faction among its fighting templates (at most 16), ask Phase 18's resolver at faction level: is it hostile to a party member? That covers the grid, cells owned by standing bands, `set-relation`, 20.18's wanted state, and 20.18's disguises (a disguised party member is not mobbed by the faction it is dressed as). The grudge layer is skipped, since agents hold none. This is a new resolver entry point, `factionStance(factionId, entity)`, with the same layers and the same answers (amendment, §21).
+1. **Is the faction hostile?** For each faction among its fighting templates (at most 16), ask Phase 19's resolver at faction level: is it hostile to a party member? That covers the grid, cells owned by standing bands, `set-relation`, Phase 23's wanted state, and Phase 23's disguises (a disguised party member is not mobbed by the faction it is dressed as). The grudge layer is skipped, since agents hold none. This is a new resolver entry point, `factionStance(factionId, entity)`, with the same layers and the same answers (amendment, §21).
 2. **Is anyone in reach?** Only if a faction is hostile, check whether a present agent of that faction is within `reachHexes` of that party member.
 3. **If both,** an outbreak starts, and `crowd-mob-started` is raised.
 
@@ -429,32 +431,32 @@ Templates with `mobRole: 'flee'`, templates without an archetype, and agents of 
 
 ### 9.5 The rules that already apply
 
-- **Self-defense is free.** Fighting hostile fighters costs no standing (Phase 18 §7.4) and is no crime.
-- **Companions** count as party members for reach, as in 20.18.
-- **20.18's responders** still spawn out of sight. A gang can come from the crowd and from its spawn regions at once, and both count toward the fight.
+- **Self-defense is free.** Fighting hostile fighters costs no standing (Phase 19 §7.4) and is no crime.
+- **Companions** count as party members for reach, as in Phase 23.
+- **Phase 23's responders** still spawn out of sight. A gang can come from the crowd and from its spawn regions at once, and both count toward the fight.
 
-### 9.6 The Phase 24 seam
+### 9.6 The Phase 29 seam
 
-An outbreak's target set is the party today. It is stored keyed by target, so Phase 24 can add NPC factions as targets for gang wars without reshaping the save or the step-in rules.
+An outbreak's target set is the party today. It is stored keyed by target, so Phase 29 can add NPC factions as targets for faction wars without reshaping the save or the step-in rules.
 
 ---
 
-## 10. Passersby who witness (20.20B)
+## 10. Passersby who witness (25B)
 
 ### 10.1 Where they fit: entities, then the crowd, then suspicion
 
-For a crime by the party (20.18 §5.4), the witness order becomes:
-1. **Entity witnesses**, 20.18 §6.1, unchanged. A member of the law files at once; anyone else calls.
+For a crime by the party (Phase 23 §5.4), the witness order becomes:
+1. **Entity witnesses**, Phase 23 §6.1, unchanged. A member of the law files at once; anyone else calls.
 2. **NEW: passersby,** only if no entity witness filed or called (§10.2).
-3. **Nobody saw it.** Inside a watched region, suspicion rises and the crime waits as a pending crime (20.18 §6.3, §6.4). E kept both (D227).
+3. **Nobody saw it.** Inside a watched region, suspicion rises and the crime waits as a pending crime (Phase 23 §6.3, §6.4). E kept both (D227).
 
 ### 10.2 Who can see
 
 **The search:**
 - **Which crowds.** Those on the current map whose region comes within sight range of the act.
-- **Which agents.** Present agents whose template `reports` and whose archetype is eligible under 20.18 §6.1: a member of the law, one of its `reporters`, or, for theft and trespass, a member of the owning faction.
+- **Which agents.** Present agents whose template `reports` and whose archetype is eligible under Phase 23 §6.1: a member of the law, one of its `reporters`, or, for theft and trespass, a member of the owning faction.
 - **Excluded:** agents whose faction is hostile to the party. They fight; they don't report.
-- **Range.** The archetype's sight range, multiplied by the offender's `crowd.witness-range` modifier: a 20.19 modifier key registered by this phase, for perks such as "Inconspicuous".
+- **Range.** The archetype's sight range, multiplied by the offender's `crowd.witness-range` modifier: a Phase 24 modifier key registered by this phase, for perks such as "Inconspicuous".
 - **Tests.** Nearest first, at most 8 F `canSee` tests from the agent's position to the offender, with ties broken by crowd order, then index.
 
 **The first agent that passes reports:**
@@ -467,7 +469,7 @@ For a crime by the party (20.18 §5.4), the witness order becomes:
 interface LawDef {
   // ...20.18 §7.1
   report: {
-    // ...callMs, cooldownMs, bark (20.18)
+    // ...callMs, cooldownMs, bark (Phase 23)
     crowd?: {                                // NEW
       mode: 'call' | 'run';                  // default 'call' (E)
       pointTag: string;                      // anchors to run to; default 'report-point'
@@ -479,49 +481,49 @@ interface LawDef {
 
 | Mode | What the reporter does | Counterplay |
 | --- | --- | --- |
-| **`call`** | 20.18 §6.2's call where it stands: it turns away from the offender, a call icon shows, it barks, and the crime is filed after `callMs` | Silence it before the call completes |
-| **`run`** | It runs to whichever is nearer in straight line, ties by index: the nearest member of the law on the map, or the nearest anchor tagged `pointTag`. It uses the `approach` behavior (§8.3). Within 1.5 hexes, it barks and files. With no target, or after `runGiveUpMs`, it calls where it stands instead. | Catch it: brains cannot sprint (Phase 20.5 §5.2), so a sprinting player can. Or silence it, or talk to it. |
+| **`call`** | Phase 23 §6.2's call where it stands: it turns away from the offender, a call icon shows, it barks, and the crime is filed after `callMs` | Silence it before the call completes |
+| **`run`** | It runs to whichever is nearer in straight line, ties by index: the nearest member of the law on the map, or the nearest anchor tagged `pointTag`. It uses the `approach` behavior (§8.3). Within 1.5 hexes, it barks and files. With no target, or after `runGiveUpMs`, it calls where it stands instead. | Catch it: brains cannot sprint (Phase 22 §5.2), so a sprinting player can. Or silence it, or talk to it. |
 
 **The rules both modes share:**
-- **20.18's limits.** One reporter per crime. At most 16 calls and runs in flight in total. The same cooldown.
-- **Silencing.** Killing or incapacitating the reporter before it files ends the report, as in 20.18. Silencing is itself a crime that anyone else may see.
-- **Talking pauses it (NEW).** While the reporter is in dialogue with the player, the call or run pauses. A bribe, a threat or a Persuade check can then run `cancel-report`. The same holds for 20.18's entity callers, so every caller follows one rule (Q4, D229).
+- **Phase 23's limits.** One reporter per crime. At most 16 calls and runs in flight in total. The same cooldown.
+- **Silencing.** Killing or incapacitating the reporter before it files ends the report, as in Phase 23. Silencing is itself a crime that anyone else may see.
+- **Talking pauses it (NEW).** While the reporter is in dialogue with the player, the call or run pauses. A bribe, a threat or a Persuade check can then run `cancel-report`. The same holds for Phase 23's entity callers, so every caller follows one rule (Q4, D229).
 
 ```ts
 | { type: 'cancel-report'; who: EntityMatch }   // NEW: ends a call or run without filing; for entity callers too
 ```
 
 - **Afterward.** Filed or cancelled, the reporter returns to the crowd by the temporary rule (§8.2).
-- **Saved.** Calls and runs in flight are saved with the current map, as 20.18 saves calls.
+- **Saved.** Calls and runs in flight are saved with the current map, as Phase 23 saves calls.
 
 ### 10.4 Standing harm (Q1, D229)
 
-Phase 18 charges standing only when a member of the victim's faction witnesses the harm. E's call:
-- **Passersby count as witnesses for this too:** agents of the victim's faction, by the same search (§10.2), after Phase 18's entity candidates.
+Phase 19 charges standing only when a member of the victim's faction witnesses the harm. E's call:
+- **Passersby count as witnesses for this too:** agents of the victim's faction, by the same search (§10.2), after Phase 19's entity candidates.
 - **They do not step out.** Standing is lost when they see the harm, as with entity witnesses. Stabbing a villager in a crowd of villagers costs standing with the villagers.
 
 ---
 
-## 11. Ambient reactions (20.20C)
+## 11. Ambient reactions (25C)
 
-**Everything here is display-only (L1).** No events, no state, and replays do not change. The character reacted to is the one the player controls (Phase 20.5).
+**Everything here is display-only (L1).** No events, no state, and replays do not change. The character reacted to is the one the player controls (Phase 22).
 
 ### 11.1 Remarks that fit the moment
 
 ```ts
-remarks?: {                                  // Phase 20 §8.5, extended
-  text: string; voice?: SoundRef;            // Phase 20
-  on?: 'click' | 'near' | 'both';            // NEW: default 'click', Phase 20's behavior
-  when?: Condition[];                        // NEW: stable conditions only (20.19 §5.4)
+remarks?: {                                  // Phase 21 §8.5, extended
+  text: string; voice?: SoundRef;            // Phase 21
+  on?: 'click' | 'near' | 'both';            // NEW: default 'click', Phase 21's behavior
+  when?: Condition[];                        // NEW: stable conditions only (Phase 24 §5.4)
 }[];
 ```
 
-- **Which lines are eligible.** `when` reads bounty (Phase 12 `variable` on `bounty_<faction>`), standing bands (Phase 18), the clock, heat, and equipment conditions where Phases 7 and 8 define them.
+- **Which lines are eligible.** `when` reads bounty (Phase 12 `variable` on `bounty_<faction>`), standing bands (Phase 19), the clock, heat, and equipment conditions where Phases 7 and 8 define them.
 - **When eligibility is checked.** The runtime evaluates each template's remark conditions at most once a second. It reads and changes nothing, and passes the client a list of eligible remarks. "That's the one the Watch is after!" plays only while there is a bounty.
 - **Near remarks.**
   - **When.** The controlled character passes within `nearHexes` of an agent that has an eligible `near` remark.
   - **How often.** Each pass has a `nearChance` of a remark, with a cooldown per agent and a minimum interval across the whole crowd.
-  - **How it shows.** The remark appears as Phase 20's 3-second bubble with its voice and caption.
+  - **How it shows.** The remark appears as Phase 21's 3-second bubble with its voice and caption.
   - **Randomness** comes from the client's random source.
 - **Clicks** are unchanged, with the new `when` filter.
 
@@ -532,9 +534,9 @@ remarks?: {                                  // Phase 20 §8.5, extended
 | **Glance** | Agents within 3 hexes face the controlled character for 1.5 s | Once per agent per 20 s |
 | **Step aside** | An agent about to pass within 0.75 hex of the controlled character drifts up to 0.35 hex sideways, eased over 300 ms | While close |
 
-**Turning them off.** Templates can turn either off with `reactions`. Players can turn both off in Options, and Phase 31 lowers them on phones.
+**Turning them off.** Templates can turn either off with `reactions`. Players can turn both off in Options, and Phase 36 lowers them on phones.
 
-**Promotion stays exact.** The NPC spawns at the formula's position. The client draws it starting from where the agent was drawn and blends to the entity over 150 ms, so a sidestepping passerby that gets clicked doesn't jump (amendment to Phase 20's signature test, §21).
+**Promotion stays exact.** The NPC spawns at the formula's position. The client draws it starting from where the agent was drawn and blends to the entity over 150 ms, so a sidestepping passerby that gets clicked doesn't jump (amendment to Phase 21's signature test, §21).
 
 ### 11.3 Settings
 
@@ -556,9 +558,9 @@ interface CrowdSettings {                    // ProjectSettings.crowds — NEW
 | Actions | `start-crowd-directive`, `end-crowd-directive`, `promote-crowd`, `return-to-crowd`, `cancel-report` |
 | Conditions | `crowd-directive-active { key }`, `crowd-mob-active { crowdId?; factionId? }` |
 | Events | `crowd-directive-started`, `crowd-directive-ended`, `crowd-agent-promoted`, `crowd-mob-started`, `crowd-mob-ended` (each with `crowdId?`; mobs with `factionId?`) |
-| F behavior | `approach`, which generalizes 20.18's `apprehend` |
-| Modifier key | `crowd.witness-range` (20.19 §7.3) |
-| Kept | Phase 20's `crowd-scatter`, `promote-crowd-agent` (the click's command) |
+| F behavior | `approach`, which generalizes Phase 23's `apprehend` |
+| Modifier key | `crowd.witness-range` (Phase 24 §7.3) |
+| Kept | Phase 21's `crowd-scatter`, `promote-crowd-agent` (the click's command) |
 
 ## 13. Editor and playtest
 
@@ -583,13 +585,13 @@ interface CrowdSettings {                    // ProjectSettings.crowds — NEW
 | --- | --- |
 | Directive records (scripted and started routines): key, kind, parameters, ticks, claim sets | The map's delta; at most 16 |
 | Follow trails; follow return ticks | The current map's full state; follows end at `leaveMap()` |
-| Lasting promotions | The map's delta (Phase 20) |
+| Lasting promotions | The map's delta (Phase 21) |
 | Temporary promotions, outbreaks, calls and runs in flight | The current map's full state; dismissed before `leaveMap()` |
 | Vacancies and generations | The map's delta; at most 256 per crowd |
 | Lanes, away lanes, routes, spokes, folds, `claimOf`, remark eligibility | Not saved: derived |
 
 **Older saves.**
-- **Phase 20's scatter ring** in an older save loads into the log as scatter records.
+- **Phase 21's scatter ring** in an older save loads into the log as scatter records.
 - **A save without the new blocks** loads with no directives, no vacancies, and routines started by the clock.
 - There is no version bump.
 
@@ -597,13 +599,13 @@ interface CrowdSettings {                    // ProjectSettings.crowds — NEW
 
 | Item | Budget |
 | --- | --- |
-| Crowd cost per tick with nothing changing | **0**, as in Phase 20 |
+| Crowd cost per tick with nothing changing | **0**, as in Phase 21 |
 | Starting a directive | Claims: one evaluation per agent of the claimed crowds, at most 256 each. Spokes: at most 32 path requests, 4 per tick. `avoid`: one pass over at most 32 lanes × 64 points. |
 | Directives | At most 16 per map; one claim per agent; the `claimOf` lookup is O(1); at most 4 `avoid` areas fold a lane |
-| Drawing | Phase 20's limit of at most 512 agents and 0.5 ms per frame holds, directives and ambient reactions included |
+| Drawing | Phase 21's limit of at most 512 agents and 0.5 ms per frame holds, directives and ambient reactions included |
 | Commutes | Routes built at load: at most 32 per commute at 4 per tick; at most 1,024 lanes per map, home and away |
 | Mob checks | Every 0.5 s per crowd with `mob`: at most 16 faction lookups; agent scans only while a faction is hostile, at most 256 evaluations |
-| Fighters | At most 16 per crowd; temporary NPCs at most 24 per map, apart from 20.18's 24 responders |
+| Fighters | At most 16 per crowd; temporary NPCs at most 24 per map, apart from Phase 23's 24 responders |
 | Witness search | Per crime: at most 1,024 evaluations and 8 `canSee` tests |
 | Follow trails | One point per 0.5 s; a ring of 128 per follow; at most 4 follows per map |
 | Remark eligibility | At most once a second per template, at most 16 templates per crowd |
@@ -650,13 +652,13 @@ interface CrowdSettings {                    // ProjectSettings.crowds — NEW
 ## 17. Emberfall
 
 The fixture gains:
-- **The market crowd** (Phase 20's 120 agents) gets:
+- **The market crowd** (Phase 21's 120 agents) gets:
   - a commute from a new cottages region at dawn, back at dusk (share 0.4);
   - a queue routine at the bakery counter anchor, 8:00–12:00;
   - a gather routine at a new Town Crier anchor, 12:00–12:30, with a cheer clip;
   - a template tagged `pickpocket`, used by a test trigger that promotes one with `approach`.
 - **Villagers report** with `call`. A sixth project file uses `run`, with a `report-point` anchor at the guard post.
-- **The docks crowd** on the second map, in the gang's region (20.18): 60 agents. Half are gang templates with a mob (`maxAlive` 6, `pool` 12); half are dockworkers who flee.
+- **The docks crowd** on the second map, in the gang's region (Phase 23): 60 agents. Half are gang templates with a mob (`maxAlive` 6, `pool` 12); half are dockworkers who flee.
 - **A procession:** the crier walks a patrol at 12:30, and a follow directive trails 12 agents behind him.
 - **A fire:** a trigger starts an `avoid` circle around the well.
 
@@ -664,9 +666,9 @@ The fixture gains:
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **20.20A Directives, commutes and scripted promotion** | Template tags; the evaluation order; claims and the directive log with scatter folded in; `gather`, `avoid`, `queue`, `density`, `follow` and trails; spokes and the walk back; routines; commutes, away lanes and routes; `promote-crowd`, lasting and temporary, `approach`, `return-to-crowd`; vacancies and generations; the vocabulary; editor previews and the overlay; tests | Crowds live by script |
-| **20.20B Mobs and witnesses** | `factionStance` in the resolver; outbreaks, stepping in, fleeing, the return; passerby witnesses; `call` and `run`; `cancel-report`; pausing in dialogue, for every caller; passersby witnessing standing harm; `crowd.witness-range`; tests | Crowds take sides |
-| **20.20C Ambient reactions** | Remark `on` and `when`; near remarks; glance; step aside; the promotion blend; settings and Options; tests | Crowds notice you |
+| **25A Directives, commutes and scripted promotion** | Template tags; the evaluation order; claims and the directive log with scatter folded in; `gather`, `avoid`, `queue`, `density`, `follow` and trails; spokes and the walk back; routines; commutes, away lanes and routes; `promote-crowd`, lasting and temporary, `approach`, `return-to-crowd`; vacancies and generations; the vocabulary; editor previews and the overlay; tests | Crowds live by script |
+| **25B Mobs and witnesses** | `factionStance` in the resolver; outbreaks, stepping in, fleeing, the return; passerby witnesses; `call` and `run`; `cancel-report`; pausing in dialogue, for every caller; passersby witnessing standing harm; `crowd.witness-range`; tests | Crowds take sides |
+| **25C Ambient reactions** | Remark `on` and `when`; near remarks; glance; step aside; the promotion blend; settings and Options; tests | Crowds notice you |
 
 Each chunk passes F §9.6's gates.
 
@@ -687,7 +689,7 @@ Each chunk passes F §9.6's gates.
    - **Replacements.** Each fighter killed is replaced until the pool of 12 is spent.
    - **Calm.** Leaving reach for 20 s ends it. The survivors walk off and vanish only once unseen, and their indices are back on their lanes.
    - **New faces.** The dead indices stay vacant for 24 game hours, then return as new people with new placement keys.
-   - **Disguise.** Wearing the gang's disguise (20.18) prevents the outbreak.
+   - **Disguise.** Wearing the gang's disguise (Phase 23) prevents the outbreak.
 3. **★ The witness** (B). No entity sees a theft in the market; a villager passerby does:
    - **`call`:** it steps out and calls. Killing it before `callMs` stops the report, and the killing is reported if seen.
    - **`run`:** it runs to the guard post. Catching it and choosing a dialogue line that runs `cancel-report` stops it; reaching the post files the theft.
@@ -747,7 +749,7 @@ Each chunk passes F §9.6's gates.
 ### 19.3 Determinism, isolation, budgets
 
 - **Replays** with every directive kind, commutes, outbreaks, reports and promotions reproduce identical state.
-- **Code layout.** `crowd-directives.ts`, `crowd-commutes.ts`, `crowd-mobs.ts` and `crowd-witness.ts` live in `runtime`. The formula stays pure, and the client's use of it is checked against the runtime's at sampled ticks, as in Phase 20.
+- **Code layout.** `crowd-directives.ts`, `crowd-commutes.ts`, `crowd-mobs.ts` and `crowd-witness.ts` live in `runtime`. The formula stays pure, and the client's use of it is checked against the runtime's at sampled ticks, as in Phase 21.
 - **Ambient reactions** live in the client only. A lint check that `runtime` never imports them guards L1.
 - **Budgets:** the bench variant and the zero-allocation gate (§15).
 
@@ -758,7 +760,7 @@ Each chunk passes F §9.6's gates.
 - **Claims:** one claim per agent, stored with the record. `scatter` preempts; `avoid` and `density` claim nobody.
 - **Routes are per lane, never per agent.** Spokes and commute routes are derived and rebuilt on load. Agents walk back and catch up in closed form.
 - **Promotion is lasting or temporary.** Temporary NPCs return to the crowd when their job ends, and are dismissed before `leaveMap()`. Deaths leave vacancies that refill as new people, under new placement keys.
-- **Mobs follow hostility, which has one owner:** Phase 18's resolver, asked at faction level. Scripts change hostility, never the mob.
+- **Mobs follow hostility, which has one owner:** Phase 19's resolver, asked at faction level. Scripts change hostility, never the mob.
 - **Witness order:** entities, then passersby, then suspicion. The report mode is per law. Talking to a reporter pauses it, and `cancel-report` ends it.
 - **Ambient reactions are display-only.** The runtime only reads remark conditions.
 - **One `approach` behavior** serves enforcers, strangers and runners.
@@ -774,7 +776,7 @@ Each chunk passes F §9.6's gates.
 
 | Document | Change |
 | --- | --- |
-| `ROADMAP.md` | Phase 20.20 designed (v1), three chunks |
+| `ROADMAP.md` | Phase 25 designed (v1), three chunks |
 | `ROADMAP_GAP.md` | This phase's questions; coverage |
 | `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | D227, D228, D229; status row; folder index |
 
@@ -782,14 +784,14 @@ Each chunk passes F §9.6's gates.
 
 | Document | Amendment | When |
 | --- | --- | --- |
-| F §4.5 | The schema of §5–§11; the `approach` behavior | 20.20A |
-| Phase 12 | The vocabulary of §12 | 20.20A, B |
-| Phase 18 §4.2, §7.4 | `factionStance(factionId, entity)`: the resolver's layers without grudges, for a faction. Passersby as witnesses of harm (Q1, D229). | 20.20B |
-| Phase 20 §8 | Template caps, tags and fields; spawner routines, commutes, mob and `refillHours`; the evaluation order (§4); the scatter ring becomes the directive log; temporary promotion; placement keys with generations; the signature test's "exactly where it was drawn" becomes "spawned at the formula's position, drawn blended from the agent over 150 ms" | 20.20A, C |
-| Phase 20.18 §6, §7.1, §7.4, §16 | Passersby in the witness order; `report.crowd`; `cancel-report`; calls pause in dialogue; `apprehend` becomes `approach`'s law preset; the in-flight cap shared by calls and runs | 20.20A, B |
-| Phase 20.19 §7.3 | The `crowd.witness-range` key | 20.20B |
-| Phase 13 | Dialogue can run `cancel-report`; a dialogue with a reporter pauses its report | 20.20B |
-| Phase 11 | The Options toggle for ambient reactions | 20.20C |
+| F §4.5 | The schema of §5–§11; the `approach` behavior | 25A |
+| Phase 12 | The vocabulary of §12 | 25A, B |
+| Phase 19 §4.2, §7.4 | `factionStance(factionId, entity)`: the resolver's layers without grudges, for a faction. Passersby as witnesses of harm (Q1, D229). | 25B |
+| Phase 21 §8 | Template caps, tags and fields; spawner routines, commutes, mob and `refillHours`; the evaluation order (§4); the scatter ring becomes the directive log; temporary promotion; placement keys with generations; the signature test's "exactly where it was drawn" becomes "spawned at the formula's position, drawn blended from the agent over 150 ms" | 25A, C |
+| Phase 23 §6, §7.1, §7.4, §16 | Passersby in the witness order; `report.crowd`; `cancel-report`; calls pause in dialogue; `apprehend` becomes `approach`'s law preset; the in-flight cap shared by calls and runs | 25A, B |
+| Phase 24 §7.3 | The `crowd.witness-range` key | 25B |
+| Phase 14 | Dialogue can run `cancel-report`; a dialogue with a reporter pauses its report | 25B |
+| Phase 11 | The Options toggle for ambient reactions | 25C |
 
 ## 22. Questions answered
 
@@ -797,7 +799,7 @@ E answered all four on 7 Dec 2026 (D229), taking every lean. Nothing is open.
 
 | # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Do passersby also count as witnesses for Phase 18's standing harm? | **Yes,** by the same search, without stepping out (§10.4). |
+| Q1 | Do passersby also count as witnesses for Phase 19's standing harm? | **Yes,** by the same search, without stepping out (§10.4). |
 | Q2 | How long before a dead passerby is replaced by a new face? | **24 game hours by default,** set per crowd with `refillHours`; `null` for never (§8.4). |
 | Q3 | When an outbreak calms down, do surviving fighters return to the crowd? | **Yes,** once unseen (§9.4). |
-| Q4 | Apply the pause-in-dialogue and `cancel-report` rule to 20.18's entity callers too? | **Yes:** one rule for every caller (§10.3). |
+| Q4 | Apply the pause-in-dialogue and `cancel-report` rule to Phase 23's entity callers too? | **Yes:** one rule for every caller (§10.3). |

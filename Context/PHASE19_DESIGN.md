@@ -1,660 +1,514 @@
-# Phase 19 — Audio · Technical Design (v2)
+# Phase 19 — Faction Relations, Standing & Friendly Fire · Technical Design (v2)
 
-**Status:** v2 — design (no code yet). Every open question answered (D215). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the mixer in `packages/audio`, and the designs of Phases 6–18. Uses Roadmap v0 numbering; `ROADMAP_v0.md` calls this phase "Audio Playback".
+*Numbered by D231 (G1), in build order. In Roadmap v0 numbering, and in decision-log entries before D231, this was Phase 18.*
+
+**Status:** v2 — design (no code yet). Every open question answered (D213). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the designs of Phases 6–18. Phase numbers follow the build order (D231).
 
 **Depends on:**
-- **F:** §6.9 feedback and presentation events, §6.10 the mixer, the animator's clip cues, regions.
-- **Phase 11:** Options and player preferences, menus, the title screen.
-- **Phase 13:** dialogue nodes and the runner.
-- **Phase 14:** dawn, dusk, `is-night`.
-- **Phase 15:** `interior` regions.
-- **Phase 16:** the `Music` owner and its layers.
+- **F:** factions and the relation grid (§4.5, §7.7), `friendlyFire` (§4.5), attack contact (§7.8), sight (§7.6), variables and `variable-changed` (§5.7), the seeded RNG.
+- **Phase 7:** weapons, `AttackDef` use, the hit-application step.
+- **Phase 8:** items, currencies, `ShopDef`.
+- **Phase 9:** the `progression` component's `level`.
+- **Phase 10:** `affects`.
+- **Phase 12:** the `favor_<factionId>` variables and the Variables editor.
+- **Phase 14:** `provoke`, `pacify`, the hostile dialogue tree, shops.
+- **Phase 13:** `combat-ended`, the corpse rule.
 
 All of them are built before this phase.
 
-**Blocks** (each has an audio need this phase prepares for; see §2):
-- Phase 20: NPC schedules and crowds.
-- Phase 20.5: companions.
-- Phase 20.18: Crime & Bounty.
-- Phase 21: traversal and mounts.
-- Phase 22: weather.
-- Phase 25: localization.
-- Phase 31: mobile.
+**Blocks:**
+- Phase 21 (NPC schedules and crowds): guards and townsfolk react through relations and standing.
+- Phase 22 (companions): the party shares the player's faction, so relations and friendly fire apply to it.
 
-**Stage:** Stage 1 · **Effort:** Extra High. Roadmap v0 had High with one chunk, before the anticipation work in §2 and the memory problem in §0.3. · **Chunks:** two. 19A Playback core; 19B World audio.
+**Stage:** Stage 1 · **Effort:** Extra High · **Chunks:** two. 19A Relations and friendly fire; 19B Standing.
 
 ### Revision history
 
 | | Change | Why |
 | --- | --- | --- |
-| v2 | Q1–Q5 answered. Loudness is measured at import and evened out (§4.6). Footstep hearing range can scale with an authored proficiency or attribute, such as Perception (§6). Base music resumes within 2 minutes. Captions work like Half-Life 2's closed captions: one setting (off, subtitles, full captions), a caption box, speaker colors, sound captions in brackets, no repeats (§8). No intro-then-loop music. | E's answers, 6 Dec 2026 (§0.4) |
-| v1 | First design. Mixer v2 with five buses, priority voices, positional sound, streamed music and a decoded-sound budget. Sound definitions with variation. Engine UI cues. Terrain footsteps from clip cues. Layered ambience with emitters and interior muffling. Region and night music in Phase 16's music owner. Dialogue voice, barks and subtitles. An audit of every phase's audio needs (§2). | E, 6 Dec 2026: "generate Phase 19 design… note everything that would require audio in the following phases… and anticipate them" |
+| v2 | Q1–Q5 answered. `provoke` writes a grudge, so the resolver's grudge and grid layers, mutual hostility and the acquisition change are built with Phase 13, their first consumer (§15). On a faction with standing, `propagateToFaction` drops standing into Hostile (§6). Crime and bounty is a separate phase in the new LoreEngine `ROADMAP.md`. No player difficulty option or faction-level override for friendly fire. | E's answers, 6 Dec 2026 (§0.1) |
+| v1 | First design. A runtime relation grid with per-entity grudges; hostility mutual for fighting, alliance one-way. Friendly fire: a universal toggle plus per-source overrides on weapons, attacks and items; spells follow their own targeting. Standing on a 0–100 scale stored in Phase 12's favor variables, with authored bands that drive hostility, shop prices and yield and bribe odds. Standing moves on witnessed harm and rival spillover. | E's answers, 6 Dec 2026 (§0.1) |
 
 ---
 
-## 0. Findings this design is built on
+## 0. Decisions and findings this design is built on
 
-### 0.1 What the foundation already does
-
-F absorbed most of Roadmap v0's Phase 19. Verified in `packages/audio/src/mixer.ts`, `render/src/feedback.ts` and `runtime/src/sim.ts`:
-
-| Built | Where |
-| --- | --- |
-| Master, music and effects buses, set from `PlayerPrefs.volumes` | `mixer.ts` 57–113 |
-| Suspended until the first user gesture, then resumed | `mixer.ts` 97–106 |
-| Map preload: the map's music and every sound its archetypes' attacks and feedback use | `soundsForMap()`, `mixer.ts` 269–293 |
-| An undecoded sound is skipped, never awaited | `mixer.ts` 143–151 |
-| At most 24 voices; the oldest is stolen | `mixer.ts` 153–157 |
-| `change-bgm` crossfades; a pending track starts once unlocked and decoded | `mixer.ts` 161–189 |
-| `play-sfx` and `change-bgm` raise presentation events the feedback system plays | `sim.ts` 983–984; `feedback.ts` 127–131 |
-| `FeedbackDef.sfx { assetId, volume }` plays on hits, deaths and attack windups | `feedback.ts` 109–169 |
-| Animation clips carry cues, `{ frame, feedbackId }` for "footsteps, swooshes", raised by the animator | `schema/project.ts` 445; `animator.ts` 85–88 |
-| A node count for the leak gate | `mixer.ts` 244–247 |
-
-### 0.2 What nothing does yet
-
-- **No position.** Every sound plays at the same volume everywhere on the map.
-- **No variation.** Every hit plays the same file at the same pitch.
-- **No priority.** A footstep can steal the boss's roar.
-- **No ambience,** no positional sources such as a forge or a waterfall, and no indoor or outdoor difference.
-- **No voice:** no dialogue lines, barks or subtitles.
-- **No UI or system sounds:** menus, pickups, level-ups, quest jingles.
-- **Music** changes only by map, combat and encounter; there is no region or night music.
-- **Pausing** does not touch audio, and a hidden browser tab keeps playing.
-
-### 0.3 Findings that change the design
-
-| # | Verified | Consequence |
-| --- | --- | --- |
-| 1 | **Music is decoded whole.** `changeBgm` plays a buffer from `decodeAudioData` (`mixer.ts` 184). Decoded audio is 32-bit float per sample per channel: about 21 MB per minute of stereo at 44.1 kHz, so a 3-minute track is about 63 MB. Phase 16 preloads the map, combat and encounter tracks. | About 190 MB for three tracks: fine for Emberfall's test clip, not for a real game, and fatal on mobile (Phase 30). **Music and long ambience are streamed; only short sounds are decoded,** under a budget (§4.4). |
-| 2 | Presentation randomness lives in the client (`feedback.ts` 99, "its randomness … particle"), never in the runtime. | Sound variation uses the client's random source, so audio can never change a replay (L1, L5). |
-| 3 | Clip cues already exist and are raised as presentation `cue` events. | Footsteps need one more cue variant that picks its sound from the terrain underfoot (§6). No new channel. |
-| 4 | Phase 16's `Music` is the only source of automatic music changes, with layers `map`, `combat` and `encounter`. | Region and night music are new **inputs** to that same owner, not a second music system (§7.4). |
-| 5 | Phase 15's `interior` flag already changes cutaway, light, fast travel, weather and the area map. | Audio becomes one more reader: outdoor sound is muffled inside (§7.3). |
-| 6 | **Cross-document inconsistency X2:** Phase 11 §9 lists `volumes: { master; music; sfx }` "reserved, no-op mixer", while F's `PlayerPrefs.volumes` is `{ master; music; effects }` and live (Phase 11 R.5). | Phase 11 is annotated to F's names (§18). This phase adds three more buses. |
-
-### 0.4 E's decisions (6 Dec 2026, v1's open questions)
+### 0.1 E's decisions (6 Dec 2026)
 
 | Question | E's decision | What it means here |
 | --- | --- | --- |
-| Q1 Even out loudness at import | **Yes.** | §4.6 |
-| Q2 Intro-then-loop music | **Not now.** | Loops baked into one file (§3). |
-| Q3 Whose footsteps are heard | **Everyone within range. If cheap, tie the range to a skill such as Perception or Detection.** | Cheap: the client already reads the player's proficiency levels and attributes, so the range scales with one authored proficiency or attribute (§6). |
-| Q4 Map music resumes after combat | **Yes, within 2 minutes.** | §7.4, unchanged. |
-| Q5 Sound captions | **Yes, like Half-Life 2's closed captions.** | §8 |
+| Friendly fire | **A universal toggle, plus case-by-case toggles on weapons, spells, items and so on** (E's brief). | `ProjectSettings.friendlyFire` stays the universal toggle. Weapons, creature attacks and damaging items carry an optional `friendlyFire: 'on' \| 'off'` that overrides it (§5). |
+| Does friendly fire make a spell aimed at enemies hurt allies in its blast? | **No; spells follow their targeting.** | A spell's or ability's toggle is its existing `affects` (Phase 10): `'all'` hurts allies, `'enemies'` never does. Spells get no second field, and the universal toggle does not apply to them (§5.2). |
+| What standing drives | **Hostility by band, shop prices, yield and bribe odds.** | §7.3, §8, §9. |
+| What moves standing automatically | **Harming members, and rival spillover.** No decay. | §7.4, §7.5 |
+| When harm counts | **Only if witnessed.** | The victim surviving it, or a member who can see it (§7.4). |
+
+Follow-up answers, 6 Dec 2026 (v1's open questions):
+
+| Question | E's decision | What it means here |
+| --- | --- | --- |
+| Q1 `provoke` as a grudge | **Yes.** | Phase 14's `provoke` writes a grudge; `provokedFaction` is gone. Phase 14 is built first, so it builds the grudge layer, mutual hostility and the acquisition change (§15). |
+| Q2 Friendly fire as a player difficulty option | **No.** | Not built. |
+| Q3 Faction-level friendly fire | **No; universal and per source only.** | Not built. |
+| Q4 Crime and bounty | **A separate phase, on top of the current ones, in the roadmap.** | Added to the new LoreEngine `ROADMAP.md` after Phase 22. |
+| Q5 `propagateToFaction` on a standing faction | **Yes, drop standing into Hostile.** | §6 |
+
+### 0.2 Is this the right phase?
+
+Yes. Roadmap v0's Phase 18 is "Faction Relations, Standing & Friendly Fire", with chunks 18A (relations and fire) and 18B (standing). This design keeps that split. Phase 14 §6.5 deferred standing here, and gap G2 (hostiles do not acquire whoever hits them) was proposed here.
+
+### 0.3 Findings from source
+
+| # | Verified | Where | Consequence |
+| --- | --- | --- | --- |
+| 1 | `FactionTable` builds the relation grid once at session start from `FactionDef.relations` and is never written again. Relations are one-way ("a's stance toward b"); missing is neutral; a faction is its own ally; no faction is neutral to everyone. | `runtime/src/factions.ts`; F §7.7 | Relations cannot change in play today. This phase adds a mutable runtime copy and saves its changes (§4.3). |
+| 2 | Four places read relations: acquisition (`brains.ts` 172), attack contact (`combat.ts` 348), click orders (`orders.ts` 59), and the `relation` condition (`conditions.ts` 132). | runtime | One resolver replaces the three entity-level reads (§4.2). The condition reads the runtime grid. |
+| 3 | A click on an entity is an attack only when the **clicker** regards it as hostile. | `orders.ts` 59 | A faction that turns hostile toward the player one-way, or an NPC with a grudge, could attack the player while a click on it opened dialogue. Hostility must be mutual for fighting (§3.2). |
+| 4 | Acquisition drops a target only when it dies, becomes untargetable, or goes unseen for `forgetMs`. | `brains.ts` 141–151 | A pacified or befriended enemy would keep attacking. It must also drop a target that is no longer hostile (§4.4). |
+| 5 | Attack contact skips allies unless `friendlyFire` is on; it is a single project setting. | `combat.ts` 348; F §4.5 ("Phase 18 adds per-source overrides") | The per-source chain goes here and in the shared hit step (§5). |
+| 6 | Phase 10's `affects` ('enemies', 'allies', 'all', 'self') already decides who a skill can touch. | `PHASE10_DESIGN.md` §5.3 | E's answer: spells follow it. It resolves through this phase's relations. |
+| 7 | Phase 8 items have a `damage` effect that goes through Phase 7's `deal-damage` (the thrown flask). | `PHASE8_DESIGN.md` R.4, §4.3 | A damaging item is a friendly-fire source. |
+| 8 | Phase 12 auto-creates a save-scoped number variable `favor_<factionId>` per faction. Variables have no bounds. | `PHASE12_DESIGN.md` §6.6, R.2; F `VariableDef` | Standing **is** that variable; one store, no copy. Optional `min` and `max` on variables keep it in 0–100 whichever action writes it (§7.1). |
+| 9 | Phase 14's `provoke` swapped an NPC's `faction` to `provokedFaction` (default the seed `hostile` faction), saved as a component patch. `propagateToFaction` switched every member. `pacify` reversed it. | `PHASE14_DESIGN.md` R.3, §6.1–§6.3 | **Changed by Q1 (D213):** `provoke` now writes a grudge, and Phase 14 builds it. |
+| 10 | Phase 14's hostile tree offers yield and bribe as authored choices; §6.2c planned "a `yield` action that consults standing and the level gap" once standing exists. | `PHASE14_DESIGN.md` §6.2c | `attempt-yield` and `bribe` (§9). |
+| 11 | `ShopDef` names its `merchantId`; buy prices are authored per stock row; sales pay `sellRateMultiplier` × value, and that margin is what keeps Phase 8's no-arbitrage rule. | `PHASE8_DESIGN.md` §5.3; `PHASE14_DESIGN.md` §5.3 | Standing scales buy prices only, never below any sell rate (§8). |
+| 12 | Enemies have no level; only the player's `progression` has one. | `PHASE9_DESIGN.md` §5.2, §7.1 | The level gap in the yield curve reads a fixed `progression.level` on NPCs that have one, and 1 otherwise (§9). |
+| 13 | F's editor already has the N × N faction grid. | F §8.6 | Standing settings join each faction's form (§12). |
 
 ---
 
 ## 1. Goal
 
-At the end of this phase, sound sits in the world:
-- A bandit's sword rings louder up close and to the left when he is on the left.
-- Footsteps change with the ground underfoot.
-- A forge hums near the smithy, and the forest has birds by day and crickets by night.
-- Stepping into a tavern muffles the wind outside.
+At the end of this phase, who fights whom can change during play: an author can make two factions go to war, and a villager struck by accident turns on whoever hit them. Friendly fire is one universal toggle, overridden per weapon, creature attack and damaging item. Spells follow their own targeting. The player has a standing of 0–100 with each faction that opts in. Its named bands decide whether that faction is hostile, what its merchants charge, and how readily its fighters accept a surrender or a bribe. Standing rises and falls with authored deeds, with witnessed attacks and killings of its members, and with help given to its enemies.
 
-Music follows the map, then the district, then the night, under Phase 16's combat and boss music. Dialogue can be voiced and subtitled, NPCs can bark a line, and the menus, pickups, level-ups and quests each have an authored sound. Hours of music cost almost no memory. Every later phase that needs sound (crowds, companions, guards, mounts, weather, localized voice, phones) finds a seam ready for it (§2).
-
-## 2. The audio audit: every phase's needs
-
-E asked for every audio need in the roadmap, anticipated. **Built** means this phase builds it. **Seam** means this phase builds the mechanism, and the named phase only authors or toggles it.
-
-### 2.1 Phases built before this one
-
-| Phase | Audio need | Answer here |
-| --- | --- | --- |
-| F | Hits, deaths, windups; `play-sfx`; map music | Kept, and made positional (§5) |
-| 6 Stats | Guard break; stamina running out | Feedback on their engine effects (§5.3); `combatFeedback` gains `guardBreak` |
-| 7 Equipment | Glance and block sounds (`combatFeedback`) | Already feedback; made positional |
-| 8 Items | Pick up, coins, equip, use an item | UI cues `item-pickup`, `coins`, `equip`, `use-item` (§5.4) |
-| 9 Enemies | Growls, idle calls, death cries | Hurt and death feedback; idle calls are an intermittent **emitter** on the archetype (§7.2) |
-| 10 Spells | Cast windup, impact, a projectile's hum in flight | Windup and impact feedback; **a projectile carries a looping emitter** (§7.2; amendment) |
-| 11 Shell | Menus, the title screen, saving, Options | UI cues `menu-open`, `menu-close`, `hover`, `confirm`, `cancel`, `error`, `save`; `titleMusic`; Options gains three sliders and three toggles (§8) |
-| 12 Variables | `fire-event` sounds | Authored with `play-sfx` |
-| 13 Dialogue, shops | A line advancing; buying and selling; voiced lines; speaker blips | `dialogue-advance`, `shop-buy`, `shop-sell`; **dialogue voice and blips** (§7.5); captions (§8.1) |
-| 13.5 Quests | Started, completed, failed | `quest-started`, `quest-completed`, `quest-failed`: stingers on the music bus (§4.2) |
-| 14 Clock | Day and night | **Night music and night ambience**, crossfaded at dawn and dusk (§7.1, §7.4) |
-| 15 World map | Travel, discovery, interiors | `travel`, `map-discovered`; **interior muffling** (§7.3) |
-| 16 Combat | Combat music, boss music, knockouts | Streamed (§4.3); **world audio muffled while the player is knocked out** (§7.3) |
-| 17 Proficiencies | Level-up | `proficiency-up` stinger |
-| 18 Factions | Standing up and down; being seen | `standing-up`, `standing-down`, `witnessed` |
-
-### 2.2 Phases after this one
-
-| Phase | Audio need | Seam here | That phase does |
-| --- | --- | --- | --- |
-| 20 Schedules | The smithy's hammering only while the smith works | Emitters with `activeHours` and `set-sound-emitter` (§7.2) | Toggles emitters from schedule states |
-| 20 Crowds | Market walla that grows with the crowd | **Ambience layers with intensity** (§7.1): layer `crowd` | Sets the `crowd` layer's intensity from agent density near the listener |
-| 20.5 Companions | Barks in combat and travel; speaking up in other conversations | `speak` with subtitles and per-speaker cooldown; dialogue voice (§7.5) | Authors barks on companion events |
-| 20.18 Crime & Bounty | Guards shouting; alarm bells | `speak`; positional `play-sfx { at }`; emitters | Authors the shouts and bells |
-| 21 Traversal | Hooves, paws and boots; splashing; wings; cart wheels | Footstep **variants** per archetype and terrain (§6); emitters that follow a moving entity | Adds the `swim` and `fly` footstep cases and mount emitters |
-| 22 Weather | Rain, wind, thunder, muffled indoors | Ambience layer `weather` with intensity; interior muffling applies to it (§7.1, §7.3) | Sets the layer and fires thunder one-shots in step with its lightning flash |
-| 23 Economy | Trading sounds | UI cues `shop-buy` and `shop-sell` | Nothing new |
-| 25 Localization | Voice in each language | All voice goes through `SoundDef` (§4.1), so one place swaps clips by locale | Adds per-locale clips to `SoundDef` |
-| 28 Publishing | Audio is a game's largest asset type | Streaming by asset (§4.3) works as well from a URL as from local storage; the size lint (§11) | Hosts and serves audio |
-| 30 Moderation | Uploaded audio is user content | — | Reviews it with other assets |
-| 31 Mobile | Touch unlock; tab switching; less memory | Unlock on any gesture (F), suspend on a hidden tab (§4.5), budgets and voice caps as client settings (§13) | Lowers the client limits |
-
----
-
-## 3. Non-goals
+## 2. Non-goals
 
 | Deferred | Owner |
 | --- | --- |
-| Occlusion by geometry (raycasts through walls and cliffs) | Not planned. Interiors use region muffling (§7.3), which costs nothing per frame. |
-| 3D HRTF panning | Not planned. Stereo pan by screen position suits a fixed-angle hex view (§5.1). |
-| Reverb and other effects per region | Not planned. A low-pass muffle is the only filter. |
-| Dynamic or adaptive music (stems, layers that fade in with tension) | Not planned. Tracks switch whole, by Phase 16's layers. |
-| Intro-then-loop music | Not built. Authors bake a track's loop into one file (Q2). |
-| Transcoding audio on import | Not built. The import lint warns about uncompressed music (§11); Phase 28 may add transcoding. |
-| A sound or music editor (waveforms, trimming) | Not planned. Authors bring finished files. |
-| Text-to-speech | Not planned. |
-| Per-material hit sounds (steel on plate versus steel on leather) | Not built. Hit feedback is per attack. |
+| Standing decay over time | Not built (E, 6 Dec). |
+| A crime and bounty system (fines, jail, guards arresting) | **Phase 23 (Crime & Bounty)**, a separate phase after Phase 22 in the LoreEngine `ROADMAP.md` (D213, D218). It builds on this phase's witnesses and standing. |
+| Standing between NPC factions, or between the player's companions and factions | Not built. Standing is the player's; faction-to-faction stance is the relation grid. Companions are Phase 22. |
+| A faction-level friendly-fire override (Roadmap v0's fourth level) | Not built (D213): universal and per source only. |
+| Friendly fire as a player difficulty option | Not built (D213): the universal toggle is the game's setting. |
+| Multi-faction membership | Not built; Phase 14 §6.4's "one faction, many tags" stands. |
+| Witnesses who report later, or witness memory that killing them erases | Not built. Witnessing is decided at the moment of the act (§7.4). |
+| Stealth and detection beyond line of sight (light, sound, disguise) | Not planned in LoreEngine today. |
 
-## 4. The mixer, version 2 (19A)
+## 3. The central design decision
 
-### 4.1 Sound definitions
+### 3.1 Three layers, one resolver
 
-A raw asset id stays valid everywhere F uses one. A `SoundDef` adds what a game needs once it has more than a test map.
+Who regards whom how is decided in exactly one function, `relations.stance(i, j)`: entity *i*'s stance toward entity *j*. The first layer that has an answer wins:
 
-```ts
-interface SoundDef {                       // Project.sounds — NEW, at most 1,024
-  id: Id<'sound'>;
-  name: string;
-  clips: Id<'asset'>[];                    // 1..16; one at random, never the same twice in a row
-  bus: 'effects' | 'ambience' | 'ui' | 'voice' | 'sting';
-  volume: number;                          // 0..1
-  pitchJitter: number;                     // 0..0.5: playback rate ± this fraction
-  volumeJitter: number;                    // 0..0.5
-  spatial: boolean;                        // positional when played at a place (§5)
-  radius: { inner: number; outer: number };// hexes: full volume inside inner, silent beyond outer
-  priority: number;                        // 0..255; higher survives voice stealing
-  maxInstances: number;                    // copies playing at once; default 4
-  minIntervalMs: number;                   // a restart within this is dropped; default 30
-  caption?: { text: string; color?: string; lengthMs?: number; noRepeatMs?: number };   // §8.1
-}
+| Layer | What it holds | Written by |
+| --- | --- | --- |
+| 1. **Grudge** | This entity is hostile to one faction, whatever its own faction thinks. | Phase 14's `provoke`, and being struck while not hostile (§4.4). `pacify` clears it. |
+| 2. **Standing band** | A standing-driven faction's stance toward the player's faction, from the player's band (§7.3). | 19B, on every standing change |
+| 3. **Relation grid** | Each faction's stance toward each other faction: authored, plus runtime changes. | `set-relation` (§4.3) |
 
-/** Everywhere a sound is chosen. The asset form is F's shape, kept as shorthand. */
-type SoundRef = { soundId: Id<'sound'>; volume?: number } | { assetId: Id<'asset'>; volume: number };
-```
+Each layer has one writer, and no system reads relations any other way.
 
-`FeedbackDef.sfx` and `play-sfx` accept either form. A bare asset behaves as a one-clip sound on the effects bus: spatial, radius 2 to 20 hexes, priority 128, four instances, 30 ms interval.
+The alternatives lose:
+- **Re-swapping factions for every change** (Phase 14's original provocation model). A villager hit by a bandit would join the seed `hostile` faction and might then be welcomed by monsters or attacked by the guards. A grudge changes one stance and nothing else, which is why `provoke` now writes one too (D213).
+- **A separate standing store.** Standing would then live in two places, the favor variable that Phase 12 already ships and a new one. It lives only in the variable.
 
-### 4.2 Buses
+### 3.2 Hostility is mutual for fighting; alliance is one-way
+
+The grid stays asymmetric, as F and Warcraft III have it. Fighting reads it like this:
 
 ```
-master ─┬─ music ──── sting        (stingers duck the music track under them)
-        ├─ effects                 (world one-shots and emitters)
-        ├─ ambience ── outdoor     (beds and sprinkles; the outdoor sub-bus can be muffled, §7.3)
-        ├─ ui                      (never muffled, never paused)
-        └─ voice                   (ducks music and ambience while a line plays)
+hostile(i, j) = stance(i, j) is hostile  OR  stance(j, i) is hostile
+ally(i, j)    = stance(i, j) is ally
 ```
 
-- **Volumes.** `PlayerPrefs.volumes` gains `ambience`, `ui` and `voice`, each defaulting to the old `effects` value when missing (§8).
-- **Stingers** are short musical cues for level-ups and quest results. One plays on the `sting` bus and lowers the music track by 9 dB for its length.
-- **Voice** lowers music and ambience by 6 dB while a line plays.
+- **Acquisition, click-to-attack, and Phase 10's `affects: 'enemies'`** use `hostile`. Someone attacking you can always be fought back, and your allies help against them.
+- **Friendly fire and `affects: 'allies'`** use `ally`, as the attacker or caster sees it.
 
-### 4.3 Music and long ambience are streamed
-
-- **When to stream.** Assets longer than 20 seconds, judged by `AssetRef.durationMs`, are never decoded. They play through a media element feeding the mixer: `HTMLAudioElement` into `MediaElementAudioSourceNode` into the bus. Crossfades work exactly as now, on the gain nodes.
-- **Cost.** Streaming keeps memory near the compressed file size instead of the decoded size.
-- **Where the audio comes from.** The client hands the element an object URL of the stored blob. Phase 28 can hand it a network URL instead.
-- **At most four streams:** music now and music fading, and ambience now and ambience fading.
-- **The gap risk, stated rather than assumed.** Whether a media element loops one file without an audible gap differs by browser. 19A's browser check measures it on every supported browser. Where a loop gaps, a track under 60 seconds falls back to a decoded buffer, which loops without a gap.
-
-### 4.4 Short sounds are decoded under a budget
-
-- **Budget:** decoded buffers stay under **32 MB**, a client setting.
-- **What stays.** The sounds the current map needs (`soundsForMap`, extended in §11) are pinned. Everything else is evicted least-recently-used.
-- **Skipped, not awaited.** A sound evicted and played again is skipped once and reloaded, exactly F's rule for undecoded sounds.
-
-### 4.5 Voices, priority, pausing
-
-- **Pools:**
-  - world: 24 voices, one-shots and emitters;
-  - UI: 4;
-  - voice: 2;
-  - music and ambience beds: the streams of §4.3.
-
-  World sounds can never take a UI or voice slot.
-- **Stealing.** In a full pool, the lowest priority goes first, then the farthest from the listener, then the oldest. A new sound that ranks below everything playing is not started.
-- **Per-sound limits:** `maxInstances` and `minIntervalMs` drop the excess before stealing is considered. Ten arrows landing in one tick play as four.
-- **Pause and menus:**
-  - when the client pauses or a menu opens, world buses (`effects`, `ambience`, `voice`) fall to −18 dB over 200 ms, and return when it closes;
-  - `music` and `ui` continue.
-- **A hidden tab** suspends the audio context; it resumes when the tab is visible again.
-
-### 4.6 Loudness, evened out at import (E, Q1)
-
-- **Measuring.** When an audio asset is imported, the editor decodes it once offline and measures its integrated loudness: K-weighted and gated, per ITU-R BS.1770. That is two biquad filters and a gated mean square. The result is stored on the asset: `AssetRef.loudness` (LUFS, new optional field).
-- **Applying.** The mixer gives every sound and stream a normalization gain of `settings.audio.loudnessTarget − loudness`, clamped to ±12 dB, before the sound's own `volume`.
-  - `loudnessTarget` defaults to −18 LUFS.
-  - A quiet footstep recording and a loud explosion recording now start level; `volume` and the bus sliders are left for artistic balance.
-- **Assets imported before this phase** have no measurement and get no correction. The editor offers "Measure loudness" over all of them at once.
+Without this rule a faction that turned hostile one-way, or an NPC holding a grudge, could attack the player while a click on it opened dialogue (§0.3 #3). That is a change to F §7.7, recorded in §18.
 
 ---
 
-## 5. Sound in the world (19A)
+## 4. Relations (19A)
 
-### 5.1 The listener
+### 4.1 Data
 
-The listener is the player entity, or the camera target when there is no player, as in the editor's playtest without one.
+```ts
+// No change to FactionDef.relations (F §4.5). Additions elsewhere:
 
-- **Distance** is 3D in hexes, height included, so a sound on a plateau overhead is a little farther.
-- **Attenuation:** full volume inside `inner`, then down to silence at `outer` along `(1 − t)²`, where t runs from 0 at `inner` to 1 at `outer`.
-- **Panning** is stereo, by the source's horizontal screen offset from the listener, clamped to ±0.8 so nothing is fully one-sided.
-- **Updates.** Gain and pan are updated once per frame for playing spatial voices, at most 24.
-- **Culling.** A spatial sound beyond `outer` at the moment it would start is not started, and counts as culled in the debug overlay.
+interface EquipmentDef { friendlyFire?: 'on' | 'off' }   // Phase 7 — weapons; absent = the attack's or universal
+interface AttackDef    { friendlyFire?: 'on' | 'off' }   // F — creature and unarmed attacks
+interface ItemDef      { friendlyFire?: 'on' | 'off' }   // Phase 8 — items with a damage effect
 
-### 5.2 Where positional sounds come from
+// Actions
+| { type: 'set-relation'; a: Id<'faction'>; b: Id<'faction'>; is: 'hostile' | 'neutral' | 'ally'; mutual: boolean }
 
-| Source | Position |
+// Event
+| { type: 'relation-changed'; a?: Id<'faction'>; b?: Id<'faction'> }
+```
+
+### 4.2 The resolver
+
+`Relations` in `runtime` (`relations.ts`) owns the runtime grid and the grudges. `stance(i, j)`, `hostile(i, j)` and `ally(i, j)` are O(1): one grudge compare, then one grid read.
+
+The resolver replaces `factions.between` at acquisition, contact and click orders. F's `relation` condition (faction to faction) reads the runtime grid, so it sees `set-relation` and standing.
+
+**Who builds what (D213).** Phase 14 builds the resolver with its grudge and grid layers, the three call-site changes, mutual hostility and the acquisition change, because `provoke` needs them first. This phase adds writes to the grid (§4.3), struck-neutral grudges and retaliation (§4.4), and the standing layer (§7).
+
+### 4.3 Relations that change in play
+
+- **`set-relation`** writes one cell, or both when `mutual`. It raises `relation-changed` when a cell actually changes.
+- **Cells owned by standing are refused.** A standing-driven faction's stance toward the player's faction belongs to standing (§7.3). `set-relation` on that cell is refused with a diagnostic, and the validator rejects it in map triggers: one owner per cell.
+- **The save** keeps a list of cells that differ from the authored grid, at most one per pair, and replays it on load.
+- **The diagonal is always ally.** `set-relation` on a faction with itself is refused.
+
+### 4.4 Being struck
+
+These rules sit in the shared hit-application step (Phase 18 C3), so weapons, creature attacks, items and spells all obey them. They apply when a hit lands on a living, standing victim with health.
+
+1. **Grudge.** If the victim is not hostile toward the attacker and does not regard it as an ally, it gains a grudge against the attacker's faction. That is a neutral being hit, including by friendly fire from a neutral. One grudge per entity; a new one replaces the old. An attacker with no faction gives no grudge.
+2. **Retaliation (closes gap G2).** If the victim has `acquisition`, has no target, and is now hostile to the attacker, it targets the attacker at once, without waiting for sight.
+
+**Pacify** (Phase 14) also clears the grudge.
+
+**Acquisition change.** A target is also dropped as soon as it is no longer `hostile` to the acquirer, checked on the same staggered scan. A pacified, yielded or bribed enemy stops fighting within a tenth of a second.
+
+### 4.5 Save
+
+| What | Where |
 | --- | --- |
-| Feedback (`hurt`, `death`, `attack-hit`, windups, `cue`) | The entity the event names, read from the view at that frame |
-| `play-sfx { at }` (new optional `at: EntityMatch`) | Each matched entity, at most 8 per action |
-| Emitters (§7.2) | The emitter's entity, every frame while it plays |
-| Footsteps (§6) | The stepping entity |
-| `play-sfx` with no `at` | Non-spatial, as in F |
+| Runtime grid changes | `relations: { a; b; is }[]` on the save, only cells that differ from the authored grid |
+| Grudges | `grudge?: Id<'faction'>` in the entity's saved state: full state on the current map, a `changed` patch for placements elsewhere |
 
-### 5.3 New combat feedback
-
-`ProjectSettings.combatFeedback` (Phase 7 R.7) gains `guardBreak?: Id<'feedback'>`, played on the guard-break engine effect (Phase 6 R.4).
-
-### 5.4 UI and system cues
-
-Engine systems raise **named cues**; the project maps each to a sound. The list is engine-owned, because the systems that raise the cues are engine code. The sounds are authored.
-
-```ts
-ProjectSettings.uiSounds: Partial<Record<UiCue, SoundRef>>   // NEW
-
-type UiCue =
-  | 'menu-open' | 'menu-close' | 'hover' | 'confirm' | 'cancel' | 'error' | 'save'      // Phase 11
-  | 'item-pickup' | 'coins' | 'equip' | 'use-item'                                      // Phase 8
-  | 'dialogue-advance' | 'shop-buy' | 'shop-sell'                                       // Phase 13
-  | 'quest-started' | 'quest-completed' | 'quest-failed'                                // Phase 13.5
-  | 'travel' | 'map-discovered'                                                         // Phase 15
-  | 'level-up' | 'proficiency-up'                                                       // Phases 9, 17
-  | 'standing-up' | 'standing-down' | 'witnessed';                                      // Phase 18
-```
-
-- **How they are raised:** each owning phase raises a presentation event, `ui-cue`, with the cue's name. Phases 8–18 are built before this one, so 19A adds the raise in each owner: one line per cue, listed in §18.
-- **Unmapped cues** are silent.
-- **Bus defaults:** quest, level-up and proficiency cues default to the `sting` bus; the rest to `ui`.
+Standing-driven cells are not saved; they are recomputed from standing on load.
 
 ---
 
-## 6. Footsteps from the ground (19A)
+## 5. Friendly fire (19A)
 
-Clip cues gain one variant:
+### 5.1 The chain
 
-```ts
-// ClipDef.cues (F), additive
-| { frame: number; footstep: true }       // the sound comes from the ground under the entity
-```
-
-The animator already raises a `cue` when a clip enters a frame. A footstep cue is resolved by the client:
+When a hit from the attacker would land on a victim the attacker regards as an ally (`ally(attacker, victim)`, the attacker's own view):
 
 ```
-TerrainDef.footsteps?: Record<string, SoundRef>     // NEW: 'default', plus variants
-ComponentData.footsteps?: { variant: string }       // NEW: 'boots' (default), 'hooves', 'paws'…
-
-sound = terrain.footsteps[entity.variant] ?? terrain.footsteps.default ?? settings.defaultFootstep
+weapon hit:      weapon.friendlyFire ?? attack.friendlyFire ?? project.friendlyFire
+creature attack: attack.friendlyFire ?? project.friendlyFire
+item damage:     item.friendlyFire ?? project.friendlyFire
+'on'  → the hit lands as on anyone else
+'off' → no hit: no damage, no knockback, no hitstop, no onHit
 ```
 
-- **Who is heard (E, Q3):** everyone within the player's **hearing range**, at most 6 footsteps playing at once, nearest first, at priority 16, the lowest. A crowd of feet never crowds out a sword.
-- **The hearing range** is authored, and can grow with a skill:
+The most specific source wins, in both directions: a game with friendly fire off can author one cleaving axe that hits allies, and a game with it on can author a healer's staff that never does.
 
-  ```ts
-  ProjectSettings.hearing: {                         // NEW
-    baseHexes: number;                               // default 8
-    maxHexes: number;                                // default 20
-    scaling?: {
-      by: { proficiencyId: Id<'proficiency'> } | { attributeId: Id<'attribute'> };   // Perception, Detection…
-      hexesPerPoint: number;                         // + this many hexes per level or attribute point
-    };
-  }
-  range = clamp(baseHexes + points × hexesPerPoint, 0, maxHexes)
-  ```
+**Dual-wield.** Contact decides once per swing whether a victim is hit at all, using the main-hand weapon (Phase 7 R.5's one activation). The off-hand instance follows that decision.
 
-  - **Where the points come from.** The client reads the player's level in a Phase 17 proficiency, or the player's effective attribute from Phase 6, from the same view the Character screen uses. That is one lookup per frame, so it is cheap.
-  - **Attenuation.** A footstep fades from full at 1 hex to silence at the edge of the range, so a perceptive player hears distant steps faintly rather than loudly.
-  - **Effect on play.** It changes what the player hears and nothing in the simulation. An enemy's footsteps are information, never a mechanic.
-- **Airborne entities** are silent, which covers scripted jumps.
-- **Phase 21** adds swimming and flying as variants keyed by movement mode, and mounts by their own variant. No new mechanism.
+### 5.2 Spells and abilities follow their targeting (E)
+
+A Phase 10 skill has no friendly-fire field, and the universal toggle does not apply to it. Its `affects` is its toggle:
+- `'enemies'` never touches allies.
+- `'all'` touches everyone in its shape, allies included.
+- `'allies'` and `'self'` never deal damage to anyone else.
+
+Projectiles pass through entities their skill does not affect. A friendly-fire field on skills would be a second field for what `affects` already says.
+
+### 5.3 What friendly fire is not
+
+- **Healing and buffs** are not friendly fire; they follow `affects` (Roadmap v0's rule).
+- **Self-damage** is Phase 10's `includeCaster`.
+- **Damage over time** from a status hits the entity carrying it, which its source already chose.
+- **Terrain damage** has no attacker.
+- **Neutrals** are always hittable. Hitting one gives it a grudge (§4.4).
 
 ---
 
-## 7. World audio (19B)
+## 6. Interactions settled in 19A
 
-### 7.1 Ambience: beds, sprinkles and layers
-
-```ts
-interface AmbienceDef {                    // Project.ambiences — NEW, at most 128
-  id: Id<'ambience'>;
-  name: string;
-  bed?: Id<'asset'>;                       // a looping track, streamed
-  bedNight?: Id<'asset'>;                  // between dusk and dawn (Phase 14), crossfaded at each
-  sprinkles?: {                            // at most 8: birds, distant dogs, a creaking sign
-    sound: SoundRef;
-    everyMs: [number, number];             // a random wait between plays
-    around: number;                        // hexes: played at a random point this far from the listener
-  }[];
-  volume: number;
-}
-
-MapDef.ambienceId?: Id<'ambience'>;        // NEW
-RegionDef.ambienceId?: Id<'ambience'>;     // NEW: replaces the map's while the listener stands inside
-```
-
-**One `Ambience` owner in the client mixes named layers.** Each layer is an `AmbienceDef` plus an intensity from 0 to 1:
-
-| Layer | Set by | Intensity |
-| --- | --- | --- |
-| `place` | This phase: the listener's region's ambience, otherwise the map's, crossfaded over 1.5 s on region change | Always 1 |
-| `crowd` | **Phase 20** | Agent density near the listener |
-| `weather` | **Phase 22** | Storm strength |
-
-Layers are a small fixed table. A later phase sets a layer; it never adds a second ambience system. Sprinkles are spatial one-shots, so they pan and attenuate like any other.
-
-### 7.2 Emitters: places and things that sound
-
-```ts
-ComponentData.soundEmitter?: {             // NEW, on any archetype or placement
-  sound: SoundRef;
-  mode: 'loop' | { everyMs: [number, number] };   // a forge's roar, or a wolf's occasional howl
-  activeHours?: [number, number];          // Phase 14 hours; silent outside them
-  enabled: boolean;                        // default true; toggled by set-sound-emitter
-}
-
-| { type: 'set-sound-emitter'; target: EntityMatch; enabled: boolean }   // NEW action
-```
-
-- **Position.** An emitter plays at its entity's position and follows it as it moves. That covers a cart's wheels (Phase 21) and a projectile's hum (Phase 10).
-- **Distance.** It starts when the listener comes within its sound's `outer` radius and stops beyond it.
-- **Cost.** A looping emitter holds one world voice while in range. A world with 200 waterfalls costs only the few near the player.
-- **State.** `enabled` is saved like any component change (F §5.10). The playing itself is presentation and is never saved.
-
-### 7.3 Inside and outside, and being knocked out
-
-**Interiors** (Phase 15's `interior` regions). While the listener stands in an interior region, two things are muffled with a 1,200 Hz low-pass and −10 dB, ramped over 300 ms:
-- the **outdoor** ambience sub-bus, which carries the map's `place` layer, the `weather` layer and sprinkles;
-- emitters standing outside interior regions.
-
-While the listener is outside, emitters that stand inside an interior region are muffled the same way. That is a tavern's fire heard from the street. An emitter's inside or outside is decided by its cell when it starts.
-
-Phase 15's interior table gains the row "Audio: muffles outdoor sound" (§18).
-
-**Knockouts.** While the player is incapacitated (Phase 16), the world buses take the same low-pass and −6 dB, and lift as they stand up. Being knocked out sounds like being knocked out.
-
-### 7.4 Music by region and by night
-
-Phase 16's `Music` stays the only owner of automatic music. It gains two inputs.
-
-```ts
-MapDef.bgmNight?: Id<'asset'>;                          // NEW: played between dusk and dawn
-RegionDef.music?: { assetId: Id<'asset'>; night?: Id<'asset'>; fadeMs: number };   // NEW
-```
-
-**The base track** is the music of the innermost region holding the listener, meaning the first in authored order, or else the map's, with the night version between dusk and dawn.
-
-**Layer changes:**
-
-| Transition | If | Change |
-| --- | --- | --- |
-| Region entered or left; dusk or dawn | The layer is `map` | Crossfade to the new base track |
-| The same | The layer is `combat` or `encounter` | Remembered; played when the layer returns to `map` |
-| Any return to `map` | — | Plays the current base track |
-
-The combat and encounter rows of Phase 16 §5.6 are unchanged; this is one more column of inputs to the same table.
-
-**Resuming.** A base track that was interrupted by combat or an encounter resumes where it left off, if it was interrupted less than 2 minutes ago; otherwise it starts over. Combat and encounter tracks always start from the beginning (Q4).
-
-**`titleMusic?`** on `ProjectSettings` plays on Phase 11's title and load screens.
-
-### 7.5 Voice
-
-**Dialogue lines** (Phase 13):
-```ts
-DialogueNode.voice?: SoundRef               // NEW: a voiced line, on the voice bus, non-spatial
-ComponentData.voice?: {                     // NEW: how a character sounds and is captioned
-  blip?: SoundRef;                          //   a short "hm" when a node has no voice line
-  captionName?: string;                     //   default: the archetype's name
-  captionColor?: string;                    //   '#rrggbb'; default white
-}
-```
-- A voiced line starts when its node shows and stops when the player advances.
-- Music and ambience duck under it (§4.2).
-- The dialogue window already shows the node's text, so it gets no caption.
-
-**Barks** (companions, guards, enemies):
-```ts
-| { type: 'speak'; who: EntityMatch; sound: SoundRef; subtitle?: string; cooldownMs: number }   // NEW action
-```
-- The line plays positionally from the speaker, on the voice bus.
-- Its `subtitle` goes to the caption box (§8) as "Name: text" in the speaker's color, whether or not the speaker is on screen.
-- A per-speaker cooldown stops a guard from shouting every tick.
-- The voice pool of 2 means a third line waits for neither: it is dropped, and its caption still shows.
-
-**Localization (Phase 25).** All voice goes through `SoundRef`. Phase 25 swaps a `SoundDef`'s clips by locale in one place.
+| Interaction | Rule |
+| --- | --- |
+| Phase 14 `provoke` | Writes a grudge against the provoker's faction (D213). Built with Phase 14. |
+| Phase 14 `pacify` | Clears the grudge; a timed pacify restores it when it ends. Acquisition then drops the player (§4.4). |
+| Phase 14 `propagateToFaction` | Without standing: every current member gets the grudge (Phase 14). **With standing (19B, D213):** the player's standing with the faction drops to the top of the Hostile band, or stays lower if it already is, and the band makes the whole faction a fight. Pacifying that NPC lifts standing to the next band's minimum, the same rule as an accepted yield or bribe (§9). One mechanism for group hostility. |
+| Phase 13 incapacitation | An incapacitated entity is never struck (corpse rule), so it gains no grudge. Recovering keeps any grudge it had. |
+| Phase 13 combat state | Retaliation and mutual hostility start combat through the same targets the tracker reads. |
+| Phase 18 practice | "Hostile counterpart" means `hostile` (§3.2), so fighting an NPC with a grudge trains proficiencies. |
 
 ---
 
-## 8. Captions and player options (19A, in Phase 11's Options)
+## 7. Standing (19B)
 
-### 8.1 Captions, as Half-Life 2 does them (E, Q5)
+### 7.1 Where it lives
+
+- **Storage.** Standing with faction F is Phase 12's save-scoped variable `favor_<F>`, which already exists. Every write goes through the variable store, whether it comes from `set-variable`, `change-standing`, harm or spillover.
+- **Bounds.** `VariableDef` gains optional `min` and `max`, which the store clamps on every write. They are general, but standing is the first user. When a faction enables standing, its favor variable gets `min: 0, max: 100`.
+- **Starting value.** It is the variable's `initial`, which the editor sets to 50 when standing is enabled and the author can change.
+- **Scale.** 0–100 is fixed (E's scale). The bands are authored.
+
+### 7.2 Data
 
 ```ts
-PlayerPrefs.volumes: { master; music; effects; ambience; ui; voice }   // three added, defaulting to effects
-PlayerPrefs.audio: {                                                   // NEW
-  captions: 'off' | 'subtitles' | 'closed-captions';   // default 'subtitles'
-  mono: boolean;                                       // default false: a channel merge at the master bus
+interface FactionDef {
+  // ...F §4.5
+  standing?: {                         // opt-in; absent = this faction has no standing
+    drivesRelation: boolean;           // the band sets this faction's stance toward the player's faction
+    harm: { attack: number; kill: number };   // standing lost when witnessed; ≥ 0
+    rivalSpill: number;                // 0..1: share of each gain lost with every faction hostile to this one
+  };
 }
 
-SoundDef.caption?: {                       // NEW shape (replaces the plain string)
-  text: string;                            // 'Alarm bell'; shown in brackets as [Alarm bell]
-  color?: string;                          // '#rrggbb'; default a neutral gray
-  lengthMs?: number;                       // how long it shows; default the clip's length
-  noRepeatMs?: number;                     // the same caption again within this is not shown; default 2000
+interface StandingRules {              // Project.standingRules — NEW
+  bands: StandingBand[];               // 2..8, ascending by min; the first min is 0
+  yield: {
+    levelStep: number;                 // chance per level of gap; default 0.05
+    levelCap: number;                  // the gap term's limit either way; default 0.3
+    bribeBase: number;                 // price at chance 0 for a level-1 NPC; default 100
+    bribeCurrencyId: Id<'currency'>;
+  };
+}
+
+interface StandingBand {
+  name: string;                        // 'Hostile', 'Unfriendly', 'Neutral', 'Friendly', 'Allied'
+  min: number;                         // inclusive lower bound
+  relation: 'hostile' | 'neutral' | 'ally';   // used when drivesRelation
+  priceFactor: number;                 // × buy prices at its merchants (§8)
+  yieldBase: number;                   // 0..1, the curve's base (§9)
 }
 ```
 
-**One setting, three levels,** like Half-Life 2's closed captions and subtitles:
-- **`off`:** nothing.
-- **`subtitles`:** speech only. `speak` lines show as "Name: text" in the speaker's color.
-- **`closed-captions`:** speech, plus every sound that has a caption, as "[Alarm bell]" in the caption's color.
+**Default bands:**
 
-**The caption box:**
-- **Place:** bottom center of the screen, over the HUD but under menus, on a translucent panel.
-- **Lines:** at most 4. A new line pushes the oldest out.
-- **How long a line stays:** its sound's length, or `lengthMs`, plus 0.5 s of linger.
-- **No repeats:** the same caption text within its `noRepeatMs` is not added again, so ten arrows make one "[Arrow impact]".
-- **Only sounds that play:** a sound culled for distance gets no caption. A sound that started and was later stolen keeps its caption to the end.
-- **Authoring:** a caption is written once on the `SoundDef`. Authors caption only what matters, such as alarms, roars, footsteps behind you and a door unlocking, as Half-Life 2 did.
+| Band | Min | Relation | Price factor | Yield base |
+| --- | --- | --- | --- | --- |
+| Hostile | 0 | hostile | 1.5 | 0.05 |
+| Unfriendly | 20 | neutral | 1.2 | 0.25 |
+| Neutral | 40 | neutral | 1.0 | 0.5 |
+| Friendly | 60 | neutral | 0.9 | 0.75 |
+| Allied | 80 | ally | 0.8 | 0.95 |
+
+A faction that is hostile by authoring (bandits) simply starts with an `initial` in the Hostile band.
+
+**Vocabulary:**
+
+```ts
+// Actions
+| { type: 'change-standing'; factionId: Id<'faction'>; amount: number }   // a deed: gains spill to rivals
+// Conditions
+| { type: 'standing-band'; factionId: Id<'faction'>; comparator: Comparator; band: string }  // by band order
+// Events
+| { type: 'standing-band-changed'; factionId?: Id<'faction'> }   // the new band's index is the event's number
+```
+
+Raw numbers still work through Phase 12's `variable` condition and `set-variable`.
+
+### 7.3 Bands drive hostility
+
+- **Recompute on every write.** The variable store notifies `Standing` synchronously when a favor variable changes. It recomputes the band, and on a change raises `standing-band-changed` and a toast presentation event.
+- **The owned cell.** For a faction with `drivesRelation`, the band's `relation` becomes the faction's stance toward the player's faction, in the runtime grid. That cell is owned by standing (§4.3). Through mutual hostility (§3.2), a Hostile band makes the whole faction a fight, and a better band ends the fight; acquisition drops the player on its next scan.
+- **The player's faction** is the player entity's faction. A player with no faction makes standing drive nothing; the validator warns.
+- **On load** the owned cells are recomputed from the saved variables.
+
+### 7.4 Harm, only if witnessed (E)
+
+**What counts.** The player attacks a member of standing faction F (a hit lands), or kills one. "Member" means the victim's current faction.
+
+**Only harm against the peaceful counts.**
+- **An attack** is charged only if the victim was not hostile to the player when the hit landed.
+- **A kill** is charged if the victim was not hostile, or was hostile only through a grudge against the player's faction. That grudge means the player started it.
+
+So self-defense costs nothing, and hitting one guard ten times charges once, because the first hit gave it a grudge.
+
+**Witnessed means one of these:**
+- **The victim**, if it survives the act. Incapacitation counts as surviving.
+- **Another living, standing member of F** that has a `sight` component, is within its sight range of the player, and passes F's sight test (the same `canSee` acquisition uses) at that tick.
+
+Candidates are found with the spatial hash and tested nearest first, at most 16 per act, in ascending index on ties (L5).
+
+**Charge.** If witnessed, F's standing drops by `harm.attack` or `harm.kill`, through the store, so it is clamped and band-checked. Harm does not spill.
+
+### 7.5 Rival spillover (E)
+
+- **The trigger.** `change-standing` with a positive amount on faction F is a deed. Every faction R that has standing and that F regards as hostile in the runtime grid loses `amount × F.standing.rivalSpill`.
+- **One step only.** Spillover is a plain write: it never spills further, and losses never spill.
+- **Ordering.** Rivals are processed in faction order (L5).
+- **Raw writes don't spill.** `set-variable` on a favor variable is a raw write and does not spill; spillover belongs to deeds.
 
 ---
 
-## 9. Data model summary
+## 8. Shop prices (19B, E)
 
-| Addition | Where | Chunk |
-| --- | --- | --- |
-| `SoundDef`, `Project.sounds`; `SoundRef` in `FeedbackDef.sfx` and `play-sfx`; `play-sfx.at` | F §4.5 | 19A |
-| `ProjectSettings.uiSounds`, `defaultFootstep`, `titleMusic`; `combatFeedback.guardBreak` | F §4.5, Phase 7 | 19A, 19B |
-| `ClipDef.cues` footstep variant; `TerrainDef.footsteps`; `ComponentData.footsteps` | F §4.5 | 19A |
-| `AmbienceDef`, `Project.ambiences`; `MapDef.ambienceId`, `bgmNight`; `RegionDef.ambienceId`, `music` | F §4.5 | 19B |
-| `ComponentData.soundEmitter`; `set-sound-emitter` | F §4.5 | 19B |
-| `DialogueNode.voice`; `ComponentData.voice`; `speak` | Phase 13; F §4.5 | 19B |
-| `PlayerPrefs.volumes` (three more), `PlayerPrefs.audio`; `SoundDef.caption` | F prefs; F §4.5 | 19A |
-| `AssetRef.loudness`; `ProjectSettings.audio.loudnessTarget` | F §4.5 | 19A |
-| `ProjectSettings.hearing` | F §4.5 | 19A |
+- **Which standing applies:** the merchant's faction, from `ShopDef.merchantId`'s entity. With no merchant, no faction, or no standing, the factor is 1.
+- **What it scales:** a shop's buy prices, what the player pays, are multiplied by the band's `priceFactor` and rounded to the shop's currency. **Sell payouts are not scaled.**
+- **No-arbitrage (Phase 8's rule).** The validator requires every band's `priceFactor` ≥ the largest `sellRateMultiplier` of any shop, so no standing makes buying cheaper than what any merchant pays back. With the defaults, 0.8 ≥ 0.5.
+- **Refusing to trade.** A Hostile merchant is a fight, not a shop. A merchant who refuses below some band uses Phase 14's `openConditions` with `standing-band`.
 
-All are minor, additive schema revisions (L3), behind the E-gated hot file (L4). **Nothing is saved except emitter `enabled`.** Audio is presentation. Phase 16's saved music layer already covers the music.
+---
 
-## 10. Never in the simulation
+## 9. Yield and bribe odds (19B, E)
 
-- **Presentation only.** Every rule in this phase lives in `audio` and `render`, or in the client, except two things: `set-sound-emitter` and `speak` are runtime actions that raise presentation events, and `soundEmitter.enabled` is component state.
-- **Random choices** (clip, pitch, sprinkle timing and place) use the client's random source.
-- **Audio state is never read by the runtime.** A replay with audio on and one with it off produce the same state hash (§16.1).
+Phase 14 §6.2c's curve, now that standing exists. Both are actions for the hostile dialogue tree, so they sit beside the authored choices rather than replacing them.
+
+```
+chance(npc) = clamp( band(F).yieldBase
+                   + clamp(levelStep × (playerLevel − npcLevel), −levelCap, +levelCap), 0, 1 )
+bribePrice(npc) = round( bribeBase × (1 − chance(npc)) × npcLevel )
+```
+
+- **The inputs:** F is the NPC's faction. A faction without standing uses the Neutral band. `npcLevel` is the NPC's fixed `progression.level`, or 1 without one. A stronger player is a surrender worth accepting.
+- **`attempt-yield { onAccepted: Action[]; onRefused: Action[] }`** rolls `chance` once with the seeded RNG. Each NPC allows one attempt per fight; the flag resets on `combat-ended`.
+- **`bribe { onPaid: Action[]; onRefused: Action[] }`** takes `bribePrice` in `bribeCurrencyId` if the player can afford it, and refuses otherwise.
+- **Dialogue shows the price** through one text token, `{bribe-price}`, which Phase 14's runner substitutes for the NPC being spoken to (§18).
+- **On acceptance or payment:**
+  1. The NPC is pacified, so its grudge clears.
+  2. If its faction drives relations and is in the Hostile band, standing rises to the next band's minimum, because the fight is called off.
+  3. `onAccepted` or `onPaid` runs.
+
+---
+
+## 10. Save
+
+| What | Where |
+| --- | --- |
+| Standing | Phase 12's favor variables, already saved |
+| Runtime grid changes | §4.5 |
+| Grudges | §4.5 |
+| Yield attempts this fight | A per-entity flag in full current-map entity state; cleared on `combat-ended` |
+
+A save without the new blocks loads with the authored grid and no grudges. No version bump.
 
 ## 11. Validation and lint
 
 **Errors:**
-- A `SoundDef` with no clips, or more than 16.
-- A clip that is not an audio asset.
-- `inner` > `outer`.
-- Jitters outside 0..0.5; volume outside 0..1.
-- Caps: 1,024 sounds, 128 ambiences, 8 sprinkles per ambience.
-- `everyMs` with min > max.
-- `activeHours` outside 0..23.
-- A `uiSounds` key that is not a known cue.
-- A `bgmNight` or region music that is not audio.
-- A caption or speaker color that is not `#rrggbb`; caption `text` empty.
-- `hearing`: `baseHexes` < 0, `maxHexes` < `baseHexes`, a `scaling` source that does not exist, `hexesPerPoint` < 0.
-- `loudnessTarget` outside −40..−6 LUFS.
+- Bands: 2–8, ascending, the first `min` 0, unique names, `yieldBase` in 0..1, `priceFactor` > 0.
+- Any `priceFactor` below the largest `sellRateMultiplier` (§8).
+- `harm` values < 0; `rivalSpill` outside 0..1.
+- `set-relation` in a map trigger that targets a standing-owned cell, or a faction with itself.
+- `standing-band` naming no band, or a faction without standing.
+- `change-standing` on a faction without standing.
+- `bribeCurrencyId` missing when any `bribe` action exists.
+- A variable's `min` > `max`, or `initial` outside them.
 
 **Lint warnings:**
-- Music or ambience over 20 seconds stored as uncompressed WAV, or any audio asset over 10 MB. Compressed formats keep a game small.
-- A `SoundDef` never referenced.
-- A footstep cue on a clip whose archetype stands on terrains with no footsteps and no project default.
-- A region ambience or music on a region nobody can enter.
-- An audio asset with no `loudness` measurement (offers "Measure loudness").
-
-**Preload.** `soundsForMap` (F) gains:
-- the map's `SoundDef` clips from feedback, emitters, footsteps of its terrains, sprinkles, `play-sfx` in its triggers;
-- Phase 16's combat and encounter tracks, as stream handles only;
-- the map's and its regions' music and ambience beds, as stream handles.
+- The player archetype has no faction while any faction drives relations.
+- A standing faction with `harm` 0 and 0 and `rivalSpill` 0: it moves only by script, which may be intended.
+- `{bribe-price}` in a dialogue with no `bribe` action.
 
 ## 12. UI
 
 **Editor:**
-- **Sounds database:** clips with a play button each, a "play as the game would" button with jitter, radius rings shown in the canvas when selected, priority and limits.
-- **Ambiences database:** bed, night bed, sprinkles, an audition with a day and night toggle.
-- **Map and region inspectors:** ambience, music and night music pickers.
-- **Terrain form:** footsteps per variant.
-- **Archetype:** footstep variant, emitter, voice blip.
-- **Project settings:** UI sounds, as one table with a row per cue, default footstep, title music.
-- **Dialogue editor:** a voice field per node with a play button.
-- **Emitter placements** draw their radius in the map canvas.
+- **Faction form:** a Standing section with the opt-in, drives-relation, harm, spillover, and the starting value, which edits the favor variable's `initial`.
+- **F's relation grid:** standing-owned cells are marked "set by standing".
+- **Project settings:** the band table, with a strip showing the bands across 0–100, and the yield parameters with a small chance-by-level-gap preview.
+- **Equipment, attack and item forms:** gain the tri-state friendly-fire field: "Project default / On / Off".
+- **Variables editor (Phase 12):** shows `min` and `max`.
 
-**Playtest audio overlay:** active voices by pool, culled and skipped counts, decoded megabytes against the budget, live streams, and emitter radii on the map.
+**Playtest:** the watch panel lists standing per faction with its band. A relations overlay tints each entity by its stance toward the player, with grudges marked.
 
 **Player:**
-- Options gains the three volume sliders, the captions setting (off, subtitles, closed captions) and mono.
-- The caption box of §8.1.
-
-**Editor additions for v2:**
-- Each sound's caption fields with a live preview of the box.
-- Speaker caption name and color on the archetype's `voice` section.
-- The hearing settings with a range preview ring around the player in playtest.
-- Measured loudness shown on each audio asset.
+- **Factions screen**, a Character-screen tab: every standing faction with its band name and a bar.
+- **Toasts:** "Dawnguard: Friendly".
+- **Witnessed harm** shows a short "Seen by the Guards" line, so the cost is never invisible.
 
 ## 13. Resource budgets
 
-| Item | Budget | Notes |
-| --- | --- | --- |
-| Decoded sounds | 32 MB, LRU, the current map pinned | Client setting; Phase 31 lowers it |
-| Streams | 4 | Two music, two ambience |
-| Voices | World 24, UI 4, voice 2 | F's 24, kept; client settings |
-| Per frame | Gain and pan for ≤ 24 spatial voices; emitter range checks with the spatial hash | No allocation per frame; voice objects pooled |
-| Emitters | Checked in range by the spatial hash, at most 64 in range considered per frame | Nearest first |
-| Footsteps | 6 playing; 8 hexes | Lowest priority |
-| Audio nodes | Counted by F's `nodeCount`; the leak gate (100 map loads) returns to baseline | — |
+| System | Cost | Memory | Allocation |
+| --- | --- | --- | --- |
+| Resolver | O(1): one Int16 compare and one grid read. Same call count as today plus the mutual check. | Grid ≤ 256 × 256 bytes; grudge Int16 per entity (16 KB at 8,192) | None |
+| Grid changes | On `set-relation` only | Diff list ≤ one per pair | None per tick |
+| Standing | On favor writes only: O(bands) | Nothing beyond the variables | None |
+| Witness | Per charged act only: ≤ 16 sight tests | Preallocated candidate buffer | None |
+| Acquisition change | One `hostile` check per held target per scan | — | None |
 
-The mixer's per-frame work must stay under 0.3 ms on the 300-entity bench with 24 voices and 20 emitters in range.
+**Caps:** 256 factions; 2–8 bands; 16 witness tests per act. The 300-entity tick bench must stay within F's 4 ms budget with the resolver in place. A bench variant has 64 factions and frequent `set-relation`.
+
+**Lifetimes:** the grid and standing hooks belong to the session; grudges belong to entities.
+
+---
 
 ## 14. Emberfall
 
-A fixture exercising every rule:
-- **Sounds:** a three-clip sword `SoundDef` with jitter.
-- **Footsteps:** grass and stone, plus a `hooves` variant on a test goat.
-- **Emitters:** a looping forge emitter with `activeHours` 8–18, and an intermittent wolf howl.
-- **Ambience:** a meadow ambience with a night bed and two sprinkles, and a tavern interior region with its own ambience.
-- **Music:** a village district with region music and night music.
-- **Voice:** a voiced dialogue node, and a guard who barks with `speak`.
-- **UI:** every UI cue mapped to a tone.
-- **Hearing:** a Perception proficiency, trained by script, scales hearing by 0.5 hexes per level (base 8, max 20).
-- **Captions:** captions on the alarm bell, the wolf howl and the guard's bark, with the guard's speaker color.
-
-Test audio is generated tones and noise, so the fixture ships no licensed audio. The memory test of §16.1 uses a long generated track to stand in for music.
+A fixture that exercises every rule:
+- **Factions:** **Villagers** (neutral to the player, standing on, harm 10 and 40, no spill); **Guards** (standing on, drives relation, harm 15 and 50, spill 0); **Bandits** (standing on, initial 5 so Hostile by band, spill 0); **Wolves** (no standing, hostile by grid).
+- **Rivals:** Guards regard Bandits as hostile, with rival spill on Guards 0.5, so helping the Guards costs standing with the Bandits.
+- **Friendly fire:** the universal toggle is off. The test greataxe has `friendlyFire: 'on'`. A test fire flask has no override.
+- **Shop:** the Guards' quartermaster runs a shop with `sellRateMultiplier` 0.5.
+- **Yield and bribe:** a bandit's hostile tree offers `attempt-yield` and `bribe`, showing `{bribe-price}`.
+- **Levels:** the bandit captain carries `progression.level` 5.
 
 ## 15. Build order
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **19A Playback core** | `SoundDef` and `SoundRef`; buses and preferences; pools, priority, limits; positional voices and the listener; streaming and the decoded budget; loudness measured at import and applied; pause, menus, hidden tab; `play-sfx { at }`; UI cues and their raises in Phases 8–18; footsteps and the hearing range; the caption box and modes; `guardBreak`; the Sounds database; the audio overlay; Options; tests | Every existing sound gets better at once; nothing needs new content to work |
-| **19B World audio** | Ambience defs and layers; emitters and `set-sound-emitter`; interior and knockout muffling; region and night music in Phase 16's `Music`; `titleMusic`; dialogue voice, the `voice` component, `speak` and its captions; the remaining editor forms; Emberfall's audio; tests | Builds on 19A's buses, pools and streaming |
+| **Built earlier, with Phase 14 (D213)** | The resolver's grudge and grid layers and its three call sites; mutual hostility; acquisition drops non-hostile targets; grudges in entity state and the save; `provoke` writes a grudge; `pacify` clears it; `stance-changed`. | Phase 14 is the first consumer. |
+| **19A Relations and friendly fire** | Runtime grid and diff save; `set-relation`, `relation-changed`; struck-neutral grudges and retaliation in the hit step; per-source friendly fire on weapons, attacks and items; spells through `affects`; editor fields; relations overlay; tests. | Useful alone: wars between factions, bystanders who fight back, friendly fire per source. |
+| **19B Standing** | Variable bounds; `FactionDef.standing`, `StandingRules`; bands, owned cells and their events; harm with witnesses; rival spillover; `propagateToFaction` through standing; shop prices; `attempt-yield`, `bribe`, `{bribe-price}`; `change-standing`, `standing-band`; Factions screen, toasts, watch panel; Emberfall factions; tests. | Builds on 19A's owned-cell rule and resolver. |
+
+Each chunk passes F §9.6's gates.
 
 ## 16. Testing
 
-All mixer tests use the fake `AudioContextLike` F's tests already use. A short browser check covers streaming and looping on each supported browser (§4.3).
-
 ### 16.1 ★ Signature tests
 
-1. **★ Memory holds** (19A). A map with three 3-minute generated tracks and 200 short sounds:
-   - decoded memory stays under 32 MB;
-   - no track over 20 s is ever passed to `decodeAudioData`;
-   - 100 map loads and unloads return audio nodes and streams to baseline.
-2. **★ Sound has a place** (19A).
-   - A sword hit at 1, 10 and 25 hexes plays at the gains of §5.1, and is culled at 25 with `outer` 20.
-   - A sound left of the player pans left.
-   - The footsteps of a goat on stone use the `hooves` clip.
-   - With Perception 0 the player hears footsteps out to 8 hexes; at Perception 10, out to 13; never beyond 20.
-   - With 24 world voices busy, a priority-200 roar steals a footstep and a priority-10 sound is not started.
-3. **★ Never in the simulation** (19A, 19B). An Emberfall replay with audio on, with audio off, and with every jitter at its maximum produces the same runtime state hash on every tick.
-4. **★ The world sounds right** (19B).
-   - Walking into the tavern muffles the meadow bed and the wolf, starts the tavern ambience, and swaps the village music for the tavern's.
-   - At dusk the meadow bed crossfades to its night bed.
-   - The forge falls silent at 18:00.
-   - A fight interrupts the village music; it resumes where it left off after `combat-ended` within 2 minutes.
-   - A voiced line ducks music by 6 dB and stops when the player advances.
-5. **★ Captions like Half-Life 2** (19A, 19B).
-   - In `subtitles` mode the guard's bark shows as "Guard: Halt!" in his color, and the alarm bell shows nothing.
-   - In `closed-captions` mode the bell also shows "[Alarm bell]".
-   - Ten arrow impacts in one second show one "[Arrow impact]".
-   - A fifth line pushes out the oldest.
-   - A culled sound shows nothing.
+1. **★ The bystander** (19A). A bandit's swing at the player clips a neutral villager. The villager gains a grudge against Bandits and attacks the bandit at once; Guards and other villagers are untouched. `pacify` on the villager ends it, and acquisition drops the target within one scan. Everything survives save and load.
+2. **★ Friendly fire, most specific wins** (19A). With the universal toggle off: a normal sword swing passes through an ally with no damage, knockback or hitstop; the greataxe (`'on'`) hits the ally. With the universal toggle on, an attack set `'off'` passes through. A fireball with `affects: 'enemies'` never hurts an ally in its blast, whatever the universal toggle says; `affects: 'all'` does.
+3. **★ A faction turns** (19B). The player attacks a guard while another guard watches: standing with Guards drops by 15. The first guard holds a grudge; hitting it again charges nothing. Killing a guard unseen charges nothing; killing one in sight of another charges 50. Standing crosses into Hostile: `standing-band-changed` fires, every guard acquires the player, and clicking a guard attacks. Raising standing back to Unfriendly with `change-standing` ends the fight on the next scan.
+4. **★ Standing in the economy** (19B). The quartermaster's prices at Friendly are 0.9 × list and at Allied 0.8 × list; selling pays 0.5 × value at every band. `change-standing +20` with Guards costs Bandits 10. A bribe's price shown through `{bribe-price}` equals what `bribe` takes. `attempt-yield` gives the same outcome on a replay with the same seed, allows one attempt per fight, and on acceptance lifts Bandits to the next band's minimum.
 
 ### 16.2 Behavior tests
 
-- **Variation:** clips never repeat back to back; jitter stays in range.
-- **Limits:** `maxInstances` and `minIntervalMs`; the UI and voice pools cannot be taken by world sounds.
-- **Pausing:** menus duck the world buses and restore them; a hidden tab suspends the context and resumes it.
-- **Shorthand:** the bare-asset form of `SoundRef` behaves as specified.
-- **Footsteps:** the 6-voice and 8-hex limits; airborne entities are silent; a terrain without footsteps falls back to the project default.
-- **Emitters:** in and out of range; intermittent timing within `everyMs`; `set-sound-emitter` survives a save.
-- **Ambience:** region over map; layer intensity scales volume (tested by setting `crowd` and `weather` directly).
-- **Barks:** a `speak` cooldown per speaker; a third simultaneous line is dropped but its subtitle shows.
-- **Captions:** each mode of §8.1; linger and `lengthMs`; `noRepeatMs`; a dropped bark still captioned; dialogue-window lines not captioned.
-- **Mono** behaves as §8.1 says.
-- **Loudness:** a −30 LUFS and a −10 LUFS test tone play at the same level after normalization; the ±12 dB clamp holds; an unmeasured asset gets no correction.
-- **Hearing:** an attribute-scaled range reads Phase 6's effective attribute; a missing scaling source fails validation.
-- **Preload:** the extended set of §11.
+The resolver, mutual-hostility and acquisition tests are written with Phase 14, which builds those pieces (D213); this phase extends them with the standing layer.
+
+- **Resolver:** the order of the three layers; mutual `hostile` against one-way `ally`; no faction is neutral to all; the diagonal is always ally.
+- **`set-relation`:** one cell and mutual; refused on standing-owned cells and on the diagonal; the diff list round-trips the save; `relation` condition reads it.
+- **Retaliation:** only with `acquisition`, only with no current target, only while hostile; incapacitated victims gain nothing.
+- **Friendly fire:** dual-wield follows the main hand; an item's damage effect obeys its own field; damage over time and terrain are unaffected.
+- **Variable bounds:** `set-variable add 500` on a favor variable stores 100; bounds on a non-favor variable work the same.
+- **Witnesses:** a member out of sight range, behind a cliff, incapacitated or dead does not witness; the 16-candidate cap holds; ties resolve by index.
+- **Spillover:** first-order only; raw `set-variable` does not spill; losses do not spill.
+- **Shops:** no `merchantId`, a merchant without standing, and a validator test that refuses a `priceFactor` below a shop's sell rate.
+- **Yield:** the chance formula at both level-gap caps; a faction without standing uses Neutral.
+- **Propagation with standing:** provoking a guard with `propagateToFaction` on a standing faction drops standing to the top of Hostile, or leaves it lower; no per-member grudges are written; pacifying lifts standing to the next band's minimum.
 - **Validation and lint:** one test per rule in §11.
 
-### 16.3 Reader manifest
+### 16.3 Determinism, isolation, budgets
 
-Every field in §9 gets a reader and a test id, `19A.*` or `19B.*`, in `schema/src/readers.ts`. As examples:
-- `SoundDef.priority` → `audio/mixer`, `19A.mixer.priority`;
-- `AmbienceDef.sprinkles` → `audio/ambience`, `19B.ambience.sprinkles`;
-- `RegionDef.music` → `runtime/music`, `19B.music.region`.
+- The Emberfall replay with fights, witnesses, yields and bribes reproduces identical state.
+- `relations.ts` and `standing.ts` live in `runtime` and import no client package.
+- The bench and zero-allocation gates (§13).
+
+### 16.4 Reader manifest
+
+| Field | Reader | Test id |
+| --- | --- | --- |
+| `EquipmentDef.friendlyFire`, `AttackDef.friendlyFire`, `ItemDef.friendlyFire` | `runtime/combat`, `runtime/hits` | `19A.ff.chain` |
+| `FactionDef.standing.drivesRelation` | `runtime/standing` | `19B.standing.bands` |
+| `FactionDef.standing.harm` | `runtime/standing` | `19B.standing.harm` |
+| `FactionDef.standing.rivalSpill` | `runtime/standing` | `19B.standing.spill` |
+| `StandingRules.bands` (each field) | `runtime/standing`, `runtime/shops`, `runtime/yield` | `19B.standing.bands`, `19B.shop.prices`, `19B.yield.curve` |
+| `StandingRules.yield` | `runtime/yield` | `19B.yield.curve`, `19B.yield.bribe` |
+| `VariableDef.min`, `VariableDef.max` | `runtime/variables` | `19B.variables.bounds` |
+
+### 16.5 Non-regression
+
+Every earlier test passes. The intended behavior changes, each with its own test:
+- Hostility is mutual for fighting.
+- Acquisition drops non-hostile targets.
+- Struck neutrals now fight back.
+
+No Emberfall faction was one-way hostile before this phase; if the fixture audit finds one, it is logged in `DECISIONS_LOG.md` when 19A is built.
+
+---
 
 ## 17. Decisions locked
 
-- Audio stays presentation: the runtime only raises events and holds emitter `enabled`; randomness is the client's.
-- Music and any asset over 20 seconds stream; short sounds are decoded under a 32 MB budget with the current map pinned.
-- Five buses under master: music (with a sting sub-bus), effects, ambience (with an outdoor sub-bus), ui, voice.
-- Voices come in pools (world 24, UI 4, voice 2) and are stolen by priority, distance, then age.
-- Sound is positional by default: listener at the player, quadratic falloff, stereo pan, culling beyond `outer`.
-- `SoundDef` adds variation, limits and captions; a bare asset id stays valid shorthand.
-- UI and system sounds are engine-named cues mapped by the project.
-- Footsteps come from clip cues and the terrain underfoot, by variant.
-- Ambience is one owner with named layers (`place` now; `crowd` and `weather` later).
-- Emitters are a component that follows its entity.
-- Interiors and knockouts muffle with one low-pass.
-- Region and night music are inputs to Phase 16's `Music`; base tracks resume within 2 minutes.
-- Voice: dialogue lines, speaker blips, `speak` barks.
-- Captions follow Half-Life 2: one setting (off, subtitles, closed captions; default subtitles), a bottom-center box of up to 4 lines, speaker colors, bracketed sound captions, no repeats within a window, captions only for sounds that play.
-- Loudness is measured at import (BS.1770) and evened out to a project target, ±12 dB at most.
-- Footsteps are heard out to a hearing range that can scale with an authored proficiency or attribute, capped. No intro-then-loop music.
+- Relations resolve in one function, in three layers: grudge, then standing band, then the runtime grid. Each layer has one writer. The grudge and grid layers, mutual hostility and the acquisition change are built with Phase 14.
+- `provoke` writes a grudge; `provokedFaction` is gone. On a faction with standing, `propagateToFaction` drops standing into Hostile, and pacifying lifts it to the next band.
+- No player difficulty option and no faction-level override for friendly fire. Crime and bounty is its own later phase, Phase 23.
+- Hostility is mutual for fighting; alliance stays one-way.
+- `set-relation` changes the grid in play; only differences from the authored grid are saved. Standing owns its cells.
+- A neutral struck by anyone gains a grudge against the attacker's faction. A victim with no target retaliates at once. Acquisition drops targets that are no longer hostile.
+- Friendly fire: the universal toggle, overridden by `'on'` or `'off'` on weapons, attacks and damaging items; most specific wins. Spells follow `affects` and ignore the toggle.
+- Standing is Phase 12's favor variable, bounded 0–100 by new variable bounds. Bands are authored: name, min, relation, price factor, yield base.
+- Bands drive hostility (opt-in per faction), buy prices (never below any sell rate), and yield and bribe odds.
+- Standing moves by authored deeds, by witnessed harm against the peaceful, and by first-order rival spillover on gains. There is no decay.
+- Witnesses: the surviving victim, or a member with sight of the player at that tick, at most 16 tested.
 
 ## 18. Amendments this requires elsewhere
 
@@ -662,42 +516,35 @@ Every field in §9 gets a reader and a test id, `19A.*` or `19B.*`, in `schema/s
 
 | Document | Section | Change |
 | --- | --- | --- |
-| Phase 11 | §9 `UserPreferences` | Annotated: the volumes are F's `{ master, music, effects }` and live (R.5); Phase 19 adds `ambience`, `ui`, `voice` and the audio toggles. Resolves X2. |
-| Phase 15 | §2.2 table | A row: "Audio — muffles outdoor sound while the listener is inside (Phase 19 §7.3)". |
-| Phase 16 | §5.6 | A note: region and night music become inputs to `Music` (Phase 19 §7.4). |
-| `ROADMAP.md` | Phase 19 row | Designed, v1; effort Extra High, two chunks. |
-| `ROADMAP_GAP.md` | Phase 19; X2 | This phase's questions; X2 resolved. |
-| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | — | D214 (v1) and D215 (v2); status row; folder index. |
+| `ROADMAP_GAP.md` | G1, G2; Phase 19 | G2 closed by §4.4. v1 added Phase 19's questions; v2 closes them (D213) and updates G1 now that `ROADMAP.md` exists. |
+| Phase 14 | R.3 note, §3.6b, §6.1, tests, decisions | `provoke` writes a grudge; `provokedFaction` removed; `pacify` clears grudges; propagation by grudge, and from 19B by standing; `faction-changed` renamed `stance-changed`; the resolver's grudge and grid layers, mutual hostility and the acquisition change are built with Phase 14 (D213). |
+| `ROADMAP.md` | New | The LoreEngine roadmap, with Crime & Bounty after Phase 22 (D213). |
+| `DECISIONS_LOG.md` | D212, D213 | E's answers. |
+| `PROGRESS.md`, `README.md` | Status row; folder index | This design; `ROADMAP.md`. |
 
 **Outstanding**, to apply when the code lands:
 
 | Document | Amendment | When |
 | --- | --- | --- |
-| F §6.10 | Rewritten to this design: buses, pools, streaming, the budget, positional sound, pausing | With 19A |
-| F §4.5 | The schema additions of §9 | 19A, 19B |
-| Phases 8, 11, 13, 13.5, 15, 17, 18 | Each raises its UI cues (§5.4): one presentation raise per cue | With 19A |
-| Phase 7 R.7 | `combatFeedback.guardBreak` | With 19A |
-| Phase 10 | A projectile may carry a `soundEmitter`, which follows it in flight | With 19B |
-| Phase 13 | `DialogueNode.voice`; the speaker's `voice` component | With 19B |
-| F P5 asset import | Measures and stores `AssetRef.loudness`; "Measure loudness" for older assets | With 19A |
-| Phase 16 §5.6 | Region and night inputs to `Music`; base-track resume | With 19B |
-| Phase 20 | Sets the `crowd` ambience layer; toggles emitters from schedules | Phase 20's design |
-| Phases 20.5 and 20.18 | Barks through `speak` | Their designs |
-| Phase 21 | `swim` and `fly` footstep variants; mount emitters | Phase 21's design |
-| Phase 22 | Sets the `weather` layer; thunder in step with lightning | Phase 22's design |
-| Phase 25 | Per-locale clips on `SoundDef` | Phase 25's design |
-| Phase 31 | Lower budgets and voice caps on phones | Phase 31's design |
+| F §7.7 | Relations resolve through grudge, standing and the runtime grid. Hostility is mutual for fighting. Acquisition also drops a target that is no longer hostile. | With 19A |
+| F §4.5 | `AttackDef.friendlyFire`; `VariableDef.min` and `max`; `set-relation`; `relation-changed`; grudges in entity state. F's line "Phase 18 adds per-source overrides" becomes this design. | 19A, 19B |
+| F §7.8 | Contact's friendly-fire check uses the chain in §5.1. | With 19A |
+| Phase 7 | `EquipmentDef.friendlyFire`. The hit-application step (Phase 18 C3) hosts grudges, retaliation and the item friendly-fire check. | With 19A |
+| Phase 8 | `ItemDef.friendlyFire`. Shop buy prices use the band factor. | 19A, 19B |
+| Phase 10 | `affects: 'enemies'` uses `hostile` and `'allies'` uses `ally` (§3.2). Projectiles pass through entities their skill does not affect. | With 19A |
+| Phase 12 | The Variables editor shows bounds; favor variables of standing factions get 0–100. | With 19B |
+| Phase 14 | The runner substitutes `{bribe-price}`. `attempt-yield` and `bribe` join the hostile tree's actions. `propagateToFaction` switches to standing on standing factions. | With 19B |
 
 ## 19. Questions
 
-All of v1's questions are answered (D215, §0.4).
+All of v1's questions are answered (D213, §0.1).
 
 | # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Even out loudness at import? | **Yes** (§4.6). |
-| Q2 | Intro-then-loop music? | **Not now.** |
-| Q3 | Whose footsteps are heard? | **Everyone within the hearing range,** which can scale with a skill such as Perception (§6). |
-| Q4 | Base music resumes after combat? | **Yes, within 2 minutes** (§7.4). |
-| Q5 | Sound captions? | **Yes, like Half-Life 2's closed captions** (§8.1). |
+| Q1 | Should `provoke` write a grudge instead of swapping the faction? | **Yes.** Built with Phase 14. |
+| Q2 | Friendly fire as a player difficulty option? | **No.** |
+| Q3 | Faction-level friendly-fire override? | **No;** universal and per source only. |
+| Q4 | Crime and bounty? | **A separate phase,** after Phase 22 in `ROADMAP.md`. |
+| Q5 | `propagateToFaction` on a standing faction drops standing into Hostile? | **Yes** (§6). |
 
 Nothing outstanding for E in this document.

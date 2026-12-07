@@ -8,10 +8,10 @@ Waterfall discipline: these are fixed here so Phase 10 adds behavior rather than
 
 | Change | Why |
 |---|---|
-| **v6: `ShopDef` gains `stockMode` (`infinite \| finite \| restocking`)** (§7.4) | Phase 13 builds the shop UI and Phase 11 stores the state, but the authored fields belong to the phase that owns shops. Surfaced by a Phase 11 review: without it, buying the last sword and reloading silently restores it. |
+| **v6: `ShopDef` gains `stockMode` (`infinite \| finite \| restocking`)** (§7.4) | Phase 14 builds the shop UI and Phase 11 stores the state, but the authored fields belong to the phase that owns shops. Surfaced by a Phase 11 review: without it, buying the last sword and reloading silently restores it. |
 | **v5: loot is a `PickupEntity`, with `LootTable.autoCollect` as the direct-to-wallet path** (§7.5) | The last open question in this doc, and Phase 9's loot spawner had already assumed the answer. The pickup entity is the more general model — direct-to-wallet is a pickup that resolves instantly — so building it first makes the simple behavior a flag rather than a rewrite. |
 | **v4: the inventory panel is dual-source parameterized** (`InventoryPanelSource` + `PanelMode`) | Phase 11 §11 reuses it as the player's Inventory screen. Same panel authors an enemy's loot in `author` mode and drives the player's bag in `play` mode. Enforced by an import-list test. |
-| Shop UI, money-changers, and the `has-item` condition now point at **Phase 13** | The roadmap inserted Constants/Variables and World Clock; the old "Phase 12" references landed in the wrong document. |
+| Shop UI, money-changers, and the `has-item` condition now point at **Phase 14** | The roadmap inserted Constants/Variables and World Clock; the old "Phase 12" references landed in the wrong document. |
 | The effect union is named **`Effect`**, not `ItemEffect` | Phase 10 §5.2 widens this exact type into a shared one used by items *and* skills. Naming it `Effect` now means Phase 10 adds a magnitude variant instead of renaming a type across the whole codebase mid-arc. Phase 10's prose says it "widens Phase 8's `ItemEffect`" — it means this type. |
 | Effect tags stay **`restore`** / **`restore-percent`**, not `heal` / `heal-percent` | Phase 10 v2 drafted them as `heal`, which is wrong for mana and stamina — you do not "heal" stamina. `restore` is the accurate tag for all three pools. **Phase 10 §5.2 is corrected to match**; the resolution function keeps the name `resolveHeal` since it only ever touches HP. |
 | Magnitudes stay plain `number` here | Phase 10 widens them to `EffectMagnitude` (`fixed \| formula`). A potion's flat `50` remains valid as `{ kind: 'fixed', value: 50 }`, so the widening is additive and no Phase 8 data migrates. |
@@ -47,9 +47,9 @@ Waterfall discipline: these are fixed here so Phase 10 adds behavior rather than
 | tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
 | `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
 | entity `UUID`s of placed things | a placement `key` (F §4.5) |
-| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 14's skipped time |
+| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 16's skipped time |
 | Phase 5.5 | F Phase 1 and Phase 2 |
-| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 14 |
+| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 16 |
 | square and hex-iso maps | hex-iso only in this branch (F Q16) |
 
 **v7 revision:** reconciled with the Foundation Rewrite. The single `ItemDef`, plural currencies, contextual value, no-arbitrage rule, categories, stocking modes, and pickup decision are unchanged.
@@ -69,14 +69,14 @@ Under F, each condition and action is added by the phase that owns its state. Ph
 ```ts
 // Condition
 | { type: 'has-item'; itemDefId: Id<'item'>; quantity: number }          // moved here from Phase 12 §6.2b
-| { type: 'has-currency'; currencyId: Id<'currency'>; amount: number }   // the bribe check in Phase 13 §6.2c
+| { type: 'has-currency'; currencyId: Id<'currency'>; amount: number }   // the bribe check in Phase 14 §6.2c
 
 // Action
 | { type: 'give-item' | 'take-item'; target: EntityMatch; itemDefId: Id<'item'>; quantity: number }
 | { type: 'give-currency' | 'take-currency'; target: EntityMatch; currencyId: Id<'currency'>; amount: number }
 ```
 
-Phase 13's bribe and Phase 13.5's rewards both need these, and neither phase owns inventory. `has-item` was earlier pointed at Phase 13 and then Phase 12; it lives here now.
+Phase 14's bribe and Phase 15's rewards both need these, and neither phase owns inventory. `has-item` was earlier pointed at Phase 14 and then Phase 12; it lives here now.
 
 Events owned here: `item-acquired`, `item-lost`, `item-used`, `currency-changed`.
 
@@ -123,7 +123,7 @@ Establish the item system that everything else hangs off: a taxonomy that cleanl
 
 ## 2. Non-goals
 
-- **Shop UI, buying/selling flow, money-changers** → **Phase 13** (was numbered 12 before the roadmap revision). Phase 8 defines the *data* a shop needs (prices, accept-lists, value overrides) and the wallet API; the storefront is later.
+- **Shop UI, buying/selling flow, money-changers** → **Phase 14** (was numbered 12 before the roadmap revision). Phase 8 defines the *data* a shop needs (prices, accept-lists, value overrides) and the wallet API; the storefront is later.
 - **Spell learning from spellbooks** → Phase 10. A spellbook here is a non-perishable usable that fires a `learn-skill` action; the Skill system that *receives* it lands in Phase 10 (§4.5).
 - **Loot drops** → Phase 9 (enemies).
 - **Crafting** — ores and ingots exist as *cargo* and can be required by scripts or quests. Actual crafting recipes are not requested and are not built.
@@ -324,7 +324,7 @@ That difference is **characterization delivered through a transaction**, and it'
 The engine deliberately provides **no profitable path for moving money**:
 - No auto-conversion at checkout — you pay in what you hold.
 - No selling a currency *as an item* to exploit an override.
-- Money-changers (Phase 23, Economy & Trade) will charge a spread, so exchange always *costs*.
+- Money-changers (Phase 28, Economy & Trade) will charge a spread, so exchange always *costs*.
 
 **Rule, stated so it survives future phases: the player must never gain value by relocating currency.** Contextual value shapes *who will trade with you*, never *how to profit*. Arbitrage is therefore not merely discouraged — it is unrepresentable.
 
@@ -366,9 +366,9 @@ canAfford(price, currencyId, shop?): boolean   // shop-aware: honors accepts + o
 pay(price, currencyId, shop?): boolean         // no auto-conversion; exact currency only
 ```
 
-> ⚠ **Superseded — `has-item` is added by this phase, not Phase 13 or Phase 12 (§R.3).**
+> ⚠ **Superseded — `has-item` is added by this phase, not Phase 14 or Phase 12 (§R.3).**
 
-`hasItem`/`countItem` are quietly important: they are what a future **`has-item` condition** (a locked door needing a key) will call. Phase 8 exposes them; the condition type lands with the door/dialogue work in **Phase 13**.
+`hasItem`/`countItem` are quietly important: they are what a future **`has-item` condition** (a locked door needing a key) will call. Phase 8 exposes them; the condition type lands with the door/dialogue work in **Phase 14**.
 
 
 ### Dual-source parameterization — a **Phase 11 prerequisite**, not a nice-to-have
@@ -408,7 +408,7 @@ The same panel authors an enemy's loot and a character preset's starting kit in 
 
 ## 7.4 Shop stocking modes
 
-A shop's stocking behavior is authored per shop, so a village smith can run out while a city bazaar never does. Phase 8 owns the fields; **Phase 13** builds the UI that spends them and **Phase 11 §6.2** owns the save state.
+A shop's stocking behavior is authored per shop, so a village smith can run out while a city bazaar never does. Phase 8 owns the fields; **Phase 14** builds the UI that spends them and **Phase 11 §6.2** owns the save state.
 
 ```ts
 // on ShopDef
@@ -425,9 +425,9 @@ restockToInitial?: boolean;      // true = refill to full; false = +1 per interv
 
 Infinite shops write no save state at all, which matters because most shops in most games are infinite — a save should not carry a stock table for every merchant just to record "unchanged." Selling into a `finite` or `restocking` shop adds to its stock; selling into an `infinite` one is accepted and stores nothing, since tracking stock for a shop with infinite stock is a contradiction.
 
-`restockIntervalMs` is **elapsed play time** — which Phase 14 §0 now defines precisely as `elapsedMs`, time during which simulation is not paused. Browsing a menu does not restock a shop.
+`restockIntervalMs` is **elapsed play time** — which Phase 16 §0 now defines precisely as `elapsedMs`, time during which simulation is not paused. Browsing a menu does not restock a shop.
 
-**Phase 14 §9 A5 adds the alternative it predicted:** `restockAt?: { hour: number }` for a shop that restocks at dawn rather than on an interval. Additive; existing interval shops are untouched.
+**Phase 16 §9 A5 adds the alternative it predicted:** `restockAt?: { hour: number }` for a shop that restocks at dawn rather than on an interval. Additive; existing interval shops are untouched.
 
 > ⚠ **Superseded — a pickup is an archetype with a `pickup` component, not a new entity kind (§R.5).**
 

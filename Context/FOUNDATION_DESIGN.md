@@ -176,8 +176,8 @@ At the end of Phase 1, a repository exists in which the runtime cannot import th
 | Items, currencies, pickups, inventory | Phase 8 |
 | Enemy database split, loot tables | Phase 9 |
 | Skills, projectiles, the formula graph and its node editor, status-effect payloads beyond the foundation three | Phase 10 |
-| Dialogue trees, portraits, icons | Phases 11 and 13, as minor schema revisions |
-| Quests, calendar, factions' standing | Phases 13.5, 14, 18 |
+| Dialogue trees, portraits, icons | Phases 11 and 14, as minor schema revisions |
+| Quests, calendar, factions' standing | Phases 15, 16, 19 |
 
 None of these get empty placeholder collections now. Under L3, a later phase adds its collection as a minor revision; an empty array nothing reads is exactly the `flag-set` defect.
 
@@ -249,7 +249,7 @@ interface ProjectSettings {
   pixelsPerUnit: number;          // screen pixels per world unit at zoom 1; default 64
   sight: { uphillBlocked: boolean;      // default true (WC3 high ground)
            uphillRevealRange: number }; // world units; default 1.5
-  friendlyFire: boolean;          // global default; Phase 18 adds per-source overrides
+  friendlyFire: boolean;          // global default; Phase 19 adds per-source overrides
   terrainBlend?: { noise: number;    // v6 (6.6a): how much the border frays, 0..1; default 0.35
                    softness: number; // 0 = hard but irregular edges; default 0.25
                    gridOpacity: number }; // hex grid overlay when the player turns it on; default 0.12
@@ -410,7 +410,7 @@ interface AttackDef {
 ```ts
 type Duration =
   | { kind: 'ms'; value: number }
-  | { kind: 'turns'; value: number };   // via msPerTurn; Phase 14 adds 'game-minutes' and 'until'
+  | { kind: 'turns'; value: number };   // via msPerTurn; Phase 16 adds 'game-minutes' and 'until'
 
 interface StatusEffectDef {
   id: Id<'status'>; name: string;
@@ -451,7 +451,7 @@ interface VariableDef {                 // Phase 12's design, adopted whole
   scope: 'save' | 'session' | 'global'; // global is reserved: treated as save, with a one-time log
   readonly: boolean;                    // a readonly variable is a constant
   description?: string; category?: string;
-}   // Phase 13 adds scope 'conversation'
+}   // Phase 14 adds scope 'conversation'
 
 interface InputActionDef {
   id: Id<'input'>; name: string;
@@ -551,7 +551,7 @@ The validator runs on every load and import, and rejects rather than repairs:
 
 **Seeds and spawn.** A new project seeds three factions, `player`, `hostile`, and `neutral`, so no project starts in an invalid state. `playerArchetypeId` must resolve, and the start map must have a `playerStart`.
 
-**Vocabulary ownership.** Each later phase adds the events, conditions, and actions over the state it owns (Phase 8 adds `has-item`, Phase 14 the time events). Nothing is authorable before something can make it true.
+**Vocabulary ownership.** Each later phase adds the events, conditions, and actions over the state it owns (Phase 8 adds `has-item`, Phase 16 the time events). Nothing is authorable before something can make it true.
 
 Ramp *correctness* (does it lead anywhere) is a map lint in Phase 3, reported as warnings, because an unfinished map is still a valid file.
 
@@ -577,12 +577,12 @@ At the end of Phase 2, the same project, save, and recorded input stream produce
 
 | Deferred | Owner |
 | --- | --- |
-| Calendar, time of day, wait and sleep | Phase 14 |
+| Calendar, time of day, wait and sleep | Phase 16 |
 | Variables editor and usage view | Phase 5 (basic), Phase 12 (usage view) |
 | Save slot UI, character creation, title screen | Phase 11 |
 | Player key rebinding UI | Phase 11 |
 | `projectVersionId` and version reconciliation | Phase 11 writes it, Stage 3 reads it |
-| Cloud storage | Phase 27 |
+| Cloud storage | Phase 32 |
 
 ### 5.3 The central decision: the client drives ticks, the runtime owns time
 
@@ -604,7 +604,7 @@ createRuntime(project: Project, save: SaveState | null, opts: { seed: number; cl
 
 **Stepped mode** is the turn-based seam. In it, `tick` advances only while steps are pending. The action game never enables it; a test proves the mode works so turn-based is not foreclosed.
 
-**Commands.** Anything the UI changes in the game (equip a sword, use a potion, pick a dialogue line) never calls into the runtime directly. The client enqueues a `RuntimeCommand`; the runtime applies queued commands at step 1 of the next tick, in enqueue order, and records them beside the input frames, so replays and repro files reproduce menu actions too. F ships the channel and a test-only command; each later phase adds its own (Phase 7 `equip`, Phase 8 `use-item`, Phase 13 `dialogue-choose`).
+**Commands.** Anything the UI changes in the game (equip a sword, use a potion, pick a dialogue line) never calls into the runtime directly. The client enqueues a `RuntimeCommand`; the runtime applies queued commands at step 1 of the next tick, in enqueue order, and records them beside the input frames, so replays and repro files reproduce menu actions too. F ships the channel and a test-only command; each later phase adds its own (Phase 7 `equip`, Phase 8 `use-item`, Phase 14 `dialogue-choose`).
 
 ### 5.4 Tick order
 
@@ -687,7 +687,7 @@ interface SaveState {
   header: { schemaVersion: 2; projectId: string; contentRevision: number; savedAt: string;
             kind: 'manual' | 'auto' | 'playtest' };   // playtest saves live in memory only
   rng: [number, number, number, number];
-  tick: number;                       // the one elapsed clock; Phase 14 adds skippedMs
+  tick: number;                       // the one elapsed clock; Phase 16 adds skippedMs
   clockMode: 'continuous' | 'stepped';
   currentMapId: string;
   variables: Record<string, VariableValue>;   // variable id -> value; save scope only
@@ -699,7 +699,7 @@ interface SaveState {
     changed: Record<string, ComponentPatch>; // placement key -> changed component fields
     spawned: SerializedEntity[];      // runtime-spawned entities still alive
   }>;
-}   // later phases add blocks: Phase 8 shop states, Phase 11 hotbar, Phase 13.5 quests
+}   // later phases add blocks: Phase 8 shop states, Phase 11 hotbar, Phase 15 quests
 ```
 
 - **The current map** saves full mutable state for its entities: positions, motion, attack phase, cooldowns, effects with time left.
@@ -745,11 +745,11 @@ At the end of Phase 3, Emberfall's terrain renders in hex-iso with cliffs and ra
 
 | Deferred | Owner |
 | --- | --- |
-| Day and night (the tint seam ships here, unused) | Phase 14 |
-| Weather, seasonal texture swaps | Phase 22 |
-| Ambience, distance attenuation | Phase 19 |
-| World map, fast travel | Phase 15 |
-| Authored flight altitude, swimming behavior | Phase 21 |
+| Day and night (the tint seam ships here, unused) | Phase 16 |
+| Weather, seasonal texture swaps | Phase 27 |
+| Ambience, distance attenuation | Phase 20 |
+| World map, fast travel | Phase 17 |
+| Authored flight altitude, swimming behavior | Phase 26 |
 | Skeletal animation rigs | Q4 |
 
 ### 6.3 The central decision: one elevation model, three consumers
@@ -779,7 +779,7 @@ edgeHeight(cell: number, dir: HexDir): number | 'sloped';
 connects(a: number, b: number, mode: MovementMode): boolean;
 ```
 
-**Movement modes.** `walk` uses the connection rule on cells passable for walking. `swim` uses the same rule on swimmable cells; water surface is the cell's level. `fly` ignores edge heights and is blocked only by terrain with `passable.fly` false; flyers hold two levels above the surface beneath them. Phase 21 makes that clearance authored and adds flight behavior.
+**Movement modes.** `walk` uses the connection rule on cells passable for walking. `swim` uses the same rule on swimmable cells; water surface is the cell's level. `fly` ignores edge heights and is blocked only by terrain with `passable.fly` false; flyers hold two levels above the surface beneath them. Phase 26 makes that clearance authored and adds flight behavior.
 
 ### 6.4 Map lint
 
@@ -818,7 +818,7 @@ The renderer is PixiJS on WebGL (Q3). It reads the runtime view and never writes
 
 **Camera.** Follows the player with a deadzone; zoom 0.5 to 2.0; the atlas tier used is the smallest at or above the zoom.
 
-**Tint seam.** `setWorldTint(rgb)` multiplies the scene. Nothing calls it until Phase 14.
+**Tint seam.** `setWorldTint(rgb)` multiplies the scene. Nothing calls it until Phase 16.
 
 **Assets.** The renderer resolves `AssetRef`s through a resolver the client injects. It never imports `storage`, so swapping the storage backend later changes no renderer code.
 
@@ -970,9 +970,9 @@ At the end of Phase 4, the Emberfall fixture plays headless: a player walks up a
 | The damage pipeline (`deal-damage`) | Phase 7 |
 | Pickups and loot | Phases 8 and 9 |
 | Projectiles, skills, casting | Phase 10 |
-| Neutral turning hostile when struck, standing | Phase 18 |
-| Encounter state machine, non-lethal defeat | Phase 16 |
-| Crowds, companions | Phases 20B, 20.5 |
+| Neutral turning hostile when struck, standing | Phase 19 |
+| Encounter state machine, non-lethal defeat | Phase 13 |
+| Crowds, companions | Phases 21B, 22 |
 | Falling off ledges | Q7 |
 
 ### 7.3 The central decision: data-oriented composition
@@ -1083,10 +1083,10 @@ E chose Diablo-style point and click, with WASD also moving. One click becomes o
 | Click on | Order |
 | --- | --- |
 | A hostile entity with health | **Attack:** path into range of the attack-primary attack, face, swing; repeats while the button is held |
-| An entity with `dialogue` (Phase 13) | **Talk** |
+| An entity with `dialogue` (Phase 14) | **Talk** |
 | An entity with `pickup` (Phase 8) | **Pick up** |
 | An entity with `interactable` | **Use:** raises `interacted` |
-| A non-hostile `destructible` (Phase 13) | **Attack** |
+| A non-hostile `destructible` (Phase 14) | **Attack** |
 | Any other entity | Move next to it |
 | Terrain | **Move there**; holding the button re-issues the order every 6 ticks, as in Diablo |
 
@@ -1211,9 +1211,9 @@ At the end of Phase 5, E can build Emberfall's plateau, ramps, enemies, and boss
 | --- | --- |
 | Node formula editor | Phase 10, its first consumer |
 | Variables usage view | Phase 12 |
-| Dialogue editor | Phase 13 |
+| Dialogue editor | Phase 14 |
 | Title screen, slots, character creation, rebinding | Phase 11 |
-| Mobile authoring | Phase 31 |
+| Mobile authoring | Phase 36 |
 
 ### 8.3 The central decision: the editor is a client
 

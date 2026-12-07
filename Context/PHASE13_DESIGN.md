@@ -1,691 +1,846 @@
-# Phase 13 — Dialogue, Shops & World Interaction · Technical Design (v5)
+# Phase 13 — Combat Encounters & Non-Lethal Defeat · Technical Design (v2)
 
-**Status:** **v5 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE13_DESIGN_v0.md`.** · **v4 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **v3 — all six questions and all five gaps resolved. Nothing outstanding.**
-**Depends on:** Foundation Phases 1–5 (F: executor, evaluator, factions, commands), 6 v5 (block), 7 v5 (`deal-damage`, weapon tags), 8 v7 (currency, shops, `has-currency`), 9 v5 (`directStats`, loot), 10 v6 (node canvas, `pacify` effect), 11 v2 (save, menu), 12 v8 (`explain()`)
-**Blocks:** Phase 13.5 (quest turn-in runs through the dialogue runner)
-**Stage:** Stage 1 · **Effort:** Extra High · **Chunks:** two (13A / 13B)
+*Numbered by D231 (G1), in build order. In Roadmap v0 numbering, and in decision-log entries before D231, this was Phase 16.*
 
----
+**Status:** v2 — design (no code yet). Every open question answered (D209). Written on 3 Dec 2026, revised 6 Dec 2026, against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the runtime code on `main`. Phase numbers follow the build order (D231); `ROADMAP_v0.md` calls this phase "Combat Staging" and numbers it 16.
 
-## R. Reconciliation with the Foundation Rewrite
+**Depends on:** F only.
+- §5.4 tick order, §5.5 events, §5.6 the one evaluator and executor, §5.10 the save boundary.
+- §6.9 the HUD, §6.10 the mixer and `change-bgm`.
+- §7.4–§7.5 blocked edges in movement and pathing, §7.7 acquisition, §7.10 death and its restrictions, §7.11 brains.
+- §8.6 generated forms and the trigger editor, §8.8 playtest overlays.
 
-### R.0 How to read this document now
+Nothing from Phases 6–12 and 14–17 is required. Roadmap v0 listed Phases 6–10 and 11 because arena staging had to reconcile damage, loot and EXP after a fight on another map. That work left this phase (§2).
 
-**This section is authoritative.** The *LoreEngine Foundation — Phases 1–5* (formerly the LoreBrix Foundation Rewrite) (cited as **F**, with its section numbers) replaced the shipped v0 Phases 1–5 and dissolved Phase 5.5. Where anything below this section conflicts with it, this section wins, and each superseded block carries a ⚠ marker pointing back here. Findings that cite `App.tsx`, `playtest.ts`, `types.ts`, or other v0.6.0 files describe code the greenfield rewrite discards; they stay as the reason the design looks the way it does.
+**Blocks:**
+- Phase 14 §7.3b and §13 G1: "in combat". The interim rule is deleted.
+- Phase 15: "subdue without killing" objectives.
+- Phase 16 §7.1: rest is refused in combat.
+- Phase 17 §6.2: travel is refused in combat.
+- Phase 22: downed companions reuse incapacitation.
 
-| Where this document says | Read it as |
-|---|---|
-| `TriggerAction`, `TriggerAction[]` | `Action`, `Action[]` (F §4.5) |
-| a field on `CombatantBase`, `CombatantEntity`, `PlayerSprite`, `NPCSprite` | a component on the entity (F §7.3); the player's live values travel in its persistent entity in the save |
-| `CombatantEntity` methods (`equip()`, `useItem()`, `cast()`…) | a runtime system plus a **runtime command** the UI enqueues (F §5.3) |
-| `EntityManager.update(dt)`, a per-frame step | a slot in the fixed 60 Hz tick order (F §5.4) |
-| `App.tsx`, `src/*.ts` integration points | the packages `schema`, `runtime`, `render`, `audio`, `panels`, `editor`, `player` (F §4.3) |
-| "imports nothing from `App.tsx` or React" | the package boundary (F law L1), enforced at compile time |
-| tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
-| `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
-| entity `UUID`s of placed things | a placement `key` (F §4.5) |
-| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 14's skipped time |
-| Phase 5.5 | F Phase 1 and Phase 2 |
-| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 14 |
-| square and hex-iso maps | hex-iso only in this branch (F Q16) |
+**Placement:** built right after Phase 12, before Phase 14, its first consumer (D209). D231 numbered it 13, its place in the build order.
 
-**v4 revision:** reconciled with the Foundation Rewrite. Entry points, the two replay axes, spent-choice text, two trees per NPC, parley, provoke and pacify, shop outcomes, destructible states, and respawn rules are unchanged. What changes is where they live: there is no `App.tsx` closure to extract, and NPC fields become components.
+**Stage:** Stage 1 · **Effort:** High. Roadmap v0 had Extra High; arena staging and turn-based staging left the phase. · **Chunks:** two. 13A Combat state and incapacitation; 13B Authored encounters.
 
-### R.1 The runner lives in the runtime
+### Revision history
 
-`DialogueRunner` is built in the `runtime` package on F's executor and evaluator. `DialogueView` is exposed through F's read-only view, and the player drives it with runtime commands `dialogue-choose`, `dialogue-advance`, and `dialogue-close` (F §5.3), so a conversation is recorded and replayed like any input. The package boundary replaces the import-list assertion. `onEvent` becomes presentation events (`open-shop`, `dialogue-ended`).
-
-### R.2 NPC fields become components
-
-| v3 field | Now |
-|---|---|
-| `NPCSprite.dialogueTreeId`, `hostileDialogueTreeId` | A **`dialogue` component** `{ treeId?, hostileTreeId? }` |
-| `provokable`, `provokedFaction`, `propagateToFaction`, `onProvoked` | A **`provocation` component**, without `provokedFaction` (D213: provoking writes a grudge) |
-| `Destructible` on props and doodads | A **`destructible` component** on any archetype |
-
-Interacting with an entity that has a `dialogue` component opens its tree; F's `interacted` event still fires for triggers.
-
-### R.3 Faction changes are component patches
-
-`provoke` and `pacify` change the entity's `faction` component. The save records it as a `changed` patch on that placement (F §5.10), which is what Phase 11's `factionOverrides` becomes (Phase 11 §R.3). Propagation writes one patch per affected entity, on whichever maps they are. "Hostile to the player" means the entity's faction regards the player's faction as `hostile` in F's relation matrix.
-
-Actions added here: `open-shop`, `provoke`, `pacify`. Events added here: `dialogue-choice-taken`, `dialogue-node-reached`, `dialogue-ended`, `shop-transaction`, `faction-changed`.
-
-> **Phase 18 v2, D213, 6 Dec 2026: provocation is a grudge, not a faction swap.** This supersedes the faction-patch model above and in §6.
-> - **`provoke`** gives the NPC a **grudge** against the provoker's faction. Its own faction never changes. The grudge is saved in the entity's state (a `changed` patch for placements). `provokedFaction` is removed.
-> - **`pacify`** clears the grudge. A timed pacify holds the grudge aside and restores it when the duration ends.
-> - **`propagateToFaction`** gives every current member of the NPC's faction the same grudge, one patch per entity on whichever maps they are. From Phase 18B, on a faction with standing, it instead drops the player's standing into the Hostile band, and pacifying lifts it to the next band's minimum.
-> - **"Hostile to the player"** means `hostile(npc, player)` from the relation resolver: hostile if either side regards the other as hostile.
-> - **`faction-changed` is renamed `stance-changed`**, raised when an entity gains or loses a grudge.
-> - **Built with this phase,** because it is the first consumer (`PHASE18_DESIGN.md` §3, §4.2, §4.4):
->   - the resolver's grudge and grid layers;
->   - mutual hostility for acquisition and click-to-attack;
->   - acquisition dropping a target that is no longer hostile.
->
->   Phase 18 adds struck-neutral grudges, retaliation, `set-relation`, friendly fire per source, and standing.
-
-### R.4 Schema additions
-
-`dialogueTrees` and `assets.portraits` join the project as minor schema revisions (F deferred both to the phase that reads them). `VariableDef.scope` gains **`conversation`** here, reset by the runner's `end()` (§3.8 now amends F, not Phase 12).
-
-### R.5 Destructibles on F's world
-
-- Damage arrives through Phase 7's `deal-damage`. A destructible's defenses come from a Phase 9 `directStats` component, so a stone pillar with `resistPercent: { physical: 1.0 }` works as §7.2 describes.
-- Each state names a clip in the entity's animation set rather than a sprite, and sets whether the entity's F collider is `solid`. A destroyed tree stops blocking because its collider stops being solid.
-- `requiredTags` reads the attacker's main-hand `EquipmentDef.tags` (Phase 7).
-- Respawn by elapsed time uses simulation time (ticks), plus Phase 14's skipped time.
-
-### R.6 Combat and parley
-
-"In combat" is Phase 16's `in-combat` condition (`PHASE16_DESIGN.md` §5), which reads F's acquisition targets and landed hits. The interim rule in §13 G1 is deleted. Parley is Phase 6's held block plus F's interact. *(Phase 16 v1, 3 Dec 2026.)*
-
-### R.7 Locked choices explain themselves
-
-The reason string for a visible-but-locked choice comes from `explain()`, which Phase 12 adds to F's evaluator.
-
-### R.8 The graph editor
-
-There is no v0 Phase 4 canvas in the greenfield repo. The dialogue graph editor reuses the node canvas Phase 10 builds for formula graphs.
+| | Change | Why |
+| --- | --- | --- |
+| v1 | First design. Action combat in place only; incapacitation set per character; game over by default, with authored knockouts; every fight tracked, plus authored encounters. | E's four answers, 3 Dec 2026 (§0.1). |
+| v2 | Q1–Q5 answered. Placed after Phase 12. EXP once on incapacitation or death; loot on death; unconscious NPCs looted only by script, non-equipped items only (§6.7). Manual saves in combat, autosaves wait (Phase 11). Turn-based combat later, not now. Combat music while in combat, with an author toggle (§5.6), replacing a combat indicator. | E's answers, 6 Dec 2026 (§0.1). |
 
 ---
 
-> ⚠ **Superseded — historical: these describe v0.6.0; the runner is built fresh on F (§R.1).**
+## 0. Decisions and findings this design is built on
 
-## 0. Four findings from source
+### 0.1 E's decisions (3 Dec 2026)
 
-Checked against the shipped code, not the docs. The last one is a scope surprise.
+| Question | E's decision | What it means here |
+| --- | --- | --- |
+| Combat staging | **Action, in place.** The Diablo cell of Roadmap v0's grid. | No arena maps, no transitions, no result reconciliation. Turn-based and arena staging stay possible in the engine but are not built or reserved here (§2). |
+| Non-lethal defeat | **Set per character.** | An `incapacitate` component, on an archetype or a single placement, turns zero health into an incapacitated state with its own events (§6). |
+| When the player goes down | **Game over by default, with authorable knockouts.** | F's default trigger "player died → end-session defeat" stays. An encounter or a region can incapacitate the player instead, and wake them somewhere (§6.6). |
+| Encounters | **Tracked and authored.** | Every fight is tracked automatically (§5). Authors can also name an encounter: an arena region, participants, gates that lock, music, a boss health bar, and actions on victory, defeat and retreat (§7). |
 
-### 0.1 A dialogue choice can fire exactly one action
+Follow-up answers, 6 Dec 2026 (v1's open questions):
 
-```ts
-choices?: { text: string; next: string | null; action?: TriggerAction }[];
-```
+| Question | E's decision | What it means here |
+| --- | --- | --- |
+| Q1 Placement | **Build Phase 13 before Phase 14.** | Built right after Phase 12. The interim combat rule is never built. |
+| Q2 EXP and loot | **EXP only. Loot on the dead body. Looting an unconscious NPC is a scripted exception, non-equipped items only. Implement only the cheaper options.** | EXP once per entity, on incapacitation or death. Loot rolls on death only. Unconscious looting uses Phase 8's existing item and currency actions in a trigger; no new action, no loot screen (§6.7). |
+| Q3 Saving in combat | **Manual saves allowed; autosave waits for the fight to end.** | Amends Phase 11 §7.1 (§18). |
+| Q4 Turn-based and arenas | **Later, not now. LoreEngine focuses on action RPG.** | No phase is placed for them. The turn-based parts of other phase documents were removed by the G3 cleanup and kept in `_v0` copies (§18, D230). |
+| Q5 Combat indicator | **No icon. Play combat music while combat is active, and let it be toggled on and off.** | A combat track in project settings, with a per-map override; off when unset (§5.6). |
 
-Singular. Every other action site in the codebase is plural — `Trigger.actions: TriggerAction[]`, `PropSprite.onInteract?: TriggerAction[]`. So a choice can set a flag **or** give an item, never both. "Accept the quest" — which needs to set a flag, give a map, and advance a variable — is not expressible.
+### 0.2 Is this the right phase? Yes, and it should move earlier
 
-Widening to `TriggerAction[]` is a one-word change to the type and the only thing in this phase that touches shipped data shape.
+In Roadmap v0 numbering, Phase 16 owns combat staging, non-lethal defeat, and "the combat state machine": a real encounter that ends when every enemy that had acquired the player has left its combat state. With staging answered as "in place", what remains is exactly those last two. So this is the right phase.
 
-### 0.2 Dialogue has no conditions at all
+The question that mattered more was where it sits. Three earlier phases already depend on "in combat" and were written against an interim rule:
+- Phase 14 §7.3b: destructibles cost a turn in turn-based combat.
+- Phase 16 §7.1: rest is hard-blocked in combat.
+- Phase 17 §6.2: travel is hard-blocked in combat.
 
-`DialogueNode` has `id`, `speaker`, `text`, `next`, `choices`. No gating anywhere — not on nodes, not on choices. Every conversation always plays identically, and every choice is always offered. Flag-gated dialogue is the headline feature of this phase and it starts from zero.
+That is a sequencing inversion: the consumers ship before the owner. Chunk 13A needs nothing but F. **Decided (D209): Phase 13 is built right after Phase 12, before its first consumer, so the interim rule is never built.**
 
-### 0.3 The dialogue runtime is a React closure
+A second defect surfaced on the way. The interim rule as written (Phase 14 §13 G1) applies only "when the turn-based model is selected". Phase 16 §7.1 cites it, so in an action game rest would never be blocked. Phase 17 noticed this and extended the rule to action mode; Phase 16 did not. With this phase, both read `in-combat`, and the inconsistency goes away (§18).
 
-`App.tsx:1053–1069`: `openDialogueWith(npc)` sets component state, `advanceDialogue(next, action)` mutates it. `DialogueUi` is a `useState`. Same class of problem as the `runActions` closure Phase 12 extracts and the panels Phase 11 §11 depends on.
+### 0.3 Findings from source
 
-Phase 13.5 has to drive quest turn-in through this. Discovering it is a React closure at that point is exactly how the panel problem would have gone, so §4 extracts it here, explicitly.
+Verified in the code on `main` and the fixtures on this branch.
 
-### 0.4 ★ There is no dialogue editor. At all.
-
-`App.tsx:1960`, in the NPC inspector:
-
-```
-{npc.data.dialogue ? 'Has dialogue tree ✓' : 'No dialogue (edit in saved JSON for now)'}
-```
-
-The inspector *reports whether a tree exists*. Authoring one means hand-editing `.lorebrix.json`.
-
-**This corrects Phase 5.5.** That document said its tree picker would re-point "the existing inline node editor." I wrote that; it was an assumption, and it was wrong. There is no node editor. Phase 5.5 still stands — promoting trees to a database is right and its picker is still the right minimum — but **the actual authoring surface is Phase 13's to build**, and it is a real branching-graph editor, not a form.
-
-The good news is that LoreBrix has built one before. Phase 4's node canvas — drag nodes, click-port to wire, click-edge to delete — is the same interaction, and dialogue is a friendlier graph than a formula because the nodes carry readable text.
+| # | Verified | Where | Consequence for this design |
+| --- | --- | --- | --- |
+| 1 | `die()` sets `F_DEAD`; cancels attack, dodge, path and orders; clears the target; raises `entity-died` and the presentation `death`; plays `feedback.onDeath`; sets `despawnAt`; runs `onDeath.actions`. | `runtime/src/health.ts` 77–102 | Incapacitation reuses the restriction half of this function, and none of the death half. |
+| 2 | `modify()` ignores entities with `F_DEAD`. | `health.ts` 30–33 | An incapacitated entity takes no damage and no healing, with no new code. Healing does not wake it; `revive` does (§6.5). |
+| 3 | `F_DEAD` is read in brains, combat, movement, orders, sight, jumps, animator, health, the session and the view: about 25 sites. | `grep F_DEAD runtime/src` | Central decision (§3.1): incapacitation sets `F_DEAD` plus a second flag, so every one of those readers treats it as a corpse by default. |
+| 4 | The `alive` and `count-alive` conditions use `entities.isActive()`; acquisition reads `F_DEAD` directly. | `conditions.ts` 95–105, `entities.ts` 252–255, `brains.ts` 142, 171 | `isActive()` can count incapacitated entities as alive without changing who acquisition will target. |
+| 5 | Leaving a map puts every `F_DEAD` entity on the `removed` list. | `sim.ts` 757–760 | Must exempt incapacitated entities, or a subdued NPC vanishes when the player walks out. |
+| 6 | Acquisition drops a target that dies or becomes untargetable, and forgets one unseen for `forgetMs`. Nothing acquires an attacker on being hit. | `brains.ts` 137–151 | A player sniping from beyond an enemy's acquisition range would never be "in combat" by targets alone. §5.2 adds a short linger after any traded hit. |
+| 7 | Every melee hit lands in `Combat.hit()`, which writes `lastHitBy` and raises `attack-hit`. | `combat.ts` 402–410 | The one place to note a traded hit for the combat state (L6). Phase 10's projectile hits must reach the same place (§18). |
+| 8 | `World.link` (per cell and direction, the movement modes that may cross) is computed once in the `World` constructor and never written again. Movement collision and pathing both read `link & mask`. | `world.ts` 114, 166–177; `movement.ts` 183, 239; `pathing.ts` 54, 240 | Closing a region's boundary edges in `link` stops walking, swimming, flying, knockback and click orders with no change to movement or pathing. The seal is the first runtime writer of `link`, so `World` must own the write (§7.4). |
+| 9 | Airborne entities skip collision while a scripted jump carries them. | `movement.ts` 54–58 | A `scripted-jump` crosses a seal, as it crosses any wall. It is authored, so that is the author's call. |
+| 10 | `leaveMap()` raises `map-unloaded` and then disposes the map scope. A cross-map `teleport` is deferred to the end of the tick. | `sim.ts` 747–773, 1042–1061 | An encounter cannot run its map's actions during a map change (§7.2, "Leaving the map"). |
+| 11 | On map load the mixer preloads the map's music and the sounds its archetypes reference. A sound that is not decoded yet is skipped, never awaited. | F §6.10 | Encounter music must join the preload set, or the first fight starts in silence (§7.5). |
+| 12 | The HUD draws the player's health and bars over damaged entities, skipping dead ones. | `player/src/hud.ts` 37–43 | Incapacitated entities lose their bars for free. The boss bar is new HUD work (§7.6). |
+| 13 | A non-looping clip holds its last frame. | `animator.ts` 79–82 | An animation set without an `incapacitated` clip can show the death clip, held. |
+| 14 | Every authored leaf field must have a reader and a test id in the reader manifest, or `readers.test.ts` fails. | `schema/src/readers.ts` | Every field this phase adds is listed with its reader and test (§16.5). |
+| 15 | Emberfall's boss arena is the region `arena` (the inside of a rock frame), with one gate cell at (34, 22) in the frame. Trigger `enter-arena` counts visits and shows "The Ember Warden stirs."; trigger `warden-dies` ends the session in victory; the hero's `onDeath` ends it in defeat. | `fixtures/src/emberfall.ts` 53–54, 524–579, 444 | 13B re-authors the arena as the first authored encounter (§14). |
 
 ---
 
 ## 1. Goal
 
-Make conversation, commerce, and the destructible world real: dialogue that remembers, shops that trade in plural currencies, NPCs that can be provoked, and props and doodads that can be broken and come back.
+At the end of this phase, the runtime knows when the player is in combat: a real start and end, raised as events and readable as a condition, with no authoring. A character can be set to be incapacitated instead of killed at zero health. It then recovers on a timer, is revived, or is finished by script, so *"subdue Alva without killing her"* is authorable and playable. An author can wrap a fight in a named encounter: an arena region whose exits close, its own music, a boss health bar, and actions on victory, defeat and retreat. Losing is still game over by default; an encounter or a region can turn the player's defeat into a knockout that wakes them somewhere.
 
 ## 2. Non-goals
 
-- **Quests** — Phase 13.5. This phase supplies the dialogue that gives and turns them in.
-- **Money-changer NPCs and currency exchange** — deferred by decision back in Phase 8. The standing rule holds: *the player never gains value by relocating currency.*
-- **Time-of-day gating** — Phase 14. Respawn and restock run on elapsed play time here (§7.4), and the clock adds a second trigger additively.
-- **Voice, localization, text speed, or a dialogue history log** — none requested; all additive later.
-- **Reputation / faction standing** — how the player stands *with* a faction, as opposed to how factions stand toward each other. §6 changes an NPC's faction, not the player's standing. Recommended as its own phase in §6.5, because it touches six systems.
+| Deferred | Owner |
+| --- | --- |
+| Turn-based combat: the stepped clock during fights, rounds, the ATB bar, a flee command, turn costs | **Later, not now (D209).** LoreEngine focuses on action RPG, so no phase is placed. F keeps the stepped clock, so the door stays open. |
+| Arena staging: separate arena maps, the transition in and out, reconciling results, picking an arena by terrain | The same: later, not now. |
+| `combatModel` and `staging` per-map fields | Not reserved. A field nothing reads is the "authorable but inert" defect; the turn-based phase adds them together with their readers. |
+| Hostiles acquiring whoever strikes them | Phase 19, beside neutrals turning hostile when struck (F §7.2). **Flagged:** unowned for hostiles today. §5.2 gets the combat state right without it. |
+| A temporary truce or brawl: NPCs friendly before and after a fight | Phase 19 (relations). Until then a brawl spawns hostile brawler archetypes (§14.2). |
+| Companions in combat, and the party's combat state | Phase 22. Downed companions reuse `incapacitate`. The combat state here is the player's alone. |
+| A get-up clip; a separate sound cue for going down | When the art contract asks for them. The entity stands straight into idle, and going down plays `feedback.onDeath`. |
+| A loot screen for unconscious characters, a "take everything" action, pickpocketing, taking equipped items | Not built (D209: cheaper options only). Unconscious looting is scripted with Phase 8's actions (§6.7). |
+| A player-facing option to mute combat music | Phase 11's Options, if a playtest asks for it (Q6). |
+| A visual combat indicator | Not built (D209). Combat music is the signal (§5.6). |
+| Seals that block sight or projectiles | Not planned. A seal is a movement barrier (§7.4). F's sight and projectile casts test cells, not edges. |
+
+## 3. The central design decision: derive, don't duplicate
+
+Everything in this phase is a new rule over state F already owns. Nothing here keeps a second copy of something another system writes.
+
+| Need | Derived from | The one new rule |
+| --- | --- | --- |
+| In combat | Acquisition targets (F §7.7) and landed hits (`Combat.hit`) | The player is in combat while a hostile targets them, and for `lingerMs` after the last target or traded hit (§5) |
+| Incapacitated | Death's restrictions (F §7.10, `F_DEAD`) | Zero health sets `F_DEAD` and `F_INCAPACITATED`, with no `entity-died` and no despawn (§6) |
+| Gates that lock | Blocked edges (`World.link`), read by movement and pathing | While an encounter is active, `World` closes its region's boundary edges (§7.4) |
+| Music | `change-bgm` (F §5.6, §6.10) | Combat and encounters each switch the track on their start and end; one owner picks which layer plays (§5.6) |
+| Boss bar | The HUD's health bars (F §6.9) | The HUD draws one named bar from the runtime view (§7.6) |
+
+### 3.1 Incapacitated is death that has not been committed
+
+An incapacitated entity sets **both** `F_DEAD` and a new flag, `F_INCAPACITATED`. Every existing reader of `F_DEAD` treats it as a corpse: it does not move, attack, dodge or jump; it is not solid, not hit, not targeted and not acquired; it blocks no sight; its brain does not think; health changes ignore it. Only the six readers in §6.3 check the second flag and behave differently.
+
+The alternatives lose:
+- **A separate flag that every reader checks.** About 25 `F_DEAD` sites would each need a second check. A missed site is an incapacitated enemy that can still swing or still be shoved around. That fails open, and silently.
+- **An "incapacitated" status effect** with every restriction plus `invulnerable` and `untargetable` (F §7.10). Closer, but effects do not stop brains, do not make an entity non-solid, and do not change its animation. Worse, `remove-effect` or an expired duration would wake it, so the state would have two writers.
+
+The flag pair fails closed: a reader nobody thought about treats the entity as dead, which is nearly always right. A test enforces the opt-out list (§16.2).
+
+This widens what `F_DEAD` means, from "dead" to "out of play: dead or incapacitated". The flag is runtime state, not schema, so nothing is versioned. The comment at `entities.ts` 29 changes with it, and §18 records the meaning change for every later phase that reads the flag.
+
+### 3.2 Two smaller choices that follow the same rule
+
+- **Encounters start only by an action.** The common start, "the player walks in", is F's `region-entered` trigger running `start-encounter`. An action also covers an ambush (`combat-started` with `in-region`), a dialogue line ("Draw your sword!"), and a timer. A `start` field with modes would duplicate triggers. The editor creates the trigger along with a new encounter (§13.1), so the common case is still one click.
+- **The combat state lingers instead of changing enemy behavior.** "Hostiles acquire whoever hits them" would also close the sniping gap (§0.3 #6), but it changes how every enemy in every game behaves, and that is F §7.7's and Phase 19's call. A linger gets the combat state right and leaves behavior alone.
 
 ---
 
-## 3. Dialogue
+## 4. Data model
 
-### 3.1 The schema
+### 4.1 Authored (project)
+
+All additions are minor, additive schema revisions (L3), behind the E-gated hot file (L4).
 
 ```ts
-interface DialogueTree {
-  id: UUID;                      // Phase 5.5
-  name: string;                  // Phase 5.5
-  entryPoints: DialogueEntry[];  // §3.2 — replaces a bare rootId
-  nodes: Record<string, DialogueNode>;
+interface ProjectSettings {
+  // ...F §4.5
+  combat: {                          // NEW (13A)
+    lingerMs: number;                // default 4000. How long the player stays in combat after the
+                                     // last hostile target or traded hit (§5.2)
+    music: { assetId: Id<'asset'>; fadeMs: number } | null;   // the combat track; null: off (§5.6)
+  };
 }
 
-interface DialogueEntry {
-  nodeId: string;
-  conditions: Condition[];       // Phase 12. Empty = always eligible.
-  label?: string;                // author-facing: "First meeting", "After the quest"
+/** What happens instead of death at zero health. One type, used in four places (§6.1). */
+interface IncapacitateRule {
+  recoverAfterMs: number | null;     // null: incapacitated until `revive` or `kill`
+  healthFraction: number;            // health on recovery, as a fraction of max; 0 < f <= 1
+  onRecover?: Action[];              // run in the tick the timer ends, with the entity as subject.
+                                     // Not run by `revive` (§6.5)
 }
 
-interface DialogueNode {
-  id: string;
-  speaker: string;
-  portraitId?: UUID;             // → assets.portraits (Phase 5.5)
-  text: string;
-  conditions?: Condition[];      // §3.3 — node-level gate
-  onEnter?: TriggerAction[];     // fires when the node is shown
-  next?: string | null;
-  choices?: DialogueChoice[];
+interface ComponentData {
+  // ...F §4.5
+  incapacitate?: IncapacitateRule;   // NEW (13A). On an archetype, or on one placement through overrides
 }
 
-interface DialogueChoice {
-  id: string;                    // NEW — needed to record "already taken"
-  text: string;
-  next: string | null;
-  conditions?: Condition[];      // hide or disable when unmet (§3.4)
-  hideWhenUnmet: boolean;        // false = show it grayed with a reason
-  actions: TriggerAction[];      // ★ WIDENED from a single optional action (§0.1)
-  once: boolean;                 // §3.5 — taking it consumes it, forever
-  replacedByText?: string;       // §3.5b — `once` only. Shown grayed in place of the
-                                 // original after it has been taken. Omit to remove it.
-}
-```
-
-### 3.2 Entry points — the mechanism that makes dialogue *remember*
-
-A single `rootId` means every conversation starts the same way forever. The usual workaround is a root node that immediately branches on flags, which buries the interesting structure inside a node nobody wants to read.
-
-Instead: **an ordered list of entry points, each with conditions. The first eligible one wins.**
-
-```
-Annwen's tree:
-  1. "After you helped her"     → node greet_grateful   [met_annwen && helped_annwen]
-  2. "After you've met"         → node greet_familiar   [met_annwen]
-  3. "First meeting"            → node greet_stranger   []          ← fallback
-```
-
-Order is authored, top to bottom, and the last entry with no conditions is the fallback. This is how a conversation acquires memory without a single branch node, and it makes the *shape* of an NPC's states visible in the editor — which is the difference between authoring this and dreading it.
-
-**A tree with no eligible entry point is silently skipped** — interacting does nothing. That is authorable on purpose (an NPC with nothing more to say) but the editor warns when *no* entry is unconditional, since that is usually a mistake.
-
-### 3.3 Node conditions
-
-A node whose conditions fail is skipped: linear `next` walks forward to the first eligible node; if the chain runs out, the conversation ends. This gives "insert this line only if X" without restructuring the graph.
-
-### 3.4 Choice conditions — hidden or visible-but-locked
-
-`hideWhenUnmet` is authored per choice, and both readings are legitimate:
-
-- **Hidden** (`true`) — the player never learns the option existed. Right for options that would be nonsense: *"[Show her the amulet]"* when you have no amulet.
-- **Visible but locked** (`false`) — grayed out with a reason: *"[Persuade — requires 12 Intelligence]"*. Right when the *existence* of the option is information you want the player to have. This is what makes a stat build feel consequential.
-
-The reason string comes from Phase 12's `ConditionEvaluator.explain()`. That method was written for the editor's debugging; it turns out to be player-facing here, which is a pleasant argument that it was the right thing to build.
-
-### 3.5 Replayable versus irreversible — two independent axes
-
-E's original spec: *"sometimes this is replayable, sometimes this is unreplayable/irreversible."* Those are two different things, and conflating them is how a dialogue system ends up unable to express the common cases.
-
-**Axis 1 — is the conversation repeatable?** A tree-level policy:
-
-```ts
-replay: 'always' | 'once' | 'entry-controlled'
-```
-
-`always` — talk as often as you like (a shopkeeper, a guard with a hint).
-`once` — the whole tree plays a single time; afterward the NPC is silent.
-`entry-controlled` — **the default and the interesting one.** Repeatable, but *what* they say is decided by §3.2's entry conditions. Talk again and you get the "we've met" greeting rather than the introduction.
-
-**Axis 2 — is a specific choice permanent?** Per choice: `once: true`. Taken once, it never appears again, in this conversation or any later one. Choice ids are recorded in the save (§3.7).
-
-Keeping them separate means all four combinations are authorable, and each is a real scene: a repeatable conversation with one permanent decision inside it (*"I'll take the sword"* — you only get one), a one-shot conversation where every choice is inherently final, and so on.
-
-### 3.5b Spent choices — removed, or remembered
-
-A `once` choice that has been taken can do one of two things, and both are authored per choice:
-
-- **Removed** (`replacedByText` omitted) — it is simply gone. Right when its absence is unremarkable.
-- **Remembered** (`replacedByText` set) — it is replaced by grayed, unselectable text: *"[You already told her about the amulet.]"*
-
-The second is usually better storytelling, because it preserves the memory of what the player did. A conversation that silently drops an option reads as though the game forgot; one that shows a spent option reads as though it remembers. One optional string buys that.
-
-### 3.6 Interaction ordering — the ambiguity nobody has resolved
-
-An NPC can be a merchant, a quest-giver, and provokable **at the same time**. What happens when the player presses interact?
-
-**Dialogue is always the front door.** Shops and combat open *from* a dialogue choice, never instead of it. `open-shop` is already a `TriggerAction` (`types.ts:239`), so a merchant's tree simply has a choice that fires it:
-
-```
-"What are you selling?"    → actions: [open-shop]           → returns to this node
-"You'll regret that."      → actions: [provoke]             → ends dialogue, combat starts
-"Never mind."              → next: null
-```
-
-This resolves the ordering with no new mechanism, and it makes the interesting thing authorable: **a merchant can refuse to trade with you.** A `type: 'merchant'` NPC that auto-opened a shop window would foreclose that.
-
-**Cost:** every merchant needs a tree, even a trivial one. Mitigated by a "Merchant" template in the tree picker that generates the three-choice shape above.
-
-> ⚠ **Superseded — the two slots live in a `dialogue` component (§R.2).**
-
-### 3.6b Two trees, because a hostile NPC is a different conversation
-
-**Provocation is only meaningful against an NPC who is not already hostile** — offering *"You'll regret that"* to something already swinging at you is nonsense. So an NPC has two dialogue slots:
-
-```ts
-// NPCSprite
-dialogueTreeId?: UUID;          // used when NOT hostile to the player
-hostileDialogueTreeId?: UUID;   // used when hostile — yield, bribe, surrender (§6.2)
-```
-
-Which one opens is decided by the runner from whether the NPC is currently hostile to the player: `hostile(npc, player)`, which includes its grudge (D213). If the relevant slot is empty, interacting does nothing — so a monster with no `hostileDialogueTreeId` simply cannot be talked to mid-fight, which is the correct default.
-
-This is what makes E's answer to §12 Q4 buildable. Yielding and bribing are not new mechanisms; they are choices in the hostile tree, which the player reaches by interacting with an enemy instead of attacking it. And it means the `provoke` choice never needs a "is he already hostile" guard — it lives in the friendly tree, which a hostile NPC never opens.
-
-### 3.7 What the save records
-
-```ts
-// SaveState — one new block
-dialogue: {
-  takenChoiceIds: string[];        // `${treeId}:${nodeId}:${choiceId}` — for `once` choices
-  completedTreeIds: UUID[];        // for replay: 'once'
-};
-```
-
-Deltas keyed by authored id, consistent with every other save field. **Everything else lives in variables** (Phase 12) — "met Annwen" is a flag a choice sets, not dialogue-system state. That boundary is worth holding: it keeps dialogue from growing a private state model that nothing else can read, and it means a quest, a door, and a shop can all check the same fact.
-
-> ⚠ **Superseded — this now amends F's `VariableDef.scope` (§R.4).**
-
-### 3.8 Conversation scope — a Phase 12 amendment
-
-A conversation frequently wants state that should vanish when you walk away: *"has he already mentioned the war in this conversation?"* Today that needs a `session` variable the author remembers to reset, and forgetting is silent.
-
-**Phase 12's scope enum gains a fourth value:**
-
-```ts
-scope: 'save' | 'session' | 'conversation' | 'global';
-```
-
-`conversation` variables reset to `initial` when a conversation **ends by any route** — a choice with `next: null`, a node chain running out, the player closing the window, or the conversation being interrupted by combat. The `DialogueRunner` owns the reset and fires it from `end()`, which is the single exit point every one of those routes passes through (§4).
-
-Never serialized. A save taken mid-conversation is not a state this engine supports (§13 G3), so there is nothing to persist.
-
-I originally leaned against a new scope in favor of an explicit `reset-variables` action. E overruled it, and on reflection correctly: the action puts the burden on the author to remember, every time, and the failure is invisible until a second playthrough behaves strangely. A scope makes the lifetime a property of the variable, which is where it belongs.
-
-> ⚠ **Superseded — built in `runtime`, driven by commands (§R.1).**
-
-## 4. The `DialogueRunner`
-
-```ts
-interface DialogueContext {
-  trees: DialogueTree[];
-  variables: VariableStore;        // Phase 12
-  evaluator: ConditionEvaluator;   // Phase 12
-  executor: ActionExecutor;        // Phase 12
-  save: { takenChoiceIds: Set<string>; completedTreeIds: Set<UUID> };
+interface AnimationSetDef {
+  // ...F §4.5
+  stateClips: { idle: string; move: string; dodge: string; hurt: string; death: string;
+                incapacitated?: string };   // NEW (13A). Missing: the death clip, held on its last frame
 }
 
-class DialogueRunner {
-  constructor(ctx: DialogueContext);
-  canStart(treeId: UUID): boolean;              // is any entry point eligible?
-  start(treeId: UUID): DialogueView | null;
-  choose(choiceId: string): DialogueView | null;
-  advance(): DialogueView | null;               // linear `next`
-  end(): void;
-  onEvent(fn: (e: DialogueEvent) => void): Unsubscribe;   // 'open-shop' | 'provoke' | 'ended'
+interface RegionDef {
+  // ...F §4.5, Phase 17 `interior`
+  incapacitatePlayer?: IncapacitateRule;    // NEW (13A). A knockout zone: the player is incapacitated
+                                            // here instead of killed. recoverAfterMs is required (§10)
 }
 
-interface DialogueView {                        // pure data — the UI renders this
-  speaker: string;
-  portraitId?: UUID;
-  text: string;
-  choices: { id: string; text: string; enabled: boolean; reason?: string }[];
-  canAdvance: boolean;
-}
-```
-
-Pure, injected, **imports nothing from `App.tsx` or React** — asserted over its import list, the third instance of that rule after Phase 11's panels and Phase 12's executor.
-
-`DialogueView` is the seam that matters: the runner decides *what to show*, the UI decides *how*. Which is what lets Phase 13.5 drive a quest turn-in through the same runner, and lets a test walk a whole conversation with no DOM.
-
-`onEvent` rather than direct calls, because the runner must not know what a shop window is.
-
-## 5. Shops
-
-### 5.1 The window
-
-Two columns — the merchant's stock and the player's inventory — with the wallet visible throughout, because the currency rules from Phase 8 only make sense if the player can see what they are holding.
-
-Per-row: icon, name, price **in the shop's chosen currency**, and stock count when the shop is `finite` or `restocking`. Never a hidden universal value; the player never does math across currencies (Phase 8's standing rule).
-
-### 5.1b A shop can refuse to open
-
-Per E, `ShopDef` carries its own conditions rather than relying solely on a gated dialogue choice:
-
-```ts
-// ShopDef
-openConditions?: Condition[];   // Phase 12. Empty = always open.
-closedText?: string;            // the merchant's own words when refused
-```
-
-I originally leaned against this as a second mechanism doing one job. E was right and my reasoning was too narrow: **a shop is not only opened from dialogue.** `open-shop` is a `TriggerAction`, so it can fire from a map trigger, a prop's `onInteract`, or an item script — and none of those routes passes through a gated dialogue choice. Without shop-level conditions, "the market is closed to you" is only enforceable on one of four paths.
-
-When conditions fail, the window does not open and `closedText` is shown — *"The guild does not deal with oathbreakers."* Authored, not a generic error, for the same reason the currency refusals are.
-
-### 5.2 The three payment outcomes
-
-Phase 8 gave shops `accepts` and `valueOverrides`. Rendering them honestly is most of the design:
-
-| | What the player sees |
-|---|---|
-| **Accepted** | Priced normally. Buy. |
-| **Rejected** | The currency is grayed with the merchant's own words — *"We do not trade in tree-pulp."* Authored per shop, not a generic error. |
-| **Devalued** | Accepted at a punishing rate, shown plainly: *"3 Sterlings — or 300 Obligation Bills."* |
-
-That third row is where the mechanic earns itself. The player sees the elves' opinion of paper money expressed as a number, without a line of exposition. **Rejection and devaluation are two different authored stances**, per Phase 8 — a proud elf refuses, a desperate border trader gouges.
-
-### 5.3 Selling
-
-```ts
-// ShopDef
-sellRateMultiplier: number;   // default 0.5 — what the merchant pays, as a fraction of value
-buysCategories: UUID[];       // empty = buys anything; otherwise inventory categories
-sellCurrencyId: UUID;         // what the merchant pays IN
-```
-
-The margin is the merchant's living, and it is also the thing that keeps §2's no-arbitrage rule intact: buying at 1.0 and selling at 0.5 means moving goods between shops loses value, so there is no trade loop to optimize. A creator who sets `sellRateMultiplier: 1.0` has created an infinite-money machine, and **the editor warns**, same spirit as Phase 12's runaway-counter warning.
-
-`buysCategories` is what makes a blacksmith a blacksmith.
-
-### 5.4 Stock
-
-Phase 8 §7.4 authored the three modes; Phase 11 §6.2 stores the state. Phase 13 renders them: `infinite` shows no count, `finite` shows "3 left" and disables at zero, `restocking` shows the count and, when empty, *"Restocks after a while"* — deliberately vague, because a precise countdown against elapsed play time invites the player to stand still and wait.
-
-## 6. Provocation and pacification
-
-> ⚠ **Superseded — provocation is a component; overrides are `faction` patches (§R.2, §R.3).**
-
-### 6.1 Provoking
-
-```ts
-// NPCSprite
-provokable: boolean;                 // default FALSE
-provokedFaction?: FactionId;         // REMOVED (D213) — provoking writes a grudge instead
-propagateToFaction: boolean;         // default FALSE — §6.3
-onProvoked?: TriggerAction[];        // a parting line, a variable, an alarm
-
-// TriggerAction — new variant
-| { type: 'provoke'; entityId?: UUID }   // omitted = the NPC being spoken to
-```
-
-Provoking writes `SaveState.world.factionOverrides[entityId]` (Phase 11 §6.1), so it survives a reload. The NPC's Phase 10 acquisition does the rest — no combat-specific code, because hostility is already a faction question.
-
-**`provokable` defaults to false**, so starting a fight is authored rather than universal. A shopkeeper you can annoy into attacking is a design choice; one you can kill by mashing a dialogue option is a bug.
-
-The `provoke` choice lives in the **friendly** tree (§3.6b), so it is structurally unreachable against an NPC who is already hostile. No guard needed.
-
-### 6.2 Pacifying — three routes, one action
-
-Per E, provocation is reversible. Three routes, all landing on one action:
-
-```ts
-| { type: 'pacify'; entityId?: UUID }    // removes the factionOverride
-```
-
-**Yield or bribe** — choices in the NPC's `hostileDialogueTreeId` (§3.6b). Interacting with a hostile NPC instead of attacking opens that tree:
-
-```
-"I yield."                → conditions: [player_hp < 25%]     → actions: [pacify]
-"Take my purse — 50 gold" → conditions: [has 50 gold]         → actions: [pay, pacify]
-"Never."                  → next: null                        → the fight continues
-```
-
-Both are ordinary dialogue with conditions and actions. Nothing new was built; §3.6b's second tree slot is what makes it work.
-
-**A spell or ability** — a `pacify` effect on a Phase 10 skill:
-
-```ts
-// Phase 10 Effect union — one new variant (§13 amendment)
-| { type: 'pacify'; durationMs?: number }
-```
-
-`durationMs` is the distinction between *Calm* and *Charm*: omit it and the pacification is permanent, like the dialogue routes; set it and the NPC reverts to hostile when it expires. A temporary calm is a genuinely different tactical tool from a permanent one — it buys escape rather than resolution — and it costs one optional field.
-
-**Symmetry that falls out for free:** `pacify` on an NPC who was never provoked simply removes nothing, so a Calm spell cast on a monster that is authored hostile does nothing rather than misbehaving. If a creator wants monsters to be calmable, they set the monster's authored faction and let `pacify` write an override like any other. One rule, no special cases.
-
-**One asymmetry worth naming:** pacifying does not un-fire `onProvoked`. If provoking rang an alarm and set a flag, pacifying does not unring it. That is correct — the town heard the alarm — and a creator who wants it undone puts a `set-variable` in the pacify choice's actions.
-
-### 6.3 Bystanders — `propagateToFaction`
-
-Per E: build the flag, default false, creator picks per NPC.
-
-With it **false**, provoking swaps only that NPC's faction — a duel. With it **true**, every entity currently sharing that NPC's authored faction is switched too, each getting its own `factionOverrides` entry — a town turning on you. Both are legitimate, and the difference is large enough that it should never be an engine default.
-
-`pacify` mirrors it: pacifying an NPC who was provoked *with* propagation calms the group. Recorded on the override that caused it, so the reversal knows what it is reversing.
-
-### 6.4 On NPCs belonging to several factions
-
-E raised this and called it possible overspec. I think it is, and there is a cleaner answer already in the codebase.
-
-**Factions answer one question: who is hostile to whom.** Multi-membership breaks that, because it creates undecidable cases — if A is hostile to one of B's factions and allied to another, what is B? Every system that resolves this grows a precedence rule, and precedence rules are exactly the kind of thing that is invisible until it produces a bug nobody can reproduce.
-
-The use case underneath — *"this NPC is both a town guard and a human"* — is **grouping**, not hostility, and `SpriteBase.tags` already handles it. A skill that hits all `human` entities, a quest that counts `guard` kills, a condition testing membership: all of that works on tags today.
-
-**Recommendation: one faction, many tags.** Factions for hostility, tags for grouping. If a real case appears later that tags cannot express, multi-faction is additive — `faction` becomes `factions[0]` and nothing migrates.
-
-### 6.2b Parley — block, then interact
-
-E's answer to "how do you talk to something that is attacking you," and it is better than either option I proposed. **Hold block, then press interact.**
-
-Everything that makes this fair is already built. Blocking (Phase 6 §8) is a held state that drains stamina per second, cuts movement to 0.4x, and guard-breaks at zero — and you cannot attack while holding it. So parleying is *inherently* the vulnerable-but-defended posture: you have committed to not fighting, you are paying for it every second, and if your stamina runs out mid-negotiation you are wide open.
-
-No new cost mechanism, no timer, no special "parley mode." The gesture is legible on its own: *lower your weapon, raise your guard, talk.*
-
-```
-While blocking, interact with a hostile NPC
-  → NPC has a hostileDialogueTreeId  → open it
-  → NPC has none                     → nothing happens (a monster will not parley)
-```
-
-### 6.2c Yield and bribe — authored conditions now, a curve later
-
-E sketched a fuller model: faction standing on a 0–100 scale, with yield chance on a curve against the player-versus-enemy level gap, and bribe as that curve converted to currency. Then asked whether it is overspec.
-
-**It is more than Phase 13 needs, and it is a good idea that deserves its own phase.** §6.5 makes the case. What Phase 13 builds instead is the version that needs nothing new:
-
-```
-Hostile tree, authored per NPC:
-
-  "I yield."                    conditions: [player_hp_percent < 25]
-                                actions:    [pacify]
-
-  "Take my purse — 50 gold."    conditions: [wallet.gold >= 50]
-                                actions:    [spend 50 gold, pacify]
-
-  "Never."                      next: null
-```
-
-Ordinary dialogue with Phase 12 conditions. It is **authorable, visible, and debuggable** — a creator can see exactly why a yield succeeded, and `explain()` can tell a player why it was unavailable. A hidden probability curve can do none of those things.
-
-The trade is real and worth naming: a creator authors the terms per NPC rather than getting them from a system. That is more work for a game with two hundred enemies, and it is the right cost to pay before a standing system exists to make it automatic.
-
-**When standing lands (§6.5), the curve becomes a natural addition** — a `yield` action that consults standing and the level gap, sitting alongside the authored conditions rather than replacing them.
-
-### 6.5 Faction standing — a candidate phase, not a field
-
-E's 0–100 model is genuinely good, and it is a **reputation system**: how the player stands with each faction, not how factions stand toward each other. That is a different axis from everything in §6, and once it exists it touches most of the game:
-
-- **Dialogue** — greetings, options, and whole trees gated on standing.
-- **Shops** — prices scaled by standing; a faction that will not trade below a threshold.
-- **Combat** — acquisition itself becomes standing-driven, so a faction turns hostile gradually.
-- **Yield and bribe** — the curve above.
-- **Quests** (13.5) — standing as a reward, and as a prerequisite.
-- **Propagation** (§6.3) — provoking one guard costs standing with the whole faction, rather than flipping a boolean.
-
-Six systems. That is a phase, not a field, and building 10% of it inside Phase 13 to serve one dialogue choice would produce exactly the kind of half-system this project has been careful to avoid.
-
-**Recommendation: a `FactionStanding` phase, placed after 13.5.** It needs dialogue (13) and reads naturally alongside quests (13.5). Its data shape is small — `Record<FactionId, number>` in the save, plus per-faction thresholds authored on `FactionDef` — and its cost is entirely in the six integration points above.
-
-Not numbered here, because renumbering has twice produced stale references in this project. It is listed in the roadmap appendix as a Stage 1 candidate for E to slot in.
-
-## 7. Destructible and stateful world objects
-
-> ⚠ **Superseded — a `destructible` component on any archetype (§R.2, §R.5).**
-
-### 7.1 Shared, not doodad-only
-
-E's brief said doodads — a chopped tree, a cut bush. But the shipped types put `collider: null` on `DoodadSprite` with the comment *"Promote to Prop if you need one to."* A tree that blocks movement is therefore already a Prop, and a scattered bush is a Doodad. **Destructibility is a trait on both**, or the feature is unavailable to exactly the objects most likely to want it.
-
-```ts
-interface Destructible {
-  states: WorldObjectState[];     // ordered: intact → … → destroyed
-  hp: number;                     // per state, see below
-  requiredTags?: string[];        // §7.3 — the weapon must carry one
-  loot?: LootTable;               // Phase 9 — chopping a tree yields wood
-  respawn?: RespawnRule;          // §7.4
+interface MapDef {
+  // ...F §4.5
+  combatMusic?: { assetId: Id<'asset'>; fadeMs: number } | null;  // NEW (13A). Absent: the project's
+                                     // combat track. null: no combat music on this map. Set: this map's track
+  encounters?: EncounterDef[];       // NEW (13B). At most 64 per map
 }
 
-interface WorldObjectState {
-  id: string;                     // 'intact' | 'stump' | 'destroyed'
-  spriteId?: UUID;
-  ambientAnim?: AnimationClip;
-  hp: number;                     // damage needed to leave THIS state
-  collider?: BoundingBox | null;  // props only; ignored on doodads
-  onEnter?: TriggerAction[];
-  passable?: boolean;
+interface EncounterDef {             // NEW (13B), §7
+  id: Id<'encounter'>;               // unique across the project
+  name: string;                      // the editor's list and the playtest readout
+  regionId: Id<'region'>;            // the arena, on the same map
+  participants: EntityMatch | null;  // who must be beaten (§7.3). null: no automatic win, for
+                                     // fights won by surviving or talking
+  seal: boolean;                     // close the region's boundary to every mover while active (§7.4)
+  bgm?: { assetId: Id<'asset'>; fadeMs: number };  // played at the start; the map's bgm returns at the end
+  bossBar?: { who: EntityMatch; label?: string };  // the first standing participant it matches;
+                                                   // label defaults to that entity's archetype name
+  incapacitateParticipants?: IncapacitateRule;     // participants are incapacitated instead of dying
+                                                   // while the encounter is active
+  incapacitatePlayer?: IncapacitateRule;           // a knockout: losing this fight is not game over.
+                                                   // recoverAfterMs is required (§10)
+  repeatable: boolean;               // default false: once won, start-encounter does nothing
+  onStart?: Action[];
+  onWon?: Action[];
+  onLost?: Action[];
+  onFled?: Action[];                 // not run when the player leaves the map (§7.2)
 }
+
+type EncounterOutcome = 'won' | 'lost' | 'fled';
 ```
 
-A list of states rather than a boolean, because *tree → stump → gone* is the natural shape and a boolean forecloses it for nothing. Two states is the common case and costs no extra authoring.
+`Id<'encounter'>` is a new id brand.
 
-### 7.2 Damage, reusing the pipeline
+### 4.2 Played (save)
 
-Damage lands through Phase 7's `resolveDamage` — same function, same code path, with a stat block whose `physDef` is authored and whose `resistPercent` does real work. A stone pillar with `resistPercent: { physical: 1.0 }` cannot be chopped but shatters to a hammer's `ignoreResistPercent`. Nothing new was built for that; it falls out of insisting on one damage pipeline back in Phase 7.
+See §9. Three additions: the combat state (13A), the incapacitation state on saved entities (13A), and the encounter block (13B).
 
-### 7.3 `requiredTags` — the tool gate
+### 4.3 Runtime state and its owners
 
-*You need an axe to chop a tree.* One optional array: the attacking weapon must carry one of these tags or the hit does nothing, with a distinct feedback (the GLANCE! effect from Phase 7 §6, reused).
-
-This is the same discoverable-progression loop as armor penetration versus plate, applied to the world instead of to enemies, and it is the load-bearing mechanic behind Zelda-style tool gating. Cheap: one array, one check.
-
-### 7.3b Damaging the world in and out of combat
-
-**Free, in combat and out.** Chopping a tree is world interaction, not a combat action. In a fight, stamina still applies, since a swing is a swing.
-
-*E's two-behavior rule (Q3) also charged a turn inside turn-based combat. That half was removed in v5 (G3) and waits for the turn-based phase; it is in `PHASE13_DESIGN_v0.md`.*
-
-### 7.4 Respawn
-
-```ts
-type RespawnRule =
-  | { kind: 'never' }
-  | { kind: 'elapsed'; afterMs: number }          // elapsedMs — Phase 14 §0 defines it:
-                                                  // simulation time, menus excluded
-  | { kind: 'condition'; condition: Condition }   // Phase 12
-  | { kind: 'game-time'; boundary: 'dawn' | 'end-of-day' | 'season-change' }  // Phase 14 A5
-  | { kind: 'on-map-reload' };
-```
-
-`SaveState.world.destroyedDoodads` already carries `{ id, respawnAtMs? }` from Phase 11 — this fits with no save change. Elapsed play time, not wall-clock, for the same reason as shop restocking; Phase 14's clock adds a time-of-day rule additively.
-
-> ⚠ **Superseded — the graph editor reuses Phase 10's canvas (§R.8).**
-
-## 8. UI
-
-**The dialogue graph editor (§0.4)** is the largest new surface, and it reuses Phase 4's node canvas: nodes as cards showing speaker and truncated text, edges from choices and from `next`, click-port to wire, click-edge to delete. Entry points render as a distinct ordered rail on the left, because their order is semantic. Selecting a node opens an inspector for text, portrait, conditions, and actions. Node positions are **ephemeral UI state, auto-laid-out** — the same call Phase 4 made, and for the same reason: the graph's meaning serializes, its prettiness recomputes.
-
-A **playtest-from-node** action is worth the small cost: start a conversation at any node with the current variable state, so an author testing a branch six flags deep does not replay the whole game to reach it.
-
-**The dialogue player view** is the frosted-glass overlay with portrait, speaker, text, and choices — locked choices grayed with their reason. It already blocks input correctly (`App.tsx:1464–1468`).
-
-**The shop window** is the two-column trade view of §5.
-
-**Inspectors** gain a Destructible section on props and doodads, and `provokable` on NPCs.
-
-## 9. Build order
-
-**13A — Dialogue.** The schema, `DialogueRunner`, entry points, node and choice conditions, `once` choices, the widened actions array, the save block, the graph editor, and the player view. **This is the chunk Phase 13.5 depends on**, and it is coherent alone.
-
-**13B — Commerce and the world.** Shop window, buy/sell, the three currency outcomes, stocking modes, incite-to-fight, destructibles and respawn.
-
-Split there because 13A is one deep system with a hard editor, and 13B is three shallower ones that share only the trigger vocabulary. They fail differently and should not share a gate.
-
-## 10. Testing
-
-- **★ Runner isolation:** imports nothing from `App.tsx` or React; a full conversation walks end to end against a synthetic context with no DOM.
-- **★ Entry points:** the first eligible wins; adding a higher-priority entry changes the greeting; a tree with no eligible entry returns `null` from `canStart` and interacting does nothing.
-- **Node conditions:** a failing node is skipped and `next` walks forward; a chain that runs out ends the conversation cleanly.
-- **Choice conditions:** `hideWhenUnmet: true` omits it entirely; `false` returns it disabled **with a reason string from `explain()`**.
-- **★ `once` choices:** taken once, absent forever — across conversations, across map changes, and across save → load. With `replacedByText` set, the slot shows the replacement text, grayed and unselectable, rather than disappearing.
-- **★ Replay policies:** `always` reopens; `once` refuses after completion; `entry-controlled` reopens at a different entry as flags change.
-- **★ Widened actions:** a single choice sets a variable, grants an item, and advances a counter — all three land, in order.
-- **Shops:** an accepted currency prices normally; a rejected one is disabled with the authored refusal text; a devalued one prices at its override. `finite` depletes and disables at zero; `restocking` refills after elapsed play; `infinite` writes no save state. Selling pays `sellRateMultiplier`; a shop with `buysCategories` refuses out-of-category items; `sellRateMultiplier >= 1.0` warns in the editor.
-- **★ Provoke:** gives the entity a grudge against the provoker's faction (its faction unchanged, D213), survives reload, and triggers acquisition with no combat-specific code path. A non-`provokable` NPC cannot be provoked by any route.
-- **★ Pacify, three routes:** a yield choice, a bribe choice, and a skill effect each clear the grudge and survive reload. A timed `pacify` reverts to hostile when `durationMs` expires. Pacifying an unprovoked NPC is a no-op rather than an error.
-- **Propagation:** with `propagateToFaction: true`, provoking one guard gives every entity of that faction the grudge; pacifying the same NPC clears the whole group. With it false, exactly one grudge is written. (From Phase 18B, a faction with standing drops into Hostile instead, D213.)
-- **★ Two trees:** a friendly NPC opens `dialogueTreeId`; the same NPC once provoked opens `hostileDialogueTreeId`; an NPC with no hostile tree cannot be talked to while hostile.
-- **★ Parley requires block:** interacting with a hostile NPC while *not* blocking does nothing; while blocking it opens the hostile tree; stamina continues to drain throughout, and a guard break during parley ends it.
-- **★ Save mid-conversation:** saving during dialogue, reloading, and re-interacting routes to the correct entry point given the flags already set; a `replay: 'once'` tree saved mid-conversation is still completable after reload.
-- **★ Conversation scope:** a `conversation`-scoped variable resets on a normal end, on the player closing the window, and on an interruption; it never appears in a serialized save.
-- **Shop conditions:** failing `openConditions` shows `closedText` and does not open, via a dialogue choice, a map trigger, and an item script alike.
-- **Destructibles in combat:** chopping costs only the swing's stamina, in combat and out.
-- **Destructibles:** damage advances state at each threshold; `requiredTags` rejects the wrong tool with the glance feedback; loot drops as `PickupEntity` (Phase 8 §7.5); a prop's collider changes with state while a doodad's stays null; each respawn rule fires correctly and survives a reload.
-- **Non-regression:** Phase 5.5–12 tests pass. Emberfall's villager still talks, with its tree re-authored onto entry points.
-
-## 11. Decisions locked
-
-- **Dialogue is the front door.** Shops and combat open from a dialogue choice, never instead of one — which makes "this merchant refuses to trade with you" authorable.
-- **Entry points replace `rootId`.** First eligible wins; the last unconditional one is the fallback. This is how conversations remember.
-- **Replayability and irreversibility are separate axes** — tree-level `replay`, choice-level `once`.
-- **`DialogueChoice.actions` is an array.** The one shipped-shape change in the phase.
-- **Dialogue state in the save is two id lists.** Everything else is a Phase 12 variable, so a quest, a door, and a shop can all read the same fact.
-- **The `DialogueRunner` is pure and event-emitting**, with `DialogueView` as the render seam.
-- **Destructibility is a shared trait** on props and doodads, with a state list rather than a boolean, damage through `resolveDamage`, and `requiredTags` as the tool gate.
-- **`provokable` defaults to false.** Provocation writes a grudge (D213); **`pacify` clears it** via yield, bribe, or a Phase 10 skill effect. `propagateToFaction` (default false) decides duel versus town.
-- **Two dialogue slots per NPC** — a friendly tree and a hostile tree. Which opens is decided by current faction, which is what makes yield and bribe ordinary dialogue rather than new mechanisms.
-- **Parley is block-then-interact** (§6.2b). Blocking already costs stamina, cuts movement, and forbids attacking, so the vulnerability is paid for by a mechanic that already exists.
-- **Yield and bribe are authored conditions, not a hidden curve.** Visible, debuggable, and explainable to the player. The curve arrives with faction standing (§6.5).
-- **Saving mid-conversation is allowed.** Dialogue position is not serialized; entry points make resumption graceful. `replay: 'once'` trees are marked complete on `end()`, never on `start()` — which is what makes it safe.
-- **One faction, many tags.** Factions answer hostility; `tags` answer grouping. Multi-faction membership is additive later if tags prove insufficient.
-- **Destructibles are free in combat and out; a swing still costs stamina.**
-- **`conversation` joins Phase 12's scope enum**, reset by the runner on `end()`.
-- **Shops carry their own `openConditions`**, because `open-shop` fires from four routes and only one of them passes through dialogue.
-- **Ships as 13A (dialogue) and 13B (commerce and world).** 13A is what Phase 13.5 needs.
-
-## 12. Open questions — all answered
-
-| | Question | Decision |
-|---|---|---|
-| 1 | Spent `once` choices — removed or replaced? | **Both**, via optional `replacedByText` (§3.5b). |
-| 2 | Can a shop refuse to open on conditions? | **Yes** — `ShopDef.openConditions` + `closedText` (§5.1b). E overruled my lean, correctly: `open-shop` fires from four routes and only one is dialogue. |
-| 3 | Destructibles in turn-based combat? | **Two behaviors** — free outside combat and in action mode; costs a turn inside turn-based combat (§7.3b). The turn-based half waits for the turn-based phase (G3). |
-| 4 | Is provocation reversible? | **Yes** — `pacify` via yield, bribe, or skill effect (§6.2). |
-| 5 | Does provoking anger the faction? | **A flag, default false**, per NPC (§6.3). |
-| 6 | Conversation-scoped variables? | **Yes** — a fourth Phase 12 scope (§3.8). E overruled my `reset-variables` lean, correctly. |
-
-Two of my six leans were overruled, and both for the same reason: I had optimized for fewer mechanisms, and in each case the extra mechanism was covering a path the single one could not reach.
-
-## 13. Gaps raised in v2 — now resolved
-
-**G1 — "In combat" is undefined. → Interim call accepted, flagged for Phase 16. → Resolved by Phase 16 v1 (3 Dec 2026): `in-combat`, `PHASE16_DESIGN.md` §5. The interim rule below is deleted, not maintained; it is kept here as history.**
-
-*The interim rule and E's note that led to Phase 16 are in `PHASE13_DESIGN_v0.md`.*
-
-**G2 — Talking to a hostile NPC. → Block and interact. §6.2b.**
-
-Resolved by E's own suggestion, and it is better than either option I offered. See §6.2b.
-
-**G3 — Saving mid-conversation. → Allowed. It turned out to be supportable.**
-
-My v2 call was to disable the menu's Save entry during dialogue. E's rule was "if the code supports it, allow it," so I checked what it would actually take, and the answer is nothing:
-
-- Dialogue position is **not serialized**, so a reload puts the player next to the NPC with no window open. They talk again.
-- Any choice already taken has *already* written its flags, items, and counters — those live in variables and inventory, which persist normally.
-- **Entry points (§3.2) make the resumption graceful.** Talking again routes to whichever entry now matches, so a conversation resumed after a save picks up in the right emotional place rather than restarting from "who are you?"
-- `conversation`-scoped variables reset, which is exactly what they are for.
-
-One rule this depends on: **`replay: 'once'` trees are marked complete on `end()`, never on `start()`.** Mark on start and a mid-conversation save would permanently lose the rest of that conversation. Marking on end costs nothing and makes the whole case safe.
-
-So the menu stays fully available, and this is one fewer restriction to explain to a player. **Phase 11's §11 menu no longer needs to disable Save during dialogue.**
-
-**G4 — `pacify` needs a Phase 10 effect. → Done.** Folded into `PHASE10_DESIGN.md` v4 §5.2, with `durationMs` distinguishing permanent Calm from timed Charm.
-
-**G5 — Faction standing is a real system, and it is not this phase.** §6.5.
+| State | Owner (only writer) | Readers |
+| --- | --- | --- |
+| `lastEngagedTick`, `inCombat` | `CombatTracker` (13A), session scope | `in-combat`, the view, Phases 16 and 17 refusals |
+| `F_INCAPACITATED`, ticks left, rule reference, per entity | `Health` (13A) | Every `F_DEAD` reader (as a corpse), the six readers in §6.3 |
+| Active encounter, participants, won list | `Encounters` (13B), map scope for the active encounter and session scope for the won list | `encounter-active`, `encounter-won`, the view |
+| `World.link` | `World`, as before. The seal asks `World` to close and reopen edges (§7.4) | Movement, pathing |
+| Music layer: map, combat or encounter | `Music` (13A), session scope. The only source of automatic `change-bgm` (§5.6) | The audio mixer, through presentation events |
+| Whether an entity has given EXP | Phase 9's progression code (one bit per entity, §6.7) | Phase 9's EXP award |
 
 ---
 
-*LoreBrix, ELMSCORP. Phase 13 design v3 — all questions and gaps resolved.*
+## 5. Combat state (13A)
+
+### 5.1 Owner
+
+A `CombatTracker` in `runtime` (`combat-state.ts`), session-scoped. It is the only writer of `lastEngagedTick` and `inCombat`. `Combat.hit()` calls `tracker.noteHit(attacker, victim)`; that is the only way in from outside.
+
+### 5.2 The rule
+
+```
+engaged on tick t  ⇔  some entity's acquisition target is the player
+                       or a hit landed on tick t between the player and an entity hostile to the player,
+                          in either direction
+lastEngagedTick    =  the last tick on which the player was engaged (−1 if never)
+inCombat on tick t ⇔  lastEngagedTick ≥ 0 and t − lastEngagedTick < lingerTicks
+lingerTicks        =  max(1, msToTicks(settings.combat.lingerMs))
+```
+
+Why each part:
+- **Targets** are E's definition from Phase 14 G1: combat lasts while any enemy that acquired the player still has them as its target. Acquisition only targets hostiles (F §7.7), so the target test needs no relation check.
+- **Traded hits** close the gap in §0.3 #6. Sniping an enemy from beyond its acquisition range still counts as fighting, so rest and travel stay blocked.
+- **The linger** gives the end a little hysteresis. Without it, a target lost and reacquired across a 6-tick acquisition scan would flicker combat off and on. 4 s is long enough to bridge a scan gap or a pause while kiting, and short enough that rest becomes available soon after the last enemy falls.
+
+### 5.3 Where it runs
+
+A new tick slot, `combat`, right after step 8 (health and deaths). The tick now reads: … 8 health · **8b combat and encounters** · 9 terrain contact · …
+
+- Targets are set at step 3, hits land at step 6, deaths and incapacitations happen at step 8. All of them are settled by 8b.
+- The encounter check (13B) runs in the same slot, right after the tracker, so an encounter's outcome sees this tick's deaths.
+- Timers (11) and dispatch (12) come after, so triggers react in the same tick.
+
+Phase 6 adds a slot after step 7 for regeneration; the two do not interact. With both phases built the tick has 14 slots. Changing the order is a design change (F §5.4), and this document is that change (§18).
+
+### 5.4 Events and readers
+
+- **`combat-started`** when `inCombat` turns true; **`combat-ended`** when it turns false. The subject is the player. At most one of each per tick.
+- **Leaving the map ends combat at once.** `combat-ended` is raised just before `map-unloaded`, so whatever hears that event hears this one first. On the new map the player starts out of combat.
+- **Loading a save** restores `lastEngagedTick` and `inCombat` and raises nothing, because nothing changed.
+
+Readers: the `in-combat` condition; Phase 16's rest refusal; Phase 17's travel refusal; Phase 11's autosave, which waits for `combat-ended` (§18); combat music (§5.6); and `view.inCombat()` for the playtest readout. Encounters do **not** read it; they track their own participants (§7.3).
+
+### 5.5 Edge cases
+
+| Case | Result |
+| --- | --- |
+| A distant archer that still sees the player | In combat; it is shooting at you. Phase 14's "known edge" was about turn costs under the interim rule, and this definition makes the archer case correct rather than an exception. |
+| The archer loses sight | Combat ends `forgetMs` + `lingerMs` later. |
+| An enemy leashes home | `return-home` clears its target (F §7.11); combat ends `lingerMs` later. |
+| Hitting a hostile training dummy with no `acquisition` | In combat for `lingerMs` after each hit. Harmless, and consistent. |
+| Hitting a neutral | Not combat. Phase 19 makes it hostile first. |
+| Friendly fire on an ally | Not combat. Only hits against an entity hostile to the player count. |
+| A player with no faction | Neutral to everyone (F §7.7), so never acquired and never in combat. |
+| The player is incapacitated | Hostiles drop the target (`F_DEAD`); combat ends `lingerMs` later unless a hit lands. |
+
+### 5.6 Combat music
+
+E's call (D209): no combat icon; music is the signal. While the player is in combat, the combat track plays.
+
+**Which track.** The map's `combatMusic` when the map sets it, otherwise `settings.combat.music`. `null` at either level is off: the project toggle turns combat music off everywhere, and the map toggle turns it off on one map, such as a town where the map's own music should carry on.
+
+**One owner, three layers.** A small `Music` system in `runtime` (`music.ts`) is the only source of automatic `change-bgm` events. It keeps one value, the layer now playing: `map`, `combat` or `encounter`. Switches happen only on these transitions:
+
+| Transition | If | Plays | Layer becomes |
+| --- | --- | --- | --- |
+| `combat-started` | the layer is `map` and combat music is on for this map | the combat track, with its `fadeMs` | `combat` |
+| `combat-ended` | the layer is `combat` | the map's `bgm`, or silence, with the combat track's `fadeMs` | `map` |
+| An encounter with `bgm` starts (13B) | always | the encounter's track | `encounter` |
+| That encounter ends | the layer is `encounter` | the map's `bgm`, or silence | `map` |
+| The player changes map | always | nothing; F plays the new map's track on load | `map` |
+
+Two consequences, both deliberate:
+- **An encounter's track outranks combat music.** A fight that starts while a boss track plays keeps the boss track.
+- **After a boss falls, the map's track returns at once,** even though combat lingers for `lingerMs`. Combat music waits for the next `combat-started`. Otherwise the player would hear boss music, then four seconds of combat music, then the map's track.
+
+**Authored `change-bgm` still works.** A trigger's `change-bgm` plays at once and holds until the next transition in the table, which then picks the track by its own rule. The runtime does not try to remember what a trigger chose.
+
+*(Phase 20 v1, 6 Dec 2026: the `map` layer's track becomes a **base track**: the music of the region holding the listener, or the map's, with a night version between dusk and dawn. Region changes, dusk and dawn are new transitions of this same table, and a base track interrupted by combat or an encounter resumes where it stopped within 2 minutes. `Music` stays the only owner. See `PHASE20_DESIGN.md` §7.4.)*
+
+**Save and load.** The layer is saved with the combat state (§9). On load, a `combat` or `encounter` layer raises its track again after `map-loaded`.
+
+**Preload.** A map's preload set gains the combat track it would use (amendment to F §6.10, §18), so the first fight of a visit does not start in silence.
+
+**Cost.** One byte of state; work only on the transitions above.
+
+---
+
+## 6. Incapacitation (13A)
+
+### 6.1 Which rule applies
+
+`Health.step()` calls `resolveZeroHealth(i)` where it calls `die(i)` today. The first rule that applies wins:
+
+**The player:**
+1. The active encounter's `incapacitatePlayer` (13B).
+2. `incapacitatePlayer` on the first region, in authored order, that contains the player's cell.
+3. The player's own `incapacitate` component.
+4. Otherwise, die.
+
+**Everyone else:**
+1. The active encounter's `incapacitateParticipants`, if the entity is a participant (13B).
+2. Its own `incapacitate` component.
+3. Otherwise, die.
+
+The narrowest scope wins: a fight or a place overrides the character. A tavern brawl makes everyone in it non-lethal, including characters who would die anywhere else.
+
+### 6.2 Going down
+
+In step 8, in the same tick health reaches zero:
+
+1. Every restriction `die()` applies: attack, dodge, path and orders cancelled; target cleared.
+2. Set `F_DEAD | F_INCAPACITATED`. Health stays 0.
+3. Record the ticks left (`msToTicks(recoverAfterMs)`, or −1 for none), the rule's `healthFraction`, and which rule it was (§9).
+4. Raise `entity-incapacitated` with the entity as subject and `lastHitBy` as other (when still alive), and the presentation event `incapacitated`.
+5. Play `feedback.onDeath`.
+
+What does **not** happen: no `entity-died`, no `onDeath.actions`, no `despawnAt`, no `removed` entry. Phase 9 awards EXP here when the player downed it, once per entity; loot waits for death (§6.7).
+
+### 6.3 The corpse rule and its opt-outs
+
+**Every reader of `F_DEAD` treats an incapacitated entity as a corpse, except these six.**
+
+| Reader | Dead | Incapacitated | Where |
+| --- | --- | --- | --- |
+| Health step | Despawns at `despawnAt` | Counts down to recovery; never despawns | `health.ts` `step()` |
+| `alive`, `count-alive` | False; not counted | **True; counted.** It is alive. | `entities.isActive()` |
+| Animator | `stateClips.death` | `stateClips.incapacitated`, else the death clip held | `animator.ts` 45 |
+| Interact and click | Ignored | An incapacitated entity with `interactable` can be used, so the player can talk to a subdued Alva. It is never offered as an attack. | `orders.ts` 58, 141 |
+| Map unload | Joins `removed` | Kept as lasting state, its timer frozen | `sim.ts` `leaveMap()` |
+| Save capture and restore | `health.dead` | The `incapacitated` block (§9) | `sim.ts` `capture()`, `applyPatch()` |
+
+Inherited without change: not solid, no movement, no attacks, dodges or jumps, never hit, dropped as a target and never acquired, blocks no sight, no terrain contact, no brain, health changes ignored, no health bar.
+
+Effects keep their clocks on an incapacitated entity, exactly as they do on a corpse today; health payloads do nothing.
+
+**Later phases:** a reader of `F_DEAD` in Phases 6–12 and 14–17 follows the same rule unless its own document says otherwise. Phase 6 regeneration, for example, skips incapacitated entities because it skips dead ones.
+
+### 6.4 Recovery
+
+When the ticks left reach 0 in the health step:
+
+1. Clear `F_DEAD | F_INCAPACITATED`. Health = max(1, round(max × `healthFraction`)); `hpSeen` = health, so no threshold event fires.
+2. The brain re-enters its `initial` state and runs its `onEnter`. The state it fell in (attack, chase) assumed a target that is gone.
+3. Run the rule's `onRecover`, with the entity as subject.
+4. Raise `entity-recovered` and the presentation event `recovered`. The animator returns to idle.
+
+Time and maps:
+- Phase 16's `skipTime` advances the ticks left like any other "ticks remaining" (Phase 16 R.2). A recovery reached inside a skip happens at the end of the skip, with its event.
+- On a map the player has left, nothing simulates (F §5.10), so the timer is frozen with the rest of that map, as its health is.
+
+### 6.5 `revive` and `kill`
+
+- **`revive { target, healthFraction }`.** Each matched incapacitated entity stands now, exactly as §6.4 but without `onRecover`: that list belongs to the rule's timer, and a script that revives can run its own actions beside it. Standing and dead targets are left alone. Raises `entity-recovered`.
+- **`kill { target }`.** Each matched living entity, standing or incapacitated, dies now through `die()`: `entity-died`, `onDeath`, despawn, `removed`. No incapacitation rule applies; `kill` means kill. The killer is `lastHitBy`. This serves "Finish her" in a dialogue, and scripted deaths that today need `modify-health -9999`.
+
+### 6.6 Knockouts
+
+"Knockout" is a word for prose only: the player incapacitated by an encounter's or a region's rule. There is no separate type or event.
+
+- **Game over stays the default.** F's starter trigger "player died → end-session defeat" does not fire on a knockout, because nothing died.
+- **Rules that can knock the player out must recover.** `incapacitatePlayer` on an encounter or a region requires `recoverAfterMs`, so a knockout can never soft-lock the game (§10). An `incapacitate` component on the player's own archetype with no recovery is a warning, since a trigger may revive them.
+- **While the player is down:** input is ignored (`F_DEAD`), hostiles drop the target, and the HUD dims the screen (§13.3).
+- **Waking somewhere:** the rule's `onRecover` runs in the tick the player stands, with the player as subject. *Lose the brawl, wake in the street, purse lighter:* `teleport` to the tavern door, Phase 8's `take-currency`, a `show-message`.
+- **A player who stands up beside the enemies** may be acquired again at once. An author who wants a grace period applies an i-frame effect in `onRecover`.
+
+### 6.7 EXP and loot (D209)
+
+**EXP: once per entity, on the first of incapacitation or death.**
+- Phase 9 awards an entity's EXP when it is incapacitated or dies with the player as `lastHitBy` (Phase 9 R.4), whichever comes first.
+- One bit per entity, `expAwarded`, owned by Phase 9's progression code and saved with the entity, stops a second award. Without it a player could knock an enemy down, let it recover, and knock it down again for EXP.
+- A `kill` on an entity that has already given EXP gives none.
+
+Sparing an enemy therefore earns the same EXP as killing it. Mercy is never the worse choice.
+
+**Loot: on the dead body only.** Phase 9's `loot` table rolls on `entity-died`, as Phase 9 R.6 says. Incapacitation rolls nothing.
+
+**Looting an unconscious NPC: by script, non-equipped items only.** This is the exception, not the norm, and it is built the cheapest way: with no new engine code.
+- The author gives the NPC `interactable` and writes a trigger: when `interacted` with it, given `incapacitated { who: subject }`, run Phase 8's `take-item` and `take-currency` on the NPC and `give-item` and `give-currency` on the player.
+- The items are the ones the author names, from the NPC's `inventory` and `wallet` (Phase 8 R.1). Its `loadout` (Phase 7) is a separate component that these actions do not touch.
+- **Not yet verified:** whether an equipped item also stays in the inventory. If it does, Phase 8's `take-item` must skip the copy the loadout has equipped, so "non-equipped only" holds (§18).
+- A trigger with `once`, or a variable, stops a second take.
+- Overflow follows Phase 8's `give-item` rule.
+
+Two options are deliberately not built, and are the next-cheapest if a game needs them:
+- A "take everything" action that moves an NPC's whole inventory and wallet to the player.
+- A loot screen.
+
+---
+
+## 7. Authored encounters (13B)
+
+### 7.1 What an encounter is
+
+A named fight on one map: an arena region, the participants who must be beaten, and what changes while it runs. The type is in §4.1. Each feature is optional except the region.
+
+### 7.2 Lifecycle
+
+**Starting.** Only `start-encounter { encounterId }` starts an encounter. It is refused, with a diagnostic, when the encounter is not on the current map, another encounter is active, it is won and not `repeatable`, or there is no player. On start, in order:
+
+1. Take the participants (§7.3).
+2. Apply the seal, if `seal` (§7.4).
+3. Switch the music to the encounter's track, if `bgm` (§5.6, §7.5).
+4. Show the boss bar, if `bossBar` (§7.6).
+5. Raise `encounter-started { encounterId }`.
+6. Run `onStart`, with the player as subject.
+
+At most one encounter is active at a time. Two overlapping fights would need a rule for whose music plays and whose seal wins, and no game in the reference set needs it.
+
+**Resolving.** Each tick in the combat slot, after the tracker, the first that holds:
+
+1. **Lost:** the player is dead or incapacitated.
+2. **Won:** `participants` is not null, at least one participant has joined, and every participant is dead, incapacitated or gone.
+3. **Fled:** the player's cell is outside the region, and no participant has the player as its target.
+
+When the player and the last enemy fall in the same tick, the fight is lost: the player cannot win while down.
+
+**Ending**, with any outcome, in order:
+
+1. Release the seal.
+2. If the encounter set music, switch back to the map's `bgm` (or silence), with the same `fadeMs` (§5.6).
+3. Hide the boss bar.
+4. If won, add the encounter to the won list.
+5. Raise `encounter-ended { encounterId, outcome }`.
+6. Run `onWon`, `onLost` or `onFled`, with the player as subject.
+
+The outcome actions run after the music returns, so a `change-bgm` in `onWon` (a victory sting) wins. An outcome action may start another encounter, since the first one is already over: that is how waves chain.
+
+**`end-encounter { outcome }`** ends the active encounter now, with the given outcome, through the same steps. It serves fights won by surviving a timer or by talking. With no active encounter it does nothing.
+
+**Leaving the map.** An encounter cannot outlive its map. When the map unloads with an encounter active, it ends as `fled`:
+- the seal goes with the map;
+- the music is not changed, because the next map sets its own and the layer resets (§5.6);
+- `encounter-ended` is raised just before `map-unloaded`;
+- **`onFled` does not run**, because the map's state is being written and disposed (§0.3 #10).
+
+An author who needs consequences for teleporting out mid-fight uses a global trigger on `encounter-ended`. The editor says so beside `onFled`.
+
+### 7.3 Participants
+
+- **Who joins:** entities that match `participants` and are standing (alive, not dead, not incapacitated) in the region's cells when the encounter starts. Also any entity spawned while it is active that matches and lands in the region, such as adds a boss summons or the next wave. Walking in later does not join; membership is fixed and deterministic.
+- **Never the player.**
+- **Once joined, always a participant.** Leaving the region does not remove one; it must still be beaten.
+- **Beaten** means dead, incapacitated or gone (despawned). A participant that recovers counts as standing again, so with `incapacitateParticipants` the player must have them all down at once.
+- **Cap:** 256 participants. Matches beyond the cap do not join, with a diagnostic.
+- **`participants: null`** has no automatic win. The encounter ends by `end-encounter`, by loss, or by fleeing. Use it for "survive 60 seconds" or "hold the gate until the bell".
+
+### 7.4 The seal
+
+**The boundary** is every directed edge between a region cell and a neighbor outside the region, in both directions.
+
+**While the encounter is active,** `World` clears every movement mode bit (walk, swim, fly) on those edges and holds the original bits aside. **At the end** it writes them back, byte for byte.
+
+**`World` is the only writer of `link`.** No other code writes it today (§0.3 #8), and no designed phase plans to: Phase 14 R.5 makes a destroyed tree stop blocking by turning its collider non-solid, not by changing passability. If a later phase ever recomputes a cell's links, it must go through `World` and update the held value while the edge is sealed, instead of reopening it.
+
+Because movement and pathing already read `link`:
+- No entity walks, swims, flies, is knocked back or is click-ordered across a sealed edge.
+- A path that runs through one fails, and brains retry under F's existing caps (F §9.2).
+- Entities outside cannot get in.
+- An entity that overlaps a sealed edge when it closes is pushed to its center's side the next time it moves: F's collision pushes away from the nearest point on a blocked edge (`movement.ts` `collide()`).
+
+Authored moves are not stopped: `teleport`, and `scripted-jump` (§0.3 #9). Sight and projectiles pass through (§2).
+
+**Presentation:** the renderer draws a barrier along sealed edges that face walkable ground, read from `view.sealedEdges()`. Edges terrain already blocks need no barrier. In Emberfall that is one gate cell. The barrier has one look in v1.
+
+**Cap:** 4,096 directed edges per sealing encounter (§10). The held-aside buffer is allocated when the map opens, sized to that map's largest sealing encounter, and released with the map scope.
+
+### 7.5 Music
+
+The encounter's track is the `encounter` layer of §5.6's music rule.
+- **Start:** the encounter's track with `bgm.fadeMs`, through the same presentation event `change-bgm` raises (L6). It outranks combat music.
+- **End:** the map's `bgm`, or silence when the map has none. Combat music, if the fight is still lingering, waits for the next `combat-started`.
+- **Outcome actions run after the switch,** so a `change-bgm` in `onWon` (a victory sting) wins.
+- **Preload:** the map's preload set gains its encounters' tracks (amendment to F §6.10, §18). Without it the first fight would start silent, because an undecoded sound is skipped.
+- **Loading a save** with an encounter active raises its track again after `map-loaded`.
+
+### 7.6 Boss bar
+
+- **What it shows:** the first standing participant that `bossBar.who` matches, in entity-index order. When it falls, the bar moves to the next one, which covers a boss whose second form is a new spawn. With none left the bar hides.
+- **Label:** `bossBar.label`, or that entity's archetype name.
+- **Where:** a wide bar at the top center of the HUD, in the HUD's existing skin (D203).
+- **No double bar:** while an entity has the boss bar, its small health bar over its head is hidden.
+- **The view** exposes `view.encounter()`: `{ name, bossIndex, label } | null`. Health comes from the entity view, as for every other bar.
+
+---
+
+## 8. Vocabulary added by this phase
+
+The owner of a feature adds its vocabulary (Phase 12 §R). All entries use the `type` discriminant. F §8.6's generated forms make each one authorable, and the form test fails if one is missed.
+
+| Kind | Added | Chunk |
+| --- | --- | --- |
+| Events | `combat-started`, `combat-ended` | 13A |
+| | `entity-incapacitated { who: EntityMatch }`, `entity-recovered { who: EntityMatch }` | 13A |
+| | `encounter-started { encounterId }`, `encounter-ended { encounterId; outcome?: EncounterOutcome }`. With no outcome the pattern matches any. | 13B |
+| Conditions | `in-combat` (the player; no parameters) | 13A |
+| | `incapacitated { who: EntityMatch }`: true when any matched entity is incapacitated | 13A |
+| | `encounter-active { encounterId? }`: with no id, any encounter | 13B |
+| | `encounter-won { encounterId }`: won at least once in this playthrough | 13B |
+| Actions | `revive { target: EntityMatch; healthFraction: number }`, `kill { target: EntityMatch }` | 13A |
+| | `start-encounter { encounterId }`, `end-encounter { outcome: EncounterOutcome }` | 13B |
+
+`count-alive` counts incapacitated entities, because they are alive. "Every bandit beaten" is an encounter's `won`, or `count-alive` combined with `incapacitated`.
+
+Recipes that need no new vocabulary:
+- **Subdue objective** (Phase 15): `completeOn` a trigger on `entity-incapacitated { who: placement alva }`; `failOn` a trigger on `entity-died` for the same placement.
+- **Ambush when spotted:** trigger `combat-started`, given `in-region { who: player, regionId: camp }`, then `start-encounter camp-fight`.
+
+---
+
+## 9. Save changes
+
+```ts
+interface SaveState {
+  // ...F §5.10 and later phases
+  combat: { lastEngagedTick: number; inCombat: boolean;          // NEW (13A); −1 when never engaged
+            musicLayer: 'map' | 'combat' | 'encounter' };         // §5.6
+  encounters: {                                                  // NEW (13B)
+    won: Id<'encounter'>[];                                      // bounded by the authored encounters
+    active: { id: Id<'encounter'>; startedTick: number;
+              participants: EntityId[]; joinedAny: boolean } | null;
+  };
+}
+
+// The health part of a saved entity's ComponentPatch (F §5.10), in full state and in lasting state alike:
+interface HealthPatch {
+  // ...current, dead, seen, lastHitBy, despawnAt, hurtUntil
+  incapacitated?: {                  // NEW (13A); dead is false when this is present
+    ticksLeft: number;               // −1: until revive or kill
+    healthFraction: number;
+    rule: string;                    // 'self' | 'encounter:<encounterId>' | 'region:<mapId>/<regionId>'
+  };
+}
+```
+
+- **Participants keep their ids** across a save, because current-map entities are restored with their saved ids (`sim.ts` `capture()` and `spawnSerialized()`).
+- **Incapacitated entities on other maps** are always written into lasting state, never into `removed`, with their timers frozen.
+- **`expAwarded`** (§6.7) is Phase 9's bit and travels in Phase 9's part of the saved entity.
+- **On load,** the seal and the music of an active encounter are applied again.
+- **A rule that no longer resolves** after a content change (its encounter or region was deleted) still recovers at the saved time with the saved fraction, skips `onRecover`, and reports a diagnostic. This is F §5.10's content-changed rule.
+- **A save without these blocks** loads as not in combat, on the `map` music layer, with no encounter and nobody incapacitated. No version bump.
+
+---
+
+## 10. Validation and lint
+
+**Validator errors** (the project cannot be saved):
+- `healthFraction` outside (0, 1].
+- `incapacitatePlayer` on an encounter or a region without `recoverAfterMs`.
+- An encounter id that is not unique across the project.
+- `regionId` not on the encounter's map.
+- More than 64 encounters on one map.
+- A sealing encounter whose boundary has more than 4,096 directed edges.
+- A music `assetId` (the combat track in settings or on a map, or an encounter's `bgm`) that is not an audio asset.
+- `start-encounter` in a map trigger that names an encounter not on that map. Elsewhere (global triggers, archetype actions) the check happens at run time and reports a diagnostic.
+
+**Lint warnings** (shown in the editor, click to focus):
+- `participants` is not null but matches no placement inside the region, and `onStart` spawns nothing.
+- The player's archetype has `incapacitate` with no `recoverAfterMs`.
+- A sealing encounter's region holds no cell the player can stand on.
+- An encounter that nothing starts: no `start-encounter` names it anywhere.
+
+---
+
+## 11. Provider split
+
+LoreEngine's runtime is headless; the renderer, HUD and mixer are clients that read the view and presentation events (F §7.13).
+
+| Shared rule (runtime) | Client implementation |
+| --- | --- |
+| Combat state, its events, `in-combat` | The playtest readout reads `view.inCombat()`. No combat indicator in the HUD; combat music is the signal (D209). |
+| Zero-health resolution, incapacitation, recovery, `revive`, `kill` | Animator clip choice is runtime; `render` draws the frame. HUD dims while the player is down. |
+| Encounter lifecycle, participants, outcomes, won list | Playtest readout shows the active encounter |
+| The seal (`World.link`) | `render` draws the barrier from `view.sealedEdges()` |
+| The music layer and its switches (§5.6), as presentation events | `audio` mixer crossfades and preloads |
+| Boss bar target and label (`view.encounter()`) | `player` HUD draws the bar |
+
+---
+
+## 12. Resource budgets
+
+| System | Per tick | Memory | Allocation |
+| --- | --- | --- | --- |
+| Combat tracker | One pass over the entity target array: ≤ 0.02 ms at 300 entities | A few scalars | None |
+| Incapacitation | Inside the existing health pass; no extra pass | Per entity: ticks left (Int32) and rule index (Uint16), 48 KB at 8,192 entities | None |
+| Encounter check | O(participants) plus one region lookup, ≤ 0.01 ms at 256 participants | Participant buffer, Int32 × 256, per map | None per tick. Start and end allocate nothing; buffers are made when the map opens. |
+| Music layer | Zero per tick; work only on combat and encounter transitions | One byte | None |
+| EXP once | One bit test on incapacitation or death (Phase 9's code) | One bit per entity | None |
+| Seal | Zero per tick. Start and end: O(boundary edges) | Held-aside buffer, ≤ 4,096 × 5 bytes, per map that has a sealing encounter | None after map open |
+
+**Caps:** 64 encounters per map; 256 participants per encounter; 4,096 sealed directed edges per encounter; one active encounter.
+
+**Lifetimes:**
+- The tracker and the won list belong to the session.
+- The active encounter, its participant buffer and its seal buffer belong to the map scope. Unloading the map ends the encounter and releases them.
+
+**The F tick budget** (4 ms on the 300-entity bench, F §9.1) gains under 0.05 ms. The bench gets a variant with one active sealing encounter and 60 participants, and the zero-allocation gate (F §9.4) runs on it.
+
+---
+
+## 13. UI
+
+### 13.1 Editor
+
+- **Incapacitate** appears as a component section in the archetype editor and in placement overrides, from the generated forms: recover after (ms, or "never"), health fraction, on recover.
+- **Region inspector:** a "Knockout zone" toggle that edits `incapacitatePlayer`.
+- **Map panel, Encounters list,** beside Regions and Triggers. Each encounter is a form:
+  - name, region picker, participants match (or "none: no automatic win");
+  - seal toggle, music picker with fade, boss bar match and label;
+  - non-lethal rules for participants and for the player;
+  - `repeatable`;
+  - the four action lists. The `onFled` hint says it does not run when the player leaves the map.
+- **New encounter** creates the encounter and a map trigger "player enters *region* → `start-encounter`", selected so the author sees it. It is an ordinary trigger, editable or removable.
+- **Canvas overlay:** selecting an encounter highlights its region and draws the edges a seal would close, dashed, in the blocked-edge overlay's color.
+- **Settings:** `combat.lingerMs` and a **Combat music** toggle with a track picker and fade in the project settings form. The map inspector gets the same toggle as an override: "Project default", "Off on this map", or a track of its own.
+
+### 13.2 Playtest
+
+The readout gains `combat: yes/no` and the active encounter's name. The existing per-enemy target overlay (F §8.8) shows who is keeping combat alive.
+
+### 13.3 Player HUD
+
+- **Boss bar:** top center, label above, health fraction. HUD skin per D203.
+- **Player incapacitated:** the screen dims over about 0.6 s with the label "Knocked out", and brightens when the player stands.
+- **No combat indicator** (D209). Combat music is the signal.
+
+---
+
+## 14. Emberfall
+
+### 14.1 The arena, re-authored
+
+- **New encounter `warden-fight`:**
+  - region `arena`; participants: placement `warden`; `seal: true`, which closes the one gate cell at (34, 22);
+  - boss bar on the warden with label "Ember Warden";
+  - `onWon: end-session victory`.
+- **No encounter or combat music in the fixture,** since Emberfall has one track. Both music paths are tested with test-local asset references.
+- **`enter-arena`** gains `start-encounter warden-fight` after its message.
+- **`warden-dies`** is removed; `onWon` replaces it.
+- **The player-facing result is unchanged:** killing the warden still ends the session in victory. The existing victory test now passes through the encounter.
+
+### 14.2 Test fixtures beside Emberfall
+
+Not in the shipped fixture, to keep it small:
+- **"Subdue":** an NPC placement with `incapacitate { recoverAfterMs: 20000, healthFraction: 0.3 }` and `interactable`.
+- **"Brawl":** a sealed encounter whose participants are spawned brawlers, with `incapacitateParticipants` and `incapacitatePlayer`; `onRecover` teleports the player to a door.
+- **"Knockout zone":** a region with `incapacitatePlayer`.
+
+---
+
+## 15. Build order
+
+| Chunk | Contents | Seam |
+| --- | --- | --- |
+| **13A Combat state and incapacitation** | The `combat` tick slot and `CombatTracker`; `noteHit` in `Combat.hit`; `F_INCAPACITATED`, `resolveZeroHealth`, recovery, the six opt-outs; `revive`, `kill`; the `Music` layer and combat music; the 13A vocabulary; `ProjectSettings.combat`, `MapDef.combatMusic`, `ComponentData.incapacitate`, `stateClips.incapacitated`, `RegionDef.incapacitatePlayer`; the save additions; the HUD dim; the playtest readout; reader-manifest rows; tests. **Edits to systems built before it:** Phase 9's EXP award also hears `entity-incapacitated` and keeps `expAwarded`; Phase 10's projectile hits note the exchange; Phase 11's autosave waits for `combat-ended`. | Useful on its own. Rest and travel refusals, subdue quests and combat music need only this. |
+| **13B Authored encounters** | `MapDef.encounters`; the `Encounters` system in the combat slot; the seal in `World`; music and preload; boss bar in the view and HUD; the 13B vocabulary; the encounter rules in `resolveZeroHealth`; the save block; the editor's Encounters list, template trigger and overlay; lint; Emberfall re-authored; tests. | Builds on 13A's slot and incapacitation. Nothing earlier depends on it. |
+
+Phase 13 is built after Phases 6–12 (D209), which is why 13A reaches into Phases 9, 10 and 11. Each of those edits is small and is listed in §18.
+
+Each chunk passes F §9.6's gates: types, builds, boundaries, its own tests, every earlier test, replay determinism, leak gates and benches.
+
+---
+
+## 16. Testing
+
+### 16.1 ★ Signature tests
+
+1. **★ Combat starts and ends** (13A). An enemy acquires the player: `combat-started` exactly once. It leashes home: `combat-ended` exactly `lingerMs` later. An archer that keeps sight keeps combat; one that loses sight ends it after `forgetMs` + `lingerMs`. Sniping a hostile from beyond its acquisition range is in combat for `lingerMs` after each hit. Leaving the map ends combat at once, with `combat-ended` raised before `map-unloaded`.
+2. **★ Subdue Alva** (13A). At zero health an entity with `incapacitate`:
+   - raises `entity-incapacitated`, with no `entity-died` and no despawn;
+   - keeps `alive` true and is counted by `count-alive`;
+   - can be talked to and cannot be attacked.
+
+   Then save, load, leave the map and come back: still incapacitated with the same ticks left. It recovers on time at `healthFraction`, in its brain's initial state, raising `entity-recovered`. `kill` on it raises `entity-died` exactly once.
+3. **★ Knockout or game over** (13A and 13B). The same fight twice:
+   - Without `incapacitatePlayer`: `entity-died`, then the starter trigger ends the session in defeat.
+   - With it: the encounter is lost, `onLost` runs, and the player wakes `recoverAfterMs` later where `onRecover` teleported them. The session continues.
+4. **★ The seal holds** (13B). 10,000 seeded random moves, dodges, heavy knockbacks, click orders to points outside, and a flying entity: no entity crosses a sealed edge while the encounter is active. After it ends, `World.link` is byte-identical to its state before the start. The same holds across 100 start and end cycles.
+
+### 16.2 Behavior tests
+
+- **Corpse parity:** a table-driven test over every `F_DEAD` reader not in §6.3. In each, an incapacitated entity behaves exactly like a dead one: movement, solidity, attack start, contact, dodge, jumps, acquisition, sight, terrain contact, brains, click-to-attack, HUD bars. A grep step fails if a new `F_DEAD` reader appears in `runtime/src` without a row.
+- **Rule order:** each row of §6.1 beats the rows below it, for the player and for others.
+- **Combat music,** one test per row of §5.6's table: the combat track starts on `combat-started` and the map's returns on `combat-ended`; a map set to off plays nothing new; an encounter's track outranks it; after an encounter ends mid-linger the map's track plays and combat music waits for the next start; a trigger's `change-bgm` holds until the next transition; the layer survives save and load.
+- **EXP once:** knock an enemy down, let it recover, knock it down again, then `kill` it: EXP is awarded exactly once. An enemy downed by an ally or a trap gives none.
+- **Scripted looting:** the §6.7 recipe moves the named items and currency from an incapacitated NPC to the player, works only while it is incapacitated, and leaves its loadout unchanged.
+- **Autosave waits:** a level-up autosave requested in combat is written at `combat-ended`, once; a manual save and a quicksave in combat are written at once.
+- **`revive`:** stands an incapacitated entity without `onRecover`; does nothing to standing or dead ones.
+- **`kill`:** ignores every rule.
+- **`skipTime`:** across a recovery, the entity stands at the end of the skip, with its event.
+- **Encounters, one test per row:**
+  - each refusal of `start-encounter`;
+  - outcome order (lost before won before fled);
+  - participants who join by spawning, and walkers who do not;
+  - won requires all participants down at once;
+  - `participants: null` never wins on its own;
+  - `end-encounter`;
+  - a repeatable encounter starts again; a won one does not;
+  - leaving the map: `fled`, no `onFled`, the event raised.
+- **Music:** `change-bgm` raised at start, the map's track at end, an `onWon` `change-bgm` wins, the preload set includes encounter tracks, the track is raised again on load.
+- **Boss bar:** follows the first standing match, moves on when it falls, hides when none is left; its entity has no overhead bar.
+- **Save:** every new block round-trips; a deleted rule after a content change recovers without `onRecover`, with a diagnostic; a save without the blocks loads clean.
+- **Validation and lint:** one test per rule in §10.
+
+### 16.3 Isolation
+
+`combat-state.ts` and `encounters.ts` live in `runtime` and import no `render`, `player`, `editor` or `audio` code. Covered by the package boundary test.
+
+### 16.4 Leak and budget gates
+
+- F's map gate (100 load and unload cycles) runs with an encounter active at each unload.
+- The tick bench gets the encounter variant (§12).
+- The zero-allocation gate covers the tracker and the encounter check.
+
+### 16.5 Reader manifest
+
+| Field | Reader | Test id |
+| --- | --- | --- |
+| `ProjectSettings.combat.lingerMs` | `runtime/combat-state` | `13A.combat.linger` |
+| `ProjectSettings.combat.music`, `MapDef.combatMusic` | `runtime/music`, `audio/preload` | `13A.music.combat` |
+| `ComponentData.incapacitate.*` | `runtime/health` | `13A.health.incapacitate`, `13A.health.recover` |
+| `AnimationSetDef.stateClips.incapacitated` | `runtime/animator` | `13A.animator.incapacitated` |
+| `RegionDef.incapacitatePlayer` | `runtime/health` | `13A.health.knockout-zone` |
+| `MapDef.encounters`, `EncounterDef.id name regionId participants repeatable` | `runtime/encounters` | `13B.encounter.lifecycle` |
+| `EncounterDef.seal` | `runtime/world` | `13B.encounter.seal` |
+| `EncounterDef.bgm` | `runtime/encounters`, `audio/preload` | `13B.encounter.music` |
+| `EncounterDef.bossBar` | `runtime/view`, `player/hud` | `13B.encounter.boss-bar` |
+| `EncounterDef.incapacitateParticipants`, `incapacitatePlayer` | `runtime/health` | `13B.health.encounter-rules` |
+| `EncounterDef.onStart onWon onLost onFled` | `runtime/encounters` | `13B.encounter.actions` |
+
+### 16.6 Non-regression
+
+Every earlier test passes unchanged, except Emberfall's victory test, which now reaches victory through `warden-fight`'s `onWon` (§14.1). That change is logged in `DECISIONS_LOG.md` when 13B is built.
+
+---
+
+## 17. Decisions locked
+
+- Phase 13 is built right after Phase 12, before Phase 14.
+- Combat is action, in place. No arena maps, transitions or reconciliation; no turn-based fields reserved. Turn-based combat and arena staging are later, not now: LoreEngine focuses on action RPG.
+- The player is in combat while any entity's acquisition target is the player, and for `lingerMs` (default 4,000) after the last such tick or the last hit traded with a hostile.
+- The combat state is the player's alone. It has its own tick slot right after health and deaths.
+- Non-lethal defeat is a per-character `incapacitate` component. Encounters and regions can override it, and the narrowest scope wins.
+- Incapacitation sets `F_DEAD | F_INCAPACITATED`. Every `F_DEAD` reader treats it as a corpse except the six in §6.3.
+- Incapacitated entities are alive for `alive` and `count-alive`. They take no damage and no healing, can be interacted with, and are never attacked.
+- Recovery restores `healthFraction` of max, resets the brain to its initial state, runs `onRecover`, and raises `entity-recovered`. `revive` does the same without `onRecover`. `kill` bypasses every rule.
+- Game over is the default. A knockout comes only from an encounter's or a region's `incapacitatePlayer`, which must have a recovery time.
+- EXP is awarded once per entity, on the first of incapacitation or death by the player. Loot rolls on death only.
+- Unconscious NPCs are looted only by script, with Phase 8's item and currency actions, non-equipped items only. No new action, no loot screen.
+- Manual saves and quicksaves are allowed in combat; an autosave waits for `combat-ended`.
+- No combat indicator. While in combat the combat track plays, from project settings with a per-map override; null at either level is off. One `Music` owner switches between the map, combat and encounter layers, and an encounter's track outranks combat music.
+- Encounters start only through `start-encounter`. One is active at a time. Outcomes are lost, then won, then fled.
+- Participants are fixed at the start, plus matching spawns inside the region; never the player.
+- An encounter cannot outlive its map. Leaving the map ends it as fled, without running `onFled`.
+- The seal closes every movement mode on the region's boundary edges through `World`, the only writer of `link`, and restores them exactly. It does not block sight, projectiles, teleports or scripted jumps.
+- Encounter music restores the map's track at the end, before the outcome actions run.
+- The boss bar follows the first standing participant its match finds.
+
+## 18. Amendments this requires elsewhere
+
+**Applied in this change** (design documents only; none of this code exists yet):
+
+| Document | Section | Was | Now |
+| --- | --- | --- | --- |
+| Phase 6 | R.9 | "The ATB itself belongs to the turn-based combat mode, which Phase 16 schedules" | It belongs to the turn-based combat phase, which the LoreEngine roadmap must place. Phase 13 v1 is action only. |
+| Phase 14 | R.6 | "The interim 'in combat' rule reads F's acquisition targets" | "In combat" is Phase 13's `in-combat`. |
+| Phase 14 | §7.3b | The interim definition: "turn-based selected and at least one hostile has acquired the player" | "In combat" is Phase 13's `in-combat` (§5). The turn-based row waits for the turn-based phase. |
+| Phase 14 | §13 G1 | "Interim call accepted, flagged for Phase 16", with the distant-archer edge | Resolved by Phase 13 v1. The interim rule is deleted, not maintained. |
+| Phase 15 | §R.5, §2 bullet, §9 bullet | Non-lethal defeat "owned by Phase 16"; subdue "expressible only as a `maintain` objective" | Phase 13 v1 adds `entity-incapacitated`, `incapacitated`, `revive` and `kill`. A subdue objective completes on `entity-incapacitated` and fails on `entity-died`. |
+| Phase 9 | R.4 (v2) | "On `entity-died`, EXP is awarded only when `lastHitBy` is the player" | Once per entity, on the first of `entity-incapacitated` or `entity-died` by the player; loot still on death only (D209). |
+| Phase 11 | §7.1 (v2) | Autosave "written on map transition and on level-up" | An autosave requested in combat waits for `combat-ended`; manual saves and quicksaves are allowed in combat (D209). |
+| Phase 16 | R.2 | `skipTime` advances "active effects, cooldowns, timers, respawn, restock" | Also incapacitation recovery (Phase 13 §6.4). |
+| Phase 16 | §7.1 | "Uses Phase 13 §13's interim combat definition until Phase 16 replaces it" | Reads Phase 13's `in-combat`. Notes that the interim rule never applied in action mode. |
+| Phase 17 | §1 table, §6.2, §7, §15 | Interim rule "extended to action mode"; "`in-combat` stays unowned until Phase 16"; "Phase 16 replaces the travel combat block" | Reads Phase 13's `in-combat`. The amendment row is marked done. |
+| `V0.2_PLAN.md` | "In parallel" | "the first question for that doc is which of its four cells E wants" | Answered on 3 Dec: action, in place. Design v1 written. |
+| `DECISIONS_LOG.md` | New entries D208 (v1) and D209 (v2) | — | E's answers of 3 and 6 Dec. |
+| `PROGRESS.md` | Status table | — | A row for this design, updated for v2. |
+
+**Outstanding**, to apply when the code lands or when E answers:
+
+| Document | Amendment | When |
+| --- | --- | --- |
+| F §5.4 | Add the `combat` slot after step 8; the tick lists Phase 6's and Phase 13's added slots. | With 13A. F describes shipped code; editing it earlier would make it wrong about v0.2. |
+| F §4.5, §5.10 | The schema and save additions in §4 and §9; the comment "later phases add blocks" gains Phase 13. | With 13A and 13B |
+| F §7.10 | "At zero" gains: unless an incapacitate rule applies (Phase 13). Note the corpse rule. | With 13A |
+| F §6.10 | The map preload set includes its combat track (13A) and its encounters' tracks (13B). | With 13A and 13B |
+| F §9.2 | Caps: 64 encounters per map, 256 participants, 4,096 sealed edges. | With 13B |
+| `entities.ts` comment on `F_DEAD` | "health reached zero" becomes "out of play: dead or incapacitated". | With 13A |
+| Phase 8 R.1 | **Check:** if equipping leaves an item in the inventory, `take-item` must skip the equipped copy, so unconscious looting stays "non-equipped only" (§6.7). | At Phase 8's build |
+| Phase 8 R.1 and Phase 9 R.6 | **Unowned, flagged:** Phase 8 says NPCs "carry loot" in `inventory` and `wallet`; Phase 9 drops only the rolled `loot` table on death. Whether an NPC's carried inventory also drops on death is decided nowhere. Phase 9's to answer. | Phase 9's build |
+| Phase 10 | Projectile hits must reach `Combat.hit()`, or call the tracker's `noteHit`, so ranged fights count (L6). | With 13A (Phase 10 is built first) |
+| Turn-based parts of other phases | Phase 6 §5.3 (ATB), Phase 8 and 9 `autoCollect` rationale, Phase 10 (`msPerTurn`, `actionPointCost`, `*Turns`, analytic projectiles), Phase 12 `turnNumber`, Phase 14 §6.2b and §7.3b turn costs, Phase 16 R.3 `turnBasedCombat`. With turn-based combat later, not now (D209), building them would add fields nothing reads. **Removed from those documents by the G3 cleanup (D230)**; each keeps its earlier text in a `_v0` copy, and they return with the turn-based phase. | Done, 7 Dec 2026 |
+| Phase 19 | Hostiles acquiring whoever strikes them (unowned in F). Temporary hostility for brawls. | Phase 19's design |
+| Phase 22 | Downed companions use `incapacitate`. A party's combat state extends §5. | Phase 22's design |
+| `ART_CONTRACT.md` | Optional `incapacitated` clip (falls back to the death clip held). A get-up clip only when asked. | With 13A; not now, to keep Lexie's current brief stable |
+| LoreEngine `ROADMAP.md` (owed) | Phase 13 retitled "Combat Encounters & Non-Lethal Defeat"; Effort High; two chunks; depends on F only; placed after Phase 12, before Phase 14 (D209). Turn-based combat and arena staging listed as later, unplaced. | When the roadmap is written |
+| `ROADMAP_v0.md` | Nothing. It is frozen. | — |
+
+## 19. Questions
+
+All of v1's questions are answered (D209, §0.1).
+
+| # | Question | Answer |
+| --- | --- | --- |
+| Q1 | Move Phase 13 ahead of Phase 14? | **Yes,** right after Phase 12. |
+| Q2 | EXP and loot on incapacitation? | **EXP once; loot on the dead body; unconscious looting by script, non-equipped items only, cheapest build** (§6.7). |
+| Q3 | Saving during combat? | **Manual saves yes; autosave waits for the fight to end.** |
+| Q4 | Turn-based combat and arena staging? | **Later, not now.** LoreEngine focuses on action RPG. |
+| Q5 | A combat indicator? | **No icon. Combat music while in combat, with a toggle** (§5.6). |
+
+One new question, from Q5:
+
+| # | Question | My lean |
+| --- | --- | --- |
+| Q6 | Should players also get an option to mute combat music, beside the volume sliders in Phase 11's Options? | **Not now.** The author's toggle covers the design choice. A player option is one more row in Options, so add it when a playtester asks. |

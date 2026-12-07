@@ -8,9 +8,9 @@
 |---|---|
 | **v4: `LootTable.autoCollect` added; §7.1 spawns `PickupEntity`** | This doc always said drops spawn "per Phase 8's decision" while that decision was open. It is now made (Phase 8 §7.5): pickup entities by default, `autoCollect` for turn-based. The forward reference is closed. |
 | **★ `MonsterDirectStats` gains `spellResist`, `spellPower`, and `concentration`, and §5.1 states the full `EffectiveStats` mapping exhaustively** | The short-circuit said monsters read "essentially as-is" into `EffectiveStats`, but `EffectiveStats` carries fields `MonsterDirectStats` did not. `spellResist` is the one that bites: Phase 7 step 2 falls back to it for any damage type with no `resistances` entry, so its absence meant **every monster took full damage from every unlisted magic type, permanently** — an accident wearing the costume of a decision. |
-| Incite-to-fight and the `provokable` flag now point at **Phase 13** | Roadmap renumber. |
+| Incite-to-fight and the `provokable` flag now point at **Phase 14** | Roadmap renumber. |
 | Kill credit resolved | Phase 10 locked it: only the player earns EXP, always. |
-| TEA has a real number: **Phase 17** | It was left as "Phase X" pending the roadmap revision. §12 Q3 is answered. |
+| TEA has a real number: **Phase 18** | It was left as "Phase X" pending the roadmap revision. §12 Q3 is answered. |
 **Depends on:** Foundation Phases 1–5 (F), Phase 6 v5 (attributes, `stats`, `deriveStats`), Phase 7 v5 (equipment, typed damage, `resolveDamage`, `deal-damage`), Phase 8 v7 (items, currency, pickups)
 **Schema:** extends v2
 **Recommended effort:** High — **Extra High for §5–§6** (the Monster/Human split and the resistance-pipeline extension; both are the kind of ordering-sensitive decisions Phase 7's immunity math already taught us to be careful with)
@@ -24,7 +24,7 @@
 | §4: `resistPercent` on `EffectiveStats` is *reserved by Phase 6 v2*, not added here | Phase 9 is its first consumer, not its author. |
 | §6: pipeline step 7 uses `rules.combat.minDamage`; the short-circuit return matches Phase 7 v3's `DamageResult` shape | Canonical paths and the pure-function return contract. |
 
-**One thing I did *not* change, flagging it for your call:** the original phase plan listed a `provokable` flag on enemies (for **Phase 13**'s "incite NPCs to fight"). The written design never included it. Reserving one optional boolean now would follow this arc's standing pattern — but it's a scope addition you didn't ask for, so it stays out until you say otherwise.
+**One thing I did *not* change, flagging it for your call:** the original phase plan listed a `provokable` flag on enemies (for **Phase 14**'s "incite NPCs to fight"). The written design never included it. Reserving one optional boolean now would follow this arc's standing pattern — but it's a scope addition you didn't ask for, so it stays out until you say otherwise.
 
 ---
 
@@ -45,9 +45,9 @@
 | tiles, `px` | hexes and world units: one hex step = √3 × `hexSize` world units |
 | `TerrainService`, `castRay` | the world queries `connects` and `surfaceHeight` (F §6.3) and `castSegment` (F §7.6) |
 | entity `UUID`s of placed things | a placement `key` (F §4.5) |
-| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 14's skipped time |
+| elapsed play time, `elapsedMs` | simulation time: ticks × 1000/60 ms, plus Phase 16's skipped time |
 | Phase 5.5 | F Phase 1 and Phase 2 |
-| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 14 |
+| durations as `durationMs` / `durationTurns` | the `Duration` union (F §4.5), extended by Phase 16 |
 | square and hex-iso maps | hex-iso only in this branch (F Q16) |
 
 **v5 revision:** reconciled with the Foundation Rewrite. The monster/human split, the exhaustive monster stat mapping, RPD/IPRD as a pipeline stage before armor, loot, and general progression are unchanged. Under composition, the split stops being a database union and becomes a choice of components.
@@ -88,7 +88,7 @@ The Banshee bite is one `AttackDef` whose `onHit` is `[deal-damage { damage: [ph
 
 "Only the player earns EXP" requires knowing who landed the killing hit. Phase 9 adds `lastHitBy` to F's runtime `HealthState` (written by `deal-damage`). On `entity-died`, EXP is awarded only when `lastHitBy` is the player.
 
-*(Phase 16 v2, D209, 6 Dec 2026: EXP is awarded **once per entity**, on the first of `entity-incapacitated` or `entity-died` whose `lastHitBy` is the player. A per-entity `expAwarded` bit, owned here and saved with the entity, stops a second award. Loot (R.6) still rolls on death only. Phase 16 is built after this phase, so 16A adds the `entity-incapacitated` listener and the bit. See `PHASE16_DESIGN.md` §6.7.)*
+*(Phase 13 v2, D209, 6 Dec 2026: EXP is awarded **once per entity**, on the first of `entity-incapacitated` or `entity-died` whose `lastHitBy` is the player. A per-entity `expAwarded` bit, owned here and saved with the entity, stops a second award. Loot (R.6) still rolls on death only. Phase 13 is built after this phase, so 13A adds the `entity-incapacitated` listener and the bit. See `PHASE13_DESIGN.md` §6.7.)*
 
 ### R.5 Progression is a component
 
@@ -131,7 +131,7 @@ An editable Enemy Database supporting two authoring shapes — Monster (fixed st
 
 - **TEA** — out of scope this phase, confirmed with E. Full reasoning and a path forward in §7.
 - **Real Spell/Ability references on monster attacks** — Phase 10 doesn't exist yet, so Monster attacks are Phase 9's own self-contained schema (§5.1). Once Phase 10 ships, monsters can *additionally* reference real spells — the same deliberate seam Phase 8 left for spellbooks.
-- **Kill-credit systems** (which of several attackers gets the EXP) — not needed yet; only the player is user-controlled. EXP is always awarded to the player. **Resolved by Phase 10:** only the player earns EXP, always — a monster killing another monster awards nothing to anyone. **Phase 13**'s incite-to-fight does not change this.
+- **Kill-credit systems** (which of several attackers gets the EXP) — not needed yet; only the player is user-controlled. EXP is always awarded to the player. **Resolved by Phase 10:** only the player earns EXP, always — a monster killing another monster awards nothing to anyone. **Phase 14**'s incite-to-fight does not change this.
 - **Dodge/evade as a mechanic** — doesn't exist yet; relevant to §7's TEA analysis but not built here.
 - **Damage-type-vs-armor-class matchup matrix** — as noted in Phase 7 §13, still skipped; `armorPen` + typed resistance already covers the design space.
 
@@ -370,8 +370,8 @@ Monsters can have several named attacks. The Phase 4/5 behavior-machine "attack"
 
 ```ts
 interface ProgressionRules {
-  // mode: 'general' | 'tea' — REMOVED (Phase 17 v1, D210). Nothing would read it before Phase 17,
-  // which adds `levelExp`, `proficiencyCurve` and `proficiencyLabel` instead (additive). See PHASE17_DESIGN.md §4.1.
+  // mode: 'general' | 'tea' — REMOVED (Phase 18 v1, D210). Nothing would read it before Phase 18,
+  // which adds `levelExp`, `proficiencyCurve` and `proficiencyLabel` instead (additive). See PHASE18_DESIGN.md §4.1.
   expCurveBase: number;                // EXP required for level 2
   expCurveGrowth: number;              // multiplicative growth per level
   attributePointsPerLevel: number;     // default 1
@@ -387,7 +387,7 @@ On an enemy's death: roll `LootTable`, then **spawn a `PickupEntity` per drop at
 
 ### 7.2 TEA — confirmed out of scope, and exactly why
 
-> *(Phase 17 v1, 6 Dec 2026: TEA is designed in `PHASE17_DESIGN.md` as **proficiencies**. Each blocker below is answered there (§0.2, §5.3). Dodge exists in F; weapon and armor types are authored `tags`; there is no jump input (F Q7); `school` comes from Phase 10. Kills and proficiencies both feed the character level (D210).)*
+> *(Phase 18 v1, 6 Dec 2026: TEA is designed in `PHASE18_DESIGN.md` as **proficiencies**. Each blocker below is answered there (§0.2, §5.3). Dodge exists in F; weapon and armor types are authored `tags`; there is no jump input (F Q7); `school` comes from Phase 10. Kills and proficiencies both feed the character level (D210).)*
 
 Each of the six triggers E described maps to something that either doesn't exist yet or is explicitly blocked on a later phase:
 
@@ -402,7 +402,7 @@ Each of the six triggers E described maps to something that either doesn't exist
 
 Two of six triggers need mechanics invented from scratch (dodge, weapon/armor taxonomies + a combination rule); two are blocked on jump, already deferred once; two are hard-blocked on Phase 10 not existing. This is a **second, alternative progression system** with real design questions of its own (how does gaining Sword-skill levels actually change combat? does wearing three different armor types train three skills at once, or just one?), and it deserves the same care Phases 6–8 got, not a rushed bolt-on here.
 
-**Path forward:** the `mode` toggle is reserved now (§7.1) so no future schema migration is needed. `'general'` ships fully. TEA gets its own future phase — after Phase 10 (so spell types exist) and reasonably positioned near Phase 11 (since skill levels want a Character/Menu screen to actually show up in — the same "backend now, UI later" pattern this whole arc has used). It is now **Phase 17 — TEA (Tie EXP to Action)** on the revised roadmap, placed after Phase 10 (spell schools exist) and after Phase 11 (a Character screen exists to display skill levels).
+**Path forward:** the `mode` toggle is reserved now (§7.1) so no future schema migration is needed. `'general'` ships fully. TEA gets its own future phase — after Phase 10 (so spell types exist) and reasonably positioned near Phase 11 (since skill levels want a Character/Menu screen to actually show up in — the same "backend now, UI later" pattern this whole arc has used). It is now **Phase 18 — TEA (Tie EXP to Action)** on the revised roadmap, placed after Phase 10 (spell schools exist) and after Phase 11 (a Character screen exists to display skill levels).
 
 > ⚠ **Superseded — see §R.4–§R.6 for kill credit, progression, and loot spawning.**
 
@@ -464,5 +464,5 @@ Strict `tsc`, production build, runtime tests:
 
 1. **Monster `resistances` vs `resistPercent`** — should a monster be able to have *both* a flat elemental resistance (Phase 7-style, subject to armor-pen/immunity-ratio) *and* an intrinsic percentage resistance (Phase 9-style) on the *same* damage type simultaneously (e.g., a fire elemental with flat fire resistance from thick hide *and* 50% intrinsic fire RPD)? The schema permits it; I'd default to **yes, allow both, they compose in the order in §6** — flag if you want it restricted to one or the other.
 2. **Attack selection AI (§6.3)** — random-among-ready is the Phase 9 default. Fine for now, with smarter prioritization (favor high damage, save specials for low HP) explicitly deferred rather than designed today?
-3. ~~**TEA's future phase placement**~~ — **ANSWERED.** It is **Phase 17** on the revised roadmap: after Phase 10 so spell schools exist, after Phase 11 so there is a Character screen to display skill levels in.
-4. **Does an NPC's carried `inventory` and `wallet` drop on death?** *(Added 6 Dec 2026, raised by Phase 16 v2 §18; tracked as P9-Q4 in `ROADMAP_GAP.md`.)* Phase 8 R.1 says NPCs carry loot in those components; R.6 here drops only the rolled `loot` table. My lean: **yes, everything except what it has equipped,** beside the loot roll. Otherwise an item an NPC carries can be taken while it is unconscious (D209) but vanishes if it is killed, which can soft-lock a quest.
+3. ~~**TEA's future phase placement**~~ — **ANSWERED.** It is **Phase 18** on the revised roadmap: after Phase 10 so spell schools exist, after Phase 11 so there is a Character screen to display skill levels in.
+4. **Does an NPC's carried `inventory` and `wallet` drop on death?** *(Added 6 Dec 2026, raised by Phase 13 v2 §18; tracked as P9-Q4 in `ROADMAP_GAP.md`.)* Phase 8 R.1 says NPCs carry loot in those components; R.6 here drops only the rolled `loot` table. My lean: **yes, everything except what it has equipped,** beside the loot roll. Otherwise an item an NPC carries can be taken while it is unconscious (D209) but vanishes if it is killed, which can soft-lock a quest.

@@ -1,6 +1,8 @@
-# Phase 20.19 — Perk Trees · Technical Design (v2)
+# Phase 24 — Perk Trees · Technical Design (v2)
 
-**Status:** v2 — design (no code yet); every open question answered (D226). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20.18. Uses Roadmap v0 numbering; 20.19 comes after 20.18 (D218).
+*Numbered by D231 (G1), in build order. In Roadmap v0 numbering, and in decision-log entries before D231, this was Phase 20.19.*
+
+**Status:** v2 — design (no code yet); every open question answered (D226). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–23. Phase numbers follow the build order (D231).
 
 **Depends on:**
 - **F:** conditions (`all`, `any`, `not`), `EventPattern`, the executor, components and placement overrides, the save.
@@ -10,14 +12,14 @@
 - **Phase 10:** skills, `knownSkills`.
 - **Phase 11:** character creation, the Character screen, menus, the save.
 - **Phase 12:** variables, `explain()`, the vocabulary registry.
-- **Phase 17:** proficiencies, their levels, `GatedContribution`, milestones, the `progression` tick slot.
-- **Phase 20.5:** companions as full characters.
+- **Phase 18:** proficiencies, their levels, `GatedContribution`, milestones, the `progression` tick slot.
+- **Phase 22:** companions as full characters.
 
 All of them are built before this phase.
 
 **Blocks:** nothing in Stage 1 waits on it. Every later phase that wants a perk-tunable number registers a modifier key (§7.3).
 
-**Stage:** Stage 1 · **Effort:** Extra High · **Chunks:** three. 20.19A Perk core; 20.19B Tiers, challenges and slots; 20.19C Tracks.
+**Stage:** Stage 1 · **Effort:** Extra High · **Chunks:** three. 24A Perk core; 24B Tiers, challenges and slots; 24C Tracks.
 
 ### Revision history
 
@@ -46,23 +48,23 @@ E asked for one perk tree engine that combines:
 
 E also asked to **optimize for a scalable design.** §14 sets the limits, and §6.3 keeps evaluation proportional to what changed.
 
-Renumbering on the same day (D224): Crowd Scripting is Phase 20.20, NPC Crime & Gang Wars Phase 24, and Stage 3 is Phases 25–31.
+Renumbering on the same day (D224): Crowd Scripting is Phase 25, NPC Crime & Faction Wars Phase 29 (renamed by D232), and Stage 3 is Phases 30–36.
 
 ### 0.2 Is this the right phase?
 
-Yes. Phase 17 left perk trees to a separate phase (E, 6 Dec, D211), with milestones as the seam. Phase 10 left "passive skills / talent trees" as a sibling database it did not build. E placed this phase before Phase 21 (D216). Everything it needs exists by now.
+Yes. Phase 18 left perk trees to a separate phase (E, 6 Dec, D211), with milestones as the seam. Phase 10 left "passive skills / talent trees" as a sibling database it did not build. E placed this phase before Phase 26 (D216). Everything it needs exists by now.
 
 ### 0.3 Findings from source
 
 | # | Verified | Where | Consequence |
 | --- | --- | --- | --- |
-| 1 | F's conditions already compose with `all`, `any` and `not`, and Phase 12 adds `explain()`, which Phase 13 uses to say why a dialogue choice is locked. | F §4.5 (line 504); `PHASE12_DESIGN.md` §R.2 | **Requirements are Phase 12 conditions** (§5). The tree screen explains a locked perk with the same function. No second requirement language. |
-| 2 | `deriveStats` takes contribution bags: `equipment`, `buffs`, and Phase 17's `proficiencies`. `GatedContribution` gates a contribution by a weapon or armor tag, and a weapon-gated `physDamage` lands on that weapon's hits only. | `PHASE6_DESIGN.md` §6; `PHASE17_DESIGN.md` §4.1, §7.1 | Perk effects are a fourth bag, `perks`, of `GatedContribution`s (§7.1). Per-weapon perks ("+20% one-handed damage") reuse Phase 17's rule. |
-| 3 | Phase 17's milestones fire actions once when a proficiency level is reached. They are one-shot: nothing is owned afterward. | `PHASE17_DESIGN.md` §7.2 | Oblivion's mastery perks are **persistent** bonuses, so they are automatic perks (§5.2), not milestones. Milestones stay for one-shot actions (Q4). |
+| 1 | F's conditions already compose with `all`, `any` and `not`, and Phase 12 adds `explain()`, which Phase 14 uses to say why a dialogue choice is locked. | F §4.5 (line 504); `PHASE12_DESIGN.md` §R.2 | **Requirements are Phase 12 conditions** (§5). The tree screen explains a locked perk with the same function. No second requirement language. |
+| 2 | `deriveStats` takes contribution bags: `equipment`, `buffs`, and Phase 18's `proficiencies`. `GatedContribution` gates a contribution by a weapon or armor tag, and a weapon-gated `physDamage` lands on that weapon's hits only. | `PHASE6_DESIGN.md` §6; `PHASE18_DESIGN.md` §4.1, §7.1 | Perk effects are a fourth bag, `perks`, of `GatedContribution`s (§7.1). Per-weapon perks ("+20% one-handed damage") reuse Phase 18's rule. |
+| 3 | Phase 18's milestones fire actions once when a proficiency level is reached. They are one-shot: nothing is owned afterward. | `PHASE18_DESIGN.md` §7.2 | Oblivion's mastery perks are **persistent** bonuses, so they are automatic perks (§5.2), not milestones. Milestones stay for one-shot actions (Q4). |
 | 4 | `knownSkills` is a component; learning is the `learn-skill` effect. Phase 10 left passive skills and talent trees to "a sibling database". | `PHASE10_DESIGN.md` R, §2 | A perk can grant a skill **while owned** (§7.1), so a respec takes it away. Learned skills stay in `knownSkills`, untouched. |
 | 5 | Phase 9's `progression` holds `level`, `exp` and `unspentPoints` (attribute points) and raises `level-up`. | `PHASE9_DESIGN.md` §4, §7.1 | Perk points are **separate pools** (§6), not `unspentPoints`. Fallout 4's "a point can raise an attribute" is a perk whose effect is +1 to that attribute (§12). |
 | 6 | No design has character classes. Phase 11's creation presets are an archetype plus base attributes. | Phases 6, 9, 11 | Classes arrive here as optional **tracks** (§9). Starfield's backgrounds are presets that own perks (§10.1). |
-| 7 | Phase 20.5 made companions full characters, with proficiencies of their own, and required perk state to be per character. Phase 20.18 named perks that change bribe rates, escape times and sentences as a seam. | `PHASE20.5_DESIGN.md` §2, §6.6, §19; `PHASE20.18_DESIGN.md` §3 | Perk state lives on each character's entity (§10.3). Engine numbers other than core stats change through a **modifier registry** that each owning phase registers (§7.3). |
+| 7 | Phase 22 made companions full characters, with proficiencies of their own, and required perk state to be per character. Phase 23 named perks that change bribe rates, escape times and sentences as a seam. | `PHASE22_DESIGN.md` §2, §6.6, §19; `PHASE23_DESIGN.md` §3 | Perk state lives on each character's entity (§10.3). Engine numbers other than core stats change through a **modifier registry** that each owning phase registers (§7.3). |
 
 ### 0.4 Sources for the models
 
@@ -94,20 +96,20 @@ All of it is one engine whose cost grows with what changes, not with how many pe
 | --- | --- |
 | Neverwinter Nights' spell slots per caster level, and preparing spells | Not planned. Phase 10 casts from mana and cooldowns. Tracks can grant skills by class level (§9), which covers spell lists, but not Vancian slots. |
 | Turn-based uses of feats (extra attacks per round, attacks of opportunity) | With turn-based combat, later (D209). |
-| Perks for crowd agents | Phase 20.20 may promote an agent into an NPC, who can then carry fixed perks (§10.4). |
+| Perks for crowd agents | Phase 25 may promote an agent into an NPC, who can then carry fixed perks (§10.4). |
 | A level cap or experience changes | Phase 9 owns the curve. Perks can scale experience gained through a modifier (§7.3). |
 
 ## 3. Considering future phases: the seams
 
 | Phase | Needs | Seam here | That phase adds |
 | --- | --- | --- | --- |
-| 20.20 Crowd Scripting | Promoted crowd NPCs with abilities | Fixed perks on archetypes (§10.4) | Promotion rules |
-| 21 Traversal | Riding and swimming perks | Modifier keys registered by Phase 21 (§7.3) | Its keys |
-| 22 Weather | Cold resistance perks | `resistBonuses` already work; any weather number registers a key | Its keys |
-| 23 Economy | Barter perks | Price modifiers already registered for shops (§7.3) | Market keys |
-| 24 NPC Crime & Gang Wars | Gang leaders with perks | Fixed perks on archetypes | — |
-| 25 Localization | Perk names and descriptions | All text authored | Locales |
-| 31 Mobile & Touch | The tree screen on phones | Layouts are data (§8.1); the client picks the presentation | Touch layout |
+| 25 Crowd Scripting | Promoted crowd NPCs with abilities | Fixed perks on archetypes (§10.4) | Promotion rules |
+| 26 Traversal | Riding and swimming perks | Modifier keys registered by Phase 26 (§7.3) | Its keys |
+| 27 Weather | Cold resistance perks | `resistBonuses` already work; any weather number registers a key | Its keys |
+| 28 Economy | Barter perks | Price modifiers already registered for shops (§7.3) | Market keys |
+| 29 NPC Crime & Faction Wars | Gang leaders with perks | Fixed perks on archetypes | — |
+| 30 Localization | Perk names and descriptions | All text authored | Locales |
+| 36 Mobile & Touch | The tree screen on phones | Layouts are data (§8.1); the client picks the presentation | Touch layout |
 
 ---
 
@@ -142,7 +144,7 @@ So LoreEngine has **one perk definition, three ways in, one requirement language
 
 ---
 
-## 5. Perks (20.19A)
+## 5. Perks (24A)
 
 ### 5.1 Data
 
@@ -191,7 +193,7 @@ interface PerkSlotGroupDef {                 // Project.perkSlotGroups — NEW, 
 
 - **Owned is not active.** An owned slot-group perk gives no effects until it is in a slot.
 - **Swapping:**
-  - **When.** The player swaps from the Perks screen as `swap` allows: anytime, out of combat (Phase 20.5's party combat state), or only by `slot-perk`.
+  - **When.** The player swaps from the Perks screen as `swap` allows: anytime, out of combat (Phase 22's party combat state), or only by `slot-perk`.
   - **How it applies.** Swapping is a command, so replays reproduce it.
 - **The engine fills empty slots.** A slot that is empty when a perk of its group becomes owned is filled with it, so a new game's first destiny acts at once.
 - **The player's prompt.** Amalur asks you to pick a destiny each level; the Perks screen does the same when a better slot-group perk is newly owned.
@@ -212,9 +214,9 @@ interface PerkSlotGroupDef {                 // Project.perkSlotGroups — NEW, 
 | `has-capability { who; key }` | Some active perk grants that capability (§7.1) | Gating content on "can pick Expert locks" |
 
 **Existing conditions that also work as requirements:**
-- Phase 17's `proficiency-level`, for Skyrim, Oblivion and NWN's skill ranks.
+- Phase 18's `proficiency-level`, for Skyrim, Oblivion and NWN's skill ranks.
 - Phase 12's `variable`, for quest flags and counters.
-- Phase 18's `standing-band`.
+- Phase 19's `standing-band`.
 - Phase 6 derived-stat checks such as NWN's base attack bonus, read through `attribute` or a derived-stat condition if one exists by build time (checked at reconciliation).
 
 **Only stable conditions are allowed.** A requirement must be a condition whose inputs the engine can index (§6.3): the ones above, `variable`, `standing-band`, and `all`, `any` and `not` over them. `chance`, `in-region`, `alive`, brain-local conditions and anything else that changes without an event are rejected by validation. This is what lets automatic perks be re-checked only when something they depend on changes.
@@ -246,11 +248,11 @@ A lockpicking challenge, for example, counts a `lock-picked` event if the game h
 3. Slots are re-checked.
 4. Raise `perks-reset`.
 
-Amalur's Fateweaver is a dialogue choice that takes a fee and runs `respec { scope: 'all' }`. Skyrim's Legendary skill is a trigger: `respec { treeId: one-handed }`, then `train-proficiency` down to 15, if the game wants it. Phase 17 has no way to lower a level, so a Legendary reset needs one more action, `set-proficiency-level`, added here (§11).
+Amalur's Fateweaver is a dialogue choice that takes a fee and runs `respec { scope: 'all' }`. Skyrim's Legendary skill is a trigger: `respec { treeId: one-handed }`, then `train-proficiency` down to 15, if the game wants it. Phase 18 has no way to lower a level, so a Legendary reset needs one more action, `set-proficiency-level`, added here (§11).
 
 ---
 
-## 6. Points (20.19A)
+## 6. Points (24A)
 
 ### 6.1 Pools
 
@@ -292,19 +294,19 @@ The engine compiles each requirement into the inputs it reads:
 It builds an index from input to the automatic perks that read it.
 
 - **When an input changes,** only the perks indexed under it are re-checked, at most once each per tick. Inputs change on a level-up, a proficiency level-up, an attribute allocation, a perk gained or lost, a track level, or a `variable-changed`.
-- **When the checks run:** in Phase 17's `progression` tick slot (8c), after level-ups. A chain (perk A grants an attribute that perk B requires) resolves in the same slot, in perk order, at most 4 passes.
+- **When the checks run:** in Phase 18's `progression` tick slot (8c), after level-ups. A chain (perk A grants an attribute that perk B requires) resolves in the same slot, in perk order, at most 4 passes.
 - **What never happens:** no perk is checked every tick, and project size does not change the per-tick cost. A project with 1,024 perks costs nothing while nothing changes.
 - **On a new game,** after creation, every automatic perk is checked once.
 
 ---
 
-## 7. Effects (20.19A)
+## 7. Effects (24A)
 
 ### 7.1 Kinds
 
 ```ts
 type PerkEffect =
-  | { kind: 'stats'; gated: GatedContribution }               // Phase 17's shape: attribute, core-stat, resistance bonuses
+  | { kind: 'stats'; gated: GatedContribution }               // Phase 18's shape: attribute, core-stat, resistance bonuses
   | { kind: 'skill'; skillId: Id<'skill'> }                    // usable while the perk acts (Phase 10)
   | { kind: 'proficiency-bonus'; proficiencyId: Id<'proficiency'>; levels: number }   // + levels while it acts
   | { kind: 'capability'; key: string }                        // read by `has-capability`
@@ -321,7 +323,7 @@ type PerkEffect =
 
 - **Stats:**
   - **The perks bag.** `deriveStats` gains a fourth bag, `perks`, beside `equipment`, `buffs` and `proficiencies`. It holds every acting perk's `stats` effects, merged once per character whenever a perk changes, not per tick.
-  - **Gated effects.** Weapon- and armor-gated effects follow Phase 17 §7.1 exactly, including per-weapon `physDamage`.
+  - **Gated effects.** Weapon- and armor-gated effects follow Phase 18 §7.1 exactly, including per-weapon `physDamage`.
 - **Skills.** Usable skills are `knownSkills ∪ perk skills`. A perk skill is never written into `knownSkills`, so a respec removes it cleanly and a skill learned from a book stays.
 - **Proficiency bonuses** add to the level used for stat bonuses, conditions and requirements. They do not change trained levels or EXP, and they never fire milestones.
 - **Capabilities** are a set per character, rebuilt with the bag.
@@ -341,19 +343,19 @@ interface ModifierRegistration { key: ModifierKey; owner: string; base: 'additiv
 
 | Key | Owner | Reads |
 | --- | --- | --- |
-| `shop.buy-price`, `shop.sell-price` | Phases 8, 13, 18 | What the player pays and is paid, after standing's price factor. The runtime keeps a modified buy price at or above the modified sell price of the same item, so no perk combination breaks Phase 8's no-arbitrage rule. |
-| `standing.bribe-price`, `standing.yield-chance` | Phase 18 §9 | Bribe price and yield chance |
-| `crime.bribe-rate`, `crime.escape-time`, `crime.sentence` | Phase 20.18 | The seam named in its §3 |
-| `proficiency.exp-rate` (optionally per proficiency id) | Phase 17 | EXP from practice |
+| `shop.buy-price`, `shop.sell-price` | Phases 8, 14, 19 | What the player pays and is paid, after standing's price factor. The runtime keeps a modified buy price at or above the modified sell price of the same item, so no perk combination breaks Phase 8's no-arbitrage rule. |
+| `standing.bribe-price`, `standing.yield-chance` | Phase 19 §9 | Bribe price and yield chance |
+| `crime.bribe-rate`, `crime.escape-time`, `crime.sentence` | Phase 23 | The seam named in its §3 |
+| `proficiency.exp-rate` (optionally per proficiency id) | Phase 18 | EXP from practice |
 | `character.exp-rate` | Phase 9 | Character EXP awarded |
-| `travel.cost` | Phase 15 | Fast-travel price |
+| `travel.cost` | Phase 17 | Fast-travel price |
 | `perk.cost` (optionally per tree) | This phase | Point cost of `choose` ranks; never below 1 |
 
 Later phases add their own keys the same way (§3).
 
 ---
 
-## 8. Trees and layouts (20.19A; tiers in 20.19B)
+## 8. Trees and layouts (24A; tiers in 24B)
 
 ### 8.1 Data
 
@@ -396,7 +398,7 @@ interface PerkTreeDef {                      // Project.perkTrees — NEW, at mo
 
 ---
 
-## 9. Tracks: classes and multiclassing (20.19C)
+## 9. Tracks: classes and multiclassing (24C)
 
 Tracks are optional. A game with no tracks never sees them.
 
@@ -457,13 +459,13 @@ E's call (D226): build Neverwinter Nights' rule as a project setting, off unless
 4. **The multiplier** is `max(0, 1 − perTrack × tracks out of step)`. It multiplies character EXP awarded to that character (Phase 9), after the `character.exp-rate` modifier (§7.3). Proficiency EXP is untouched.
 5. **Recomputed** when a track level is assigned, when a respec or an action changes tracks, and on load. It is cached on the character, never worked out per award.
 
-**Who it reaches.** Only a character that earns its own character EXP. Companions' levels follow the protagonist's (Phase 20.5), so in practice it reads the protagonist's tracks.
+**Who it reaches.** Only a character that earns its own character EXP. Companions' levels follow the protagonist's (Phase 22), so in practice it reads the protagonist's tracks.
 
 **The player sees it.**
 - **The Character screen** shows the penalty and which tracks are out of step.
 - **The track-level prompt** (§9.2) shows what each choice would do to it: "Rogue 3: penalty becomes −20%".
 
-## 10. Where perks live and who has them (20.19A)
+## 10. Where perks live and who has them (24A)
 
 ### 10.1 Creation and presets
 
@@ -476,7 +478,7 @@ E's call (D226): build Neverwinter Nights' rule as a project setting, off unless
 
 ### 10.2 The Perks screen (Phase 11)
 
-- **Where it is.** A Perks tab on the Character screen, per character (Phase 20.5's tabs). Tree groups are sub-tabs.
+- **Where it is.** A Perks tab on the Character screen, per character (Phase 22's tabs). Tree groups are sub-tabs.
 - **The header** shows the unspent points per pool, unassigned track levels, and the slots.
 - **A selected perk** shows each rank's text, requirements with ✓ or ✗ and `explain()`'s reason, the challenge's progress, its cost and the pools that can pay.
 - **A Reset button** appears only with `freeRespec` on (§10.5).
@@ -503,11 +505,11 @@ perkState: {
 
 ### 10.4 Companions and NPCs
 
-- **Companions** (Phase 20.5) are full characters with their own `perkState`.
+- **Companions** (Phase 22) are full characters with their own `perkState`.
   - **Points.** They gain `character-level` points when their level follows the protagonist's, and `proficiency-level` points from their own training.
   - **Spending.** The player spends them in the companion's Perks tab.
   - **Auto-build.** When `companionPerks` is `auto` (§10.5), the authored `autoBuild` list (below) spends their points and `autoTracks` assigns their track levels. Without a list, points and track levels wait for the player.
-- **NPCs** have fixed perks, like Phase 17's fixed proficiency levels:
+- **NPCs** have fixed perks, like Phase 18's fixed proficiency levels:
 
   ```ts
   interface ComponentData {
@@ -664,9 +666,9 @@ The fixture gains:
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **20.19A Perk core** | Perks, ranks, `choose` and `auto`; requirements as conditions and the new conditions; the stable-condition rule and the dependency index; pools, sources, paying, receipts; effects, the perks bag, perk skills, proficiency bonuses, capabilities; the modifier registry and its first keys; trees with `graph`, `chart` and `list`; respec and `set-proficiency-level`; per-character state, companions, NPC fixed perks; the Perks screen and its settings (§10.5); the creation step; presets for Oblivion, level perks, Skyrim and Fallout 4; tests | Four of the seven models play |
-| **20.19B Tiers, challenges and slots** | `tiers` layout and its generated requirements; challenges; slot groups and swapping; presets for Starfield and Amalur; tests | Starfield and Amalur play |
-| **20.19C Tracks** | Tracks, entry, `perLevel`, track levels to assign, `track-level` sources; companions' `autoTracks`; the multiclass penalty toggle; the NWN preset; tests | Neverwinter Nights plays |
+| **24A Perk core** | Perks, ranks, `choose` and `auto`; requirements as conditions and the new conditions; the stable-condition rule and the dependency index; pools, sources, paying, receipts; effects, the perks bag, perk skills, proficiency bonuses, capabilities; the modifier registry and its first keys; trees with `graph`, `chart` and `list`; respec and `set-proficiency-level`; per-character state, companions, NPC fixed perks; the Perks screen and its settings (§10.5); the creation step; presets for Oblivion, level perks, Skyrim and Fallout 4; tests | Four of the seven models play |
+| **24B Tiers, challenges and slots** | `tiers` layout and its generated requirements; challenges; slot groups and swapping; presets for Starfield and Amalur; tests | Starfield and Amalur play |
+| **24C Tracks** | Tracks, entry, `perLevel`, track levels to assign, `track-level` sources; companions' `autoTracks`; the multiclass penalty toggle; the NWN preset; tests | Neverwinter Nights plays |
 
 Each chunk passes F §9.6's gates.
 
@@ -691,7 +693,7 @@ Each chunk passes F §9.6's gates.
 3. **★ Scale** (A). The 1,024-perk bench: a level-up re-checks only indexed perks, and the tick stays within budget.
 4. **★ Per character** (A).
    - The protagonist and a companion each gain points at level-up and own different perks.
-   - The companion's perk skill is usable while controlled (Phase 20.5).
+   - The companion's perk skill is usable while controlled (Phase 22).
    - Save and load keep both.
    - A guard archetype with a fixed perk gets its stats with no state.
 
@@ -747,26 +749,26 @@ Each chunk passes F §9.6's gates.
 
 | Document | Change |
 | --- | --- |
-| `ROADMAP.md` | Phase 20.19 designed (v1, then v2 with every question answered), three chunks; D224's renumbering |
+| `ROADMAP.md` | Phase 24 designed (v1, then v2 with every question answered), three chunks; D224's renumbering |
 | `ROADMAP_GAP.md` | This phase's questions, added and then closed (D226); G7 and G9 closed as placed (D224) |
-| Phases 19, 20, 20.5, 20.18; F | Forward references renumbered (D224) |
+| Phases 20, 21, 22, 23; F | Forward references renumbered (D224) |
 | `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | D224, D225, D226; status row; folder index |
 
 **Outstanding**, to apply when the code lands:
 
 | Document | Amendment | When |
 | --- | --- | --- |
-| F §4.5 | The schema of §5–§10 | 20.19A–C |
-| Phase 6 §6 | `deriveStats` gains the `perks` bag; `attribute` with `permanent` counts base, allocated, proficiency and perk contributions | 20.19A |
-| Phase 9 | `level-up` pays `character-level` sources; `character.exp-rate` modifier; the multiclass penalty multiplies character EXP after it | 20.19A, 20.19C |
-| Phase 10 §2, R | Passive abilities and talent trees are owned here; usable skills are `knownSkills ∪ perk skills` | 20.19A |
-| Phase 11 | The Perks tab and its Reset button, the creation step, unassigned track levels and the multiclass penalty on the Character screen | 20.19A, 20.19C |
-| Phase 12 | The vocabulary of §11 | 20.19A |
-| Phases 8, 13, 18 | `shop.*` and `standing.*` modifiers | 20.19A |
-| Phase 15 | `travel.cost` modifier | 20.19A |
-| Phase 17 §7.1, §7.2 | Proficiency bonuses from perks count toward the level used for stats and conditions; `set-proficiency-level`; milestones stay one-shot (Q4) | 20.19A |
-| Phase 20.5 | Companions' perk points, tabs, `autoBuild` and `autoTracks` (Q1) | 20.19A, 20.19C |
-| Phase 20.18 §3 | Its perk seam becomes the `crime.*` modifiers, not stats | 20.19A |
+| F §4.5 | The schema of §5–§10 | 24A–C |
+| Phase 6 §6 | `deriveStats` gains the `perks` bag; `attribute` with `permanent` counts base, allocated, proficiency and perk contributions | 24A |
+| Phase 9 | `level-up` pays `character-level` sources; `character.exp-rate` modifier; the multiclass penalty multiplies character EXP after it | 24A, 24C |
+| Phase 10 §2, R | Passive abilities and talent trees are owned here; usable skills are `knownSkills ∪ perk skills` | 24A |
+| Phase 11 | The Perks tab and its Reset button, the creation step, unassigned track levels and the multiclass penalty on the Character screen | 24A, 24C |
+| Phase 12 | The vocabulary of §11 | 24A |
+| Phases 8, 14, 19 | `shop.*` and `standing.*` modifiers | 24A |
+| Phase 17 | `travel.cost` modifier | 24A |
+| Phase 18 §7.1, §7.2 | Proficiency bonuses from perks count toward the level used for stats and conditions; `set-proficiency-level`; milestones stay one-shot (Q4) | 24A |
+| Phase 22 | Companions' perk points, tabs, `autoBuild` and `autoTracks` (Q1) | 24A, 24C |
+| Phase 23 §3 | Its perk seam becomes the `crime.*` modifiers, not stats | 24A |
 
 ## 21. Questions answered
 
@@ -777,5 +779,5 @@ E answered all five on 7 Dec 2026 (D226): "go with your lean", with one note on 
 | Q1 | Who spends companions' perk points? | **The player,** in the companion's Perks tab. `companionPerks: 'auto'` hands it to the authored `autoBuild` and `autoTracks` lists (§10.4, §10.5). |
 | Q2 | Do requirements gate gaining only, or must they keep holding? | **Gaining only;** respec re-checks (§5.4). |
 | Q3 | Neverwinter Nights' multiclass experience penalty? | **A toggle, off by default.** E: "If it's cheap, make it a toggle with default No." It is cheap: one cached multiplier per character (§9.3). |
-| Q4 | Keep Phase 17's milestones beside automatic perks? | **Yes.** The editor suggests an automatic perk when a milestone only adds stats. |
+| Q4 | Keep Phase 18's milestones beside automatic perks? | **Yes.** The editor suggests an automatic perk when a milestone only adds stats. |
 | Q5 | A free respec button? | **Not by default;** `freeRespec` adds it (§10.5). |

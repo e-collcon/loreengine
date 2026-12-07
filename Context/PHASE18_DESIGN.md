@@ -1,31 +1,30 @@
-# Phase 18 — Faction Relations, Standing & Friendly Fire · Technical Design (v2)
+# Phase 18 — Proficiencies: Skills That Grow by Use (TEA) · Technical Design (v2)
 
-**Status:** v2 — design (no code yet). Every open question answered (D213). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the designs of Phases 6–17. Uses Roadmap v0 numbering, like every LoreEngine phase document.
+*Numbered by D231 (G1), in build order. In Roadmap v0 numbering, and in decision-log entries before D231, this was Phase 17.*
+
+**Status:** v2 — design (no code yet). Every open question answered (D211). Written on 6 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**) and the designs of Phases 6–17. Phase numbers follow the build order (D231); `ROADMAP_v0.md` calls this phase "TEA (Tie EXP to Action)" and numbers it 17.
 
 **Depends on:**
-- **F:** factions and the relation grid (§4.5, §7.7), `friendlyFire` (§4.5), attack contact (§7.8), sight (§7.6), variables and `variable-changed` (§5.7), the seeded RNG.
-- **Phase 7:** weapons, `AttackDef` use, the hit-application step.
-- **Phase 8:** items, currencies, `ShopDef`.
-- **Phase 9:** the `progression` component's `level`.
-- **Phase 10:** `affects`.
-- **Phase 12:** the `favor_<factionId>` variables and the Variables editor.
-- **Phase 13:** `provoke`, `pacify`, the hostile dialogue tree, shops.
-- **Phase 16:** `combat-ended`, the corpse rule.
+- **F:** §5.4 tick order, §5.5 events, §5.6 the one evaluator and executor, §5.10 the save boundary, dodge and i-frames (§7.9), attack contact.
+- **Phase 6:** contributions and `deriveStats` (§6), sprint and block (R.4).
+- **Phase 7:** `EquipmentDef.tags`, `kind`, `bonuses.physDef`; the loadout; `deal-damage` and `resolveDamage` (R.3).
+- **Phase 9:** the `progression` component, the character EXP curve, `level-up`, EXP once per entity (R.4, R.5, D209).
+- **Phase 10:** skills, their `school`, and their effects.
+- **Phase 11:** the persistent player entity in the save; the Character screen; character creation's allocation step.
+- **Phase 13:** `in-combat`, used by the real-use rule (§5.2).
 
-All of them are built before this phase.
+All of them are built before this phase: Phases 6–17, in build order (D209, D231).
 
-**Blocks:**
-- Phase 20 (NPC schedules and crowds): guards and townsfolk react through relations and standing.
-- Phase 20.5 (companions): the party shares the player's faction, so relations and friendly fire apply to it.
+**Blocks:** Phase 24 (Perk Trees, §2), which spends proficiency levels.
 
-**Stage:** Stage 1 · **Effort:** Extra High · **Chunks:** two. 18A Relations and friendly fire; 18B Standing.
+**Stage:** Stage 1 · **Effort:** High · **Chunks:** two. 18A Runtime; 18B Authoring and presentation.
 
 ### Revision history
 
 | | Change | Why |
 | --- | --- | --- |
-| v2 | Q1–Q5 answered. `provoke` writes a grudge, so the resolver's grudge and grid layers, mutual hostility and the acquisition change are built with Phase 13, their first consumer (§15). On a faction with standing, `propagateToFaction` drops standing into Hostile (§6). Crime and bounty is a separate phase in the new LoreEngine `ROADMAP.md`. No player difficulty option or faction-level override for friendly fire. | E's answers, 6 Dec 2026 (§0.1) |
-| v1 | First design. A runtime relation grid with per-entity grudges; hostility mutual for fighting, alliance one-way. Friendly fire: a universal toggle plus per-source overrides on weapons, attacks and items; spells follow their own targeting. Standing on a 0–100 scale stored in Phase 12's favor variables, with authored bands that drive hostility, shop prices and yield and bribe odds. Standing moves on witnessed harm and rival spillover. | E's answers, 6 Dec 2026 (§0.1) |
+| v1 | First design. Authored proficiencies trained by six measured acts plus a script action. Real use only; armor trains split by share. Levels give stat bonuses and fire unlock actions. Kills and proficiency growth both feed the character level. Perk trees are a separate phase. | E's answers, 6 Dec 2026 (§0.1). |
+| v2 | Q1–Q4 answered. Players can spend points on starting proficiencies at character creation (§7.3). A weapon proficiency's damage bonus lands only on that weapon's hits (§7.1). Milestones at or below starting levels now run once when a new game begins, so bought levels unlock what they should (§7.2). No decay; no engine limits on trainers and books. | E's answers, 6 Dec 2026 (§0.1). |
 
 ---
 
@@ -35,514 +34,568 @@ All of them are built before this phase.
 
 | Question | E's decision | What it means here |
 | --- | --- | --- |
-| Friendly fire | **A universal toggle, plus case-by-case toggles on weapons, spells, items and so on** (E's brief). | `ProjectSettings.friendlyFire` stays the universal toggle. Weapons, creature attacks and damaging items carry an optional `friendlyFire: 'on' \| 'off'` that overrides it (§5). |
-| Does friendly fire make a spell aimed at enemies hurt allies in its blast? | **No; spells follow their targeting.** | A spell's or ability's toggle is its existing `affects` (Phase 10): `'all'` hurts allies, `'enemies'` never does. Spells get no second field, and the universal toggle does not apply to them (§5.2). |
-| What standing drives | **Hostility by band, shop prices, yield and bribe odds.** | §7.3, §8, §9. |
-| What moves standing automatically | **Harming members, and rival spillover.** No decay. | §7.4, §7.5 |
-| When harm counts | **Only if witnessed.** | The victim surviving it, or a member who can see it (§7.4). |
+| How skill growth relates to the character level | **Both feed the level.** | Kill EXP (Phase 9) and proficiency level-ups both add character EXP. Each game sets the mix with two numbers (§6.3). Setting either to 0 gives Skyrim's model or separate tracks. |
+| What a higher level does | **Stat bonuses, unlocks and perk trees. Perk trees go to a separate phase.** | Each level adds authored stat bonuses, and reaching a level can fire actions (§7). Perk trees are a later phase; nothing here reserves fields for them. |
+| Armor training with mixed armor | **Split by share.** | Each armor type trains in proportion to its share of the worn armor (§5.4). |
+| Grinding | **Real use only.** | Only real practice trains: hits that land on hostiles, hits actually blocked or evaded, spells that do something real. No rate cap (§5.2). |
 
 Follow-up answers, 6 Dec 2026 (v1's open questions):
 
 | Question | E's decision | What it means here |
 | --- | --- | --- |
-| Q1 `provoke` as a grudge | **Yes.** | Phase 13's `provoke` writes a grudge; `provokedFaction` is gone. Phase 13 is built first, so it builds the grudge layer, mutual hostility and the acquisition change (§15). |
-| Q2 Friendly fire as a player difficulty option | **No.** | Not built. |
-| Q3 Faction-level friendly fire | **No; universal and per source only.** | Not built. |
-| Q4 Crime and bounty | **A separate phase, on top of the current ones, in the roadmap.** | Added to the new LoreEngine `ROADMAP.md` after Phase 20.5. |
-| Q5 `propagateToFaction` on a standing faction | **Yes, drop standing into Hostile.** | §6 |
+| Q1 Choose starting proficiencies at character creation | **Yes, if cheap.** | Cheap: Phase 11's creation already has a point-allocation step for attributes, and proficiencies reuse it (§7.3). |
+| Q2 Decay from disuse | **No.** | Not built. |
+| Q3 Engine limits on trainers and books | **No; author them with variables.** | Not built. |
+| Q4 Per-weapon bonuses when dual-wielding | **Yes, if cheap.** | Cheap for damage: a weapon-gated `physDamage` bonus is added to that weapon's own hit, the way Phase 7 already adds each weapon's `baseDamage`. Other weapon-gated bonuses stay entity-wide while the weapon is wielded (§7.1). |
 
 ### 0.2 Is this the right phase?
 
-Yes. Roadmap v0's Phase 18 is "Faction Relations, Standing & Friendly Fire", with chunks 18A (relations and fire) and 18B (standing). This design keeps that split. Phase 13 §6.5 deferred standing here, and gap G2 (hostiles do not acquire whoever hits them) was proposed here.
+Yes. Roadmap v0's Phase 17 is TEA, after Phase 10 (spell schools) and Phase 11 (a Character screen). Roadmap v0 listed three things this phase "must build". None of them needs building any more:
+
+| Roadmap v0 said this phase must build | Now |
+| --- | --- |
+| A dodge mechanic | **Exists.** F Phase 4 ships dodge with i-frames. |
+| Weapon-type and armor-type taxonomies | **Not needed as engine code.** Phase 7's `EquipmentDef.tags` are authored; a game tags its swords `sword` and its plate `heavy`. An engine taxonomy would be one game's list hard-coded. |
+| The jump input | **Decided away.** F Q7: no jump input, only scripted jumps. Speed trains from sprinting alone. |
 
 ### 0.3 Findings from source
 
 | # | Verified | Where | Consequence |
 | --- | --- | --- | --- |
-| 1 | `FactionTable` builds the relation grid once at session start from `FactionDef.relations` and is never written again. Relations are one-way ("a's stance toward b"); missing is neutral; a faction is its own ally; no faction is neutral to everyone. | `runtime/src/factions.ts`; F §7.7 | Relations cannot change in play today. This phase adds a mutable runtime copy and saves its changes (§4.3). |
-| 2 | Four places read relations: acquisition (`brains.ts` 172), attack contact (`combat.ts` 348), click orders (`orders.ts` 59), and the `relation` condition (`conditions.ts` 132). | runtime | One resolver replaces the three entity-level reads (§4.2). The condition reads the runtime grid. |
-| 3 | A click on an entity is an attack only when the **clicker** regards it as hostile. | `orders.ts` 59 | A faction that turns hostile toward the player one-way, or an NPC with a grudge, could attack the player while a click on it opened dialogue. Hostility must be mutual for fighting (§3.2). |
-| 4 | Acquisition drops a target only when it dies, becomes untargetable, or goes unseen for `forgetMs`. | `brains.ts` 141–151 | A pacified or befriended enemy would keep attacking. It must also drop a target that is no longer hostile (§4.4). |
-| 5 | Attack contact skips allies unless `friendlyFire` is on; it is a single project setting. | `combat.ts` 348; F §4.5 ("Phase 18 adds per-source overrides") | The per-source chain goes here and in the shared hit step (§5). |
-| 6 | Phase 10's `affects` ('enemies', 'allies', 'all', 'self') already decides who a skill can touch. | `PHASE10_DESIGN.md` §5.3 | E's answer: spells follow it. It resolves through this phase's relations. |
-| 7 | Phase 8 items have a `damage` effect that goes through Phase 7's `deal-damage` (the thrown flask). | `PHASE8_DESIGN.md` R.4, §4.3 | A damaging item is a friendly-fire source. |
-| 8 | Phase 12 auto-creates a save-scoped number variable `favor_<factionId>` per faction. Variables have no bounds. | `PHASE12_DESIGN.md` §6.6, R.2; F `VariableDef` | Standing **is** that variable; one store, no copy. Optional `min` and `max` on variables keep it in 0–100 whichever action writes it (§7.1). |
-| 9 | Phase 13's `provoke` swapped an NPC's `faction` to `provokedFaction` (default the seed `hostile` faction), saved as a component patch. `propagateToFaction` switched every member. `pacify` reversed it. | `PHASE13_DESIGN.md` R.3, §6.1–§6.3 | **Changed by Q1 (D213):** `provoke` now writes a grudge, and Phase 13 builds it. |
-| 10 | Phase 13's hostile tree offers yield and bribe as authored choices; §6.2c planned "a `yield` action that consults standing and the level gap" once standing exists. | `PHASE13_DESIGN.md` §6.2c | `attempt-yield` and `bribe` (§9). |
-| 11 | `ShopDef` names its `merchantId`; buy prices are authored per stock row; sales pay `sellRateMultiplier` × value, and that margin is what keeps Phase 8's no-arbitrage rule. | `PHASE8_DESIGN.md` §5.3; `PHASE13_DESIGN.md` §5.3 | Standing scales buy prices only, never below any sell rate (§8). |
-| 12 | Enemies have no level; only the player's `progression` has one. | `PHASE9_DESIGN.md` §5.2, §7.1 | The level gap in the yield curve reads a fixed `progression.level` on NPCs that have one, and 1 otherwise (§9). |
-| 13 | F's editor already has the N × N faction grid. | F §8.6 | Standing settings join each faction's form (§12). |
+| 1 | Phase 10 already uses "skill" for active abilities: `ActiveSkillDef`, the `skills` component, the Skill Database, `skill-cast`, `learn-skill`. | `PHASE10_DESIGN.md` §5.1, R.5 | A second meaning of "skill" would be one name for two things. This phase's identifiers say **proficiency**; a game's players can still see "Skills" (§3.2). |
+| 2 | Phase 9 named E's six TEA triggers and reserved `ProgressionRules.mode: 'general' \| 'tea'` "so this needs no migration". | `PHASE9_DESIGN.md` §7.1, §7.2 | The mode toggle is replaced by two numbers (§6.3). Phase 9 must not ship `mode`, since nothing would read it before this phase (§18). |
+| 3 | Gear and buffs reach stats only as contributions, merged in two passes by `deriveStats(base, { equipment, buffs })`. The stat cache is invalidated by attribute, loadout and equipment-database changes. | `PHASE6_DESIGN.md` §6, R.7; `PHASE7_DESIGN.md` 392 | Proficiency bonuses are a third contribution bag. A level-up invalidates the cache like a loadout change does (§7.1). |
+| 4 | `resolveDamage` is pure and returns `final`, `immune`, `blocked`, `type`. Phase 7's `deal-damage` applies it and raises `entity-damaged`. Phase 10 calls `resolveDamage` "from a completely different code path". | `PHASE7_DESIGN.md` R.3, §5 | Two paths apply hits. Training must see both, so both must apply through one step (§5.3, amendment in §18). |
+| 5 | A weapon hit is built inside `deal-damage { hits: 'weapon' }` from the attacker's loadout, one instance per wielded weapon. The executor context carries only `subject` and `other`. | `PHASE7_DESIGN.md` R.3, R.5; `runtime/src/match.ts` 10–15 | The weapon behind each instance is known where the hit is built, so no new context field is needed. |
+| 6 | Attack contact skips a victim carrying the invulnerable flag. Dodge i-frames are an engine-owned effect (`FX_IFRAMES`); a scripted jump uses a different engine effect. | `runtime/src/combat.ts` 203–205, 356–357; F §7.9c | The one place an evasion can be seen. Only dodge i-frames count, so a scripted jump does not train evasion (§5.3). |
+| 7 | Phase 10's `school` is a creator-defined string, marked "RESERVED" for TEA, with no reader before this phase. | `PHASE10_DESIGN.md` §5.1 | An authored field with no reader fails the reader manifest (`schema/src/readers.ts`). Phase 10 must give it a reader (§18). |
+| 8 | Phase 10 effects: `damage`, `restore`, `restore-percent`, `apply-status`, `cure-status`, `buff`, `learn-skill`, `pacify`, `script`. | `PHASE10_DESIGN.md` §5.2 | The real-use rule for a cast is defined per effect (§5.2). |
+| 9 | Level, EXP and unspent points are the `progression` component on the player's persistent entity. EXP is awarded once per entity (D209). | `PHASE9_DESIGN.md` R.4, R.5; `PHASE11_DESIGN.md` 52 | Proficiency state rides in the same persistent entity. Character EXP from proficiencies goes through Phase 9's one award function. |
+| 10 | Conditions compare with F's `Comparator`. | F §4.5 | `proficiency-level` uses it. |
+| 11 | Phase 13's `in-combat` exists before this phase. | `PHASE13_DESIGN.md` §5, D209 | Support magic trains only in combat (§5.2). |
 
 ---
 
 ## 1. Goal
 
-At the end of this phase, who fights whom can change during play: an author can make two factions go to war, and a villager struck by accident turns on whoever hit them. Friendly fire is one universal toggle, overridden per weapon, creature attack and damaging item. Spells follow their own targeting. The player has a standing of 0–100 with each faction that opts in. Its named bands decide whether that faction is hostile, what its merchants charge, and how readily its fighters accept a surrender or a bribe. Standing rises and falls with authored deeds, with witnessed attacks and killings of its members, and with help given to its enemies.
+At the end of this phase a game can define its own skills, called proficiencies in the engine. One-Handed, Heavy Armor, Evasion, Athletics, Destruction and Fire Resistance are examples. Each grows only from real use of what it names: landing sword hits on hostiles, taking hits in heavy armor, evading attacks, sprinting, casting fire that hurts something, surviving fire spells. Each level gives authored stat bonuses and can unlock things: a spell, an item, a dialogue line. Proficiency growth and kills both raise the character level, in proportions each game sets.
 
 ## 2. Non-goals
 
 | Deferred | Owner |
 | --- | --- |
-| Standing decay over time | Not built (E, 6 Dec). |
-| A crime and bounty system (fines, jail, guards arresting) | **Phase 20.18 (Crime & Bounty)**, a separate phase after Phase 20.5 in the LoreEngine `ROADMAP.md` (D213, D218). It builds on this phase's witnesses and standing. |
-| Standing between NPC factions, or between the player's companions and factions | Not built. Standing is the player's; faction-to-faction stance is the relation grid. Companions are Phase 20.5. |
-| A faction-level friendly-fire override (Roadmap v0's fourth level) | Not built (D213): universal and per source only. |
-| Friendly fire as a player difficulty option | Not built (D213): the universal toggle is the game's setting. |
-| Multi-faction membership | Not built; Phase 13 §6.4's "one faction, many tags" stands. |
-| Witnesses who report later, or witness memory that killing them erases | Not built. Witnessing is decided at the moment of the act (§7.4). |
-| Stealth and detection beyond line of sight (light, sound, disguise) | Not planned in LoreEngine today. |
+| **Perk trees** (Skyrim-style perks bought with points at proficiency thresholds) | **Phase 24 (Perk Trees), a separate phase before Phase 26** (E, 6 Dec), unplaced until the LoreEngine `ROADMAP.md` places it. No perk points or perk fields are reserved here; milestones (§7.2) are the seam it will build on. |
+| An engine skill list (Skyrim's eighteen) | Never. Proficiencies are content. Emberfall's set is a test fixture (§14). |
+| Weapon and armor taxonomies in the engine | Never. `EquipmentDef.tags` carry them (§0.2). |
+| Jump training | Never; there is no jump input (F Q7). |
+| A rate cap or diminishing returns on training | Not built (E: real use only). |
+| Proficiency decay through disuse | Not built (D211). |
+| Limits on trainers and skill books (such as five paid trainings per level) | Not built (D211). Authored with variables and conditions. |
+| Per-weapon bonuses other than damage (attack speed or stamina for one weapon's swings) | Not built. Only `physDamage` is added per hit; the rest stays entity-wide (§7.1). |
+| Majors and minors (Morrowind's faster-training chosen proficiencies) | Not built. Creation buys starting levels only (§7.3). |
+| NPCs gaining proficiency | Never. Only the player earns EXP. NPCs may have **fixed** authored levels, which give them the same bonuses (§4.1). |
 
 ## 3. The central design decision
 
-### 3.1 Three layers, one resolver
+### 3.1 The engine measures acts; games author skills
 
-Who regards whom how is decided in exactly one function, `relations.stance(i, j)`: entity *i*'s stance toward entity *j*. The first layer that has an answer wins:
+The engine measures a small, fixed set of **practice** acts, each at the one place it is decided: a hit applied, an attack evaded, a stride sprinted, a spell that did something. Everything a game calls a skill is authored data that subscribes to those acts through **training rules**.
 
-| Layer | What it holds | Written by |
+| Practice | Measured at | Who decides it already |
 | --- | --- | --- |
-| 1. **Grudge** | This entity is hostile to one faction, whatever its own faction thinks. | Phase 13's `provoke`, and being struck while not hostile (§4.4). `pacify` clears it. |
-| 2. **Standing band** | A standing-driven faction's stance toward the player's faction, from the player's band (§7.3). | 18B, on every standing change |
-| 3. **Relation grid** | Each faction's stance toward each other faction: authored, plus runtime changes. | `set-relation` (§4.3) |
-
-Each layer has one writer, and no system reads relations any other way.
+| `weapon-hit` | Phase 7's hit application | Phase 7 |
+| `armor-hit`, `block`, `skill-taken` | Phase 7's hit application, defender side | Phase 7 |
+| `evade` | F's attack contact, invulnerable branch | F |
+| `sprint` | F's movement step, with Phase 6's sprint state | F, Phase 6 |
+| `skill-use` | Phase 10's effect application | Phase 10 |
+| Anything else | The `train-proficiency` action, from triggers | The author |
 
 The alternatives lose:
-- **Re-swapping factions for every change** (Phase 13's original provocation model). A villager hit by a bandit would join the seed `hostile` faction and might then be welcomed by monsters or attacked by the guards. A grudge changes one stance and nothing else, which is why `provoke` now writes one too (D213).
-- **A separate standing store.** Standing would then live in two places, the favor variable that Phase 12 already ships and a new one. It lives only in the variable.
+- **Triggers alone** (when `attack-hit`, given a weapon condition, then give EXP). A trigger cannot see which weapon struck, the armor share, whether a hit was blocked, evaded or immune, or which cast a hit belongs to. Every game would rebuild the same plumbing, and a trigger evaluated on every hit costs more than a precompiled rule table.
+- **A fixed skill list.** It hard-codes one game's design into the engine, which F Q15 ruled out for attributes.
 
-### 3.2 Hostility is mutual for fighting; alliance is one-way
+### 3.2 One word, one meaning: "proficiency"
 
-The grid stays asymmetric, as F and Warcraft III have it. Fighting reads it like this:
-
-```
-hostile(i, j) = stance(i, j) is hostile  OR  stance(j, i) is hostile
-ally(i, j)    = stance(i, j) is ally
-```
-
-- **Acquisition, click-to-attack, and Phase 10's `affects: 'enemies'`** use `hostile`. Someone attacking you can always be fought back, and your allies help against them.
-- **Friendly fire and `affects: 'allies'`** use `ally`, as the attacker or caster sees it.
-
-Without this rule a faction that turned hostile one-way, or an NPC holding a grudge, could attack the player while a click on it opened dialogue (§0.3 #3). That is a change to F §7.7, recorded in §18.
+Phase 10 owns "skill": a learned, castable ability. This phase's growable competence is a **proficiency** in every identifier, document and editor label.
+- Players see whatever the game calls them. `ProgressionRules.proficiencyLabel` defaults to **"Skills"**.
+- That does not clash in play, because Phase 11 shows Phase 10's skills on the **Spells** screen (Phase 11 R.8).
+- In the editor, the two databases are **Skills** (Phase 10) and **Proficiencies** (this phase).
 
 ---
 
-## 4. Relations (18A)
+## 4. Data model
 
-### 4.1 Data
+All additions are minor, additive schema revisions (L3), behind the E-gated hot file (L4).
+
+### 4.1 Authored
 
 ```ts
-// No change to FactionDef.relations (F §4.5). Additions elsewhere:
+interface ProficiencyDef {                 // Project.proficiencies — at most 64
+  id: Id<'proficiency'>;
+  key: string;                             // 'one-handed'
+  name: string;                            // 'One-Handed'
+  description?: string;
+  icon?: AssetRef;
+  group?: string;                          // 'Combat', 'Magic'… groups the Character screen
+  max: number;                             // level cap, 1..1000; default 100
+  training: TrainingRule[];                // at most 8; may be empty (trained only by action)
+  perLevel?: GatedContribution;            // stat bonuses, multiplied by the level (§7.1)
+  milestones?: { level: number; actions: Action[] }[];   // at most 32 (§7.2)
+}
 
-interface EquipmentDef { friendlyFire?: 'on' | 'off' }   // Phase 7 — weapons; absent = the attack's or universal
-interface AttackDef    { friendlyFire?: 'on' | 'off' }   // F — creature and unarmed attacks
-interface ItemDef      { friendlyFire?: 'on' | 'off' }   // Phase 8 — items with a damage effect
+/** What this proficiency learns from. One variant per measured act (§5). */
+type TrainingRule =
+  | { practice: 'weapon-hit';  exp: number; weaponTag: string }   // 'unarmed' when no weapon
+  | { practice: 'armor-hit';   exp: number; armorTag: string }    // 'unarmored' when no armor; split by share
+  | { practice: 'block';       exp: number }
+  | { practice: 'evade';       exp: number }
+  | { practice: 'sprint';      exp: number; perHexes: number }    // exp per perHexes sprinted
+  | { practice: 'skill-use';   exp: number; school: string }      // once per cast
+  | { practice: 'skill-taken'; exp: number; school?: string; damageType?: DamageType };
 
-// Actions
-| { type: 'set-relation'; a: Id<'faction'>; b: Id<'faction'>; is: 'hostile' | 'neutral' | 'ally'; mutual: boolean }
+/** Phase 6's StatContribution, optionally gated by what is equipped. */
+interface GatedContribution {
+  contribution: StatContribution;          // Phase 6 §6: attributeBonuses, bonuses, resistBonuses
+  whenWeaponTag?: string;                  // only while a wielded weapon carries it ('unarmed' allowed);
+                                           // its bonuses.physDamage goes to that weapon's hits only (§7.1)
+  whenArmorTag?: string;                   // scaled by that tag's share of worn armor (§5.4)
+}
 
-// Event
-| { type: 'relation-changed'; a?: Id<'faction'>; b?: Id<'faction'> }
-```
-
-### 4.2 The resolver
-
-`Relations` in `runtime` (`relations.ts`) owns the runtime grid and the grudges. `stance(i, j)`, `hostile(i, j)` and `ally(i, j)` are O(1): one grudge compare, then one grid read.
-
-The resolver replaces `factions.between` at acquisition, contact and click orders. F's `relation` condition (faction to faction) reads the runtime grid, so it sees `set-relation` and standing.
-
-**Who builds what (D213).** Phase 13 builds the resolver with its grudge and grid layers, the three call-site changes, mutual hostility and the acquisition change, because `provoke` needs them first. This phase adds writes to the grid (§4.3), struck-neutral grudges and retaliation (§4.4), and the standing layer (§7).
-
-### 4.3 Relations that change in play
-
-- **`set-relation`** writes one cell, or both when `mutual`. It raises `relation-changed` when a cell actually changes.
-- **Cells owned by standing are refused.** A standing-driven faction's stance toward the player's faction belongs to standing (§7.3). `set-relation` on that cell is refused with a diagnostic, and the validator rejects it in map triggers: one owner per cell.
-- **The save** keeps a list of cells that differ from the authored grid, at most one per pair, and replays it on load.
-- **The diagonal is always ally.** `set-relation` on a faction with itself is refused.
-
-### 4.4 Being struck
-
-These rules sit in the shared hit-application step (Phase 17 C3), so weapons, creature attacks, items and spells all obey them. They apply when a hit lands on a living, standing victim with health.
-
-1. **Grudge.** If the victim is not hostile toward the attacker and does not regard it as an ally, it gains a grudge against the attacker's faction. That is a neutral being hit, including by friendly fire from a neutral. One grudge per entity; a new one replaces the old. An attacker with no faction gives no grudge.
-2. **Retaliation (closes gap G2).** If the victim has `acquisition`, has no target, and is now hostile to the attacker, it targets the attacker at once, without waiting for sight.
-
-**Pacify** (Phase 13) also clears the grudge.
-
-**Acquisition change.** A target is also dropped as soon as it is no longer `hostile` to the acquirer, checked on the same staggered scan. A pacified, yielded or bribed enemy stops fighting within a tenth of a second.
-
-### 4.5 Save
-
-| What | Where |
-| --- | --- |
-| Runtime grid changes | `relations: { a; b; is }[]` on the save, only cells that differ from the authored grid |
-| Grudges | `grudge?: Id<'faction'>` in the entity's saved state: full state on the current map, a `changed` patch for placements elsewhere |
-
-Standing-driven cells are not saved; they are recomputed from standing on load.
-
----
-
-## 5. Friendly fire (18A)
-
-### 5.1 The chain
-
-When a hit from the attacker would land on a victim the attacker regards as an ally (`ally(attacker, victim)`, the attacker's own view):
-
-```
-weapon hit:      weapon.friendlyFire ?? attack.friendlyFire ?? project.friendlyFire
-creature attack: attack.friendlyFire ?? project.friendlyFire
-item damage:     item.friendlyFire ?? project.friendlyFire
-'on'  → the hit lands as on anyone else
-'off' → no hit: no damage, no knockback, no hitstop, no onHit
-```
-
-The most specific source wins, in both directions: a game with friendly fire off can author one cleaving axe that hits allies, and a game with it on can author a healer's staff that never does.
-
-**Dual-wield.** Contact decides once per swing whether a victim is hit at all, using the main-hand weapon (Phase 7 R.5's one activation). The off-hand instance follows that decision.
-
-### 5.2 Spells and abilities follow their targeting (E)
-
-A Phase 10 skill has no friendly-fire field, and the universal toggle does not apply to it. Its `affects` is its toggle:
-- `'enemies'` never touches allies.
-- `'all'` touches everyone in its shape, allies included.
-- `'allies'` and `'self'` never deal damage to anyone else.
-
-Projectiles pass through entities their skill does not affect. A friendly-fire field on skills would be a second field for what `affects` already says.
-
-### 5.3 What friendly fire is not
-
-- **Healing and buffs** are not friendly fire; they follow `affects` (Roadmap v0's rule).
-- **Self-damage** is Phase 10's `includeCaster`.
-- **Damage over time** from a status hits the entity carrying it, which its source already chose.
-- **Terrain damage** has no attacker.
-- **Neutrals** are always hittable. Hitting one gives it a grudge (§4.4).
-
----
-
-## 6. Interactions settled in 18A
-
-| Interaction | Rule |
-| --- | --- |
-| Phase 13 `provoke` | Writes a grudge against the provoker's faction (D213). Built with Phase 13. |
-| Phase 13 `pacify` | Clears the grudge; a timed pacify restores it when it ends. Acquisition then drops the player (§4.4). |
-| Phase 13 `propagateToFaction` | Without standing: every current member gets the grudge (Phase 13). **With standing (18B, D213):** the player's standing with the faction drops to the top of the Hostile band, or stays lower if it already is, and the band makes the whole faction a fight. Pacifying that NPC lifts standing to the next band's minimum, the same rule as an accepted yield or bribe (§9). One mechanism for group hostility. |
-| Phase 16 incapacitation | An incapacitated entity is never struck (corpse rule), so it gains no grudge. Recovering keeps any grudge it had. |
-| Phase 16 combat state | Retaliation and mutual hostility start combat through the same targets the tracker reads. |
-| Phase 17 practice | "Hostile counterpart" means `hostile` (§3.2), so fighting an NPC with a grudge trains proficiencies. |
-
----
-
-## 7. Standing (18B)
-
-### 7.1 Where it lives
-
-- **Storage.** Standing with faction F is Phase 12's save-scoped variable `favor_<F>`, which already exists. Every write goes through the variable store, whether it comes from `set-variable`, `change-standing`, harm or spillover.
-- **Bounds.** `VariableDef` gains optional `min` and `max`, which the store clamps on every write. They are general, but standing is the first user. When a faction enables standing, its favor variable gets `min: 0, max: 100`.
-- **Starting value.** It is the variable's `initial`, which the editor sets to 50 when standing is enabled and the author can change.
-- **Scale.** 0–100 is fixed (E's scale). The bands are authored.
-
-### 7.2 Data
-
-```ts
-interface FactionDef {
-  // ...F §4.5
-  standing?: {                         // opt-in; absent = this faction has no standing
-    drivesRelation: boolean;           // the band sets this faction's stance toward the player's faction
-    harm: { attack: number; kill: number };   // standing lost when witnessed; ≥ 0
-    rivalSpill: number;                // 0..1: share of each gain lost with every faction hostile to this one
+interface ComponentData {
+  // ...F §4.5 and later phases
+  proficiencies?: {                        // NEW. Starting levels for the player; fixed levels for NPCs
+    levels: Record<Id<'proficiency'>, number>;   // a missing id means level 0
   };
 }
 
-interface StandingRules {              // Project.standingRules — NEW
-  bands: StandingBand[];               // 2..8, ascending by min; the first min is 0
-  yield: {
-    levelStep: number;                 // chance per level of gap; default 0.05
-    levelCap: number;                  // the gap term's limit either way; default 0.3
-    bribeBase: number;                 // price at chance 0 for a level-1 NPC; default 100
-    bribeCurrencyId: Id<'currency'>;
+interface ProgressionRules {               // Phase 9 §7.1; `mode` is removed (§18)
+  // ...expCurveBase, expCurveGrowth, attributePointsPerLevel
+  levelExp: {                              // NEW. What feeds the character level (§6.3)
+    fromKills: number;                     // × Phase 9's expReward; default 1, 0 turns kill EXP off
+    fromProficiency: number;               // × the level reached, per proficiency level-up; default 1
   };
+  proficiencyCurve: { base: number; growth: number };   // NEW. EXP from level L to L+1 (§6.1)
+  proficiencyLabel: string;                // NEW. What players call them; default 'Skills'
 }
 
-interface StandingBand {
-  name: string;                        // 'Hostile', 'Unfriendly', 'Neutral', 'Friendly', 'Allied'
-  min: number;                         // inclusive lower bound
-  relation: 'hostile' | 'neutral' | 'ally';   // used when drivesRelation
-  priceFactor: number;                 // × buy prices at its merchants (§8)
-  yieldBase: number;                   // 0..1, the curve's base (§9)
+interface CharacterCreationRules {         // Phase 11 §8
+  // ...allowNameEntry, defaultNames, allowAttributeAllocation, startingPoints
+  allowProficiencyAllocation: boolean;     // NEW. Default false (§7.3)
+  proficiencyPoints: number;               // NEW. Levels to spend; default 0
+  proficiencyPointCap: number;             // NEW. Most levels bought in one proficiency; default 10
 }
 ```
 
-**Default bands:**
+`Id<'proficiency'>` is a new id brand. Placement overrides can set `proficiencies` per placement, as for every component.
 
-| Band | Min | Relation | Price factor | Yield base |
-| --- | --- | --- | --- | --- |
-| Hostile | 0 | hostile | 1.5 | 0.05 |
-| Unfriendly | 20 | neutral | 1.2 | 0.25 |
-| Neutral | 40 | neutral | 1.0 | 0.5 |
-| Friendly | 60 | neutral | 0.9 | 0.75 |
-| Allied | 80 | ally | 0.8 | 0.95 |
-
-A faction that is hostile by authoring (bandits) simply starts with an `initial` in the Hostile band.
-
-**Vocabulary:**
+### 4.2 Played (save)
 
 ```ts
-// Actions
-| { type: 'change-standing'; factionId: Id<'faction'>; amount: number }   // a deed: gains spill to rivals
-// Conditions
-| { type: 'standing-band'; factionId: Id<'faction'>; comparator: Comparator; band: string }  // by band order
-// Events
-| { type: 'standing-band-changed'; factionId?: Id<'faction'> }   // the new band's index is the event's number
+// The player's persistent entity (Phase 11), beside Phase 9's `progression`:
+proficiencyState: {
+  levels: Record<Id<'proficiency'>, number>;
+  exp: Record<Id<'proficiency'>, number>;            // progress toward the next level
+  sprintCarry: number;                                // hexes sprinted, not yet awarded
+}
 ```
 
-Raw numbers still work through Phase 12's `variable` condition and `set-variable`.
+**Rules on load:**
+- An id the project no longer has is dropped, with a diagnostic (F §5.10's content-changed rule).
+- A proficiency added since the save starts at the player's archetype level, or 0.
+- A saved level above a lowered `max` is clamped.
+- A save without the block loads with the archetype's starting levels. No version bump.
 
-### 7.3 Bands drive hostility
+### 4.3 Runtime state and owners
 
-- **Recompute on every write.** The variable store notifies `Standing` synchronously when a favor variable changes. It recomputes the band, and on a change raises `standing-band-changed` and a toast presentation event.
-- **The owned cell.** For a faction with `drivesRelation`, the band's `relation` becomes the faction's stance toward the player's faction, in the runtime grid. That cell is owned by standing (§4.3). Through mutual hostility (§3.2), a Hostile band makes the whole faction a fight, and a better band ends the fight; acquisition drops the player on its next scan.
-- **The player's faction** is the player entity's faction. A player with no faction makes standing drive nothing; the validator warns.
-- **On load** the owned cells are recomputed from the saved variables.
-
-### 7.4 Harm, only if witnessed (E)
-
-**What counts.** The player attacks a member of standing faction F (a hit lands), or kills one. "Member" means the victim's current faction.
-
-**Only harm against the peaceful counts.**
-- **An attack** is charged only if the victim was not hostile to the player when the hit landed.
-- **A kill** is charged if the victim was not hostile, or was hostile only through a grudge against the player's faction. That grudge means the player started it.
-
-So self-defense costs nothing, and hitting one guard ten times charges once, because the first hit gave it a grudge.
-
-**Witnessed means one of these:**
-- **The victim**, if it survives the act. Incapacitation counts as surviving.
-- **Another living, standing member of F** that has a `sight` component, is within its sight range of the player, and passes F's sight test (the same `canSee` acquisition uses) at that tick.
-
-Candidates are found with the spatial hash and tested nearest first, at most 16 per act, in ascending index on ties (L5).
-
-**Charge.** If witnessed, F's standing drops by `harm.attack` or `harm.kill`, through the store, so it is clamped and band-checked. Harm does not spill.
-
-### 7.5 Rival spillover (E)
-
-- **The trigger.** `change-standing` with a positive amount on faction F is a deed. Every faction R that has standing and that F regards as hostile in the runtime grid loses `amount × F.standing.rivalSpill`.
-- **One step only.** Spillover is a plain write: it never spills further, and losses never spill.
-- **Ordering.** Rivals are processed in faction order (L5).
-- **Raw writes don't spill.** `set-variable` on a favor variable is a raw write and does not spill; spillover belongs to deeds.
+| State | Owner (only writer) | Readers |
+| --- | --- | --- |
+| The player's levels, EXP and sprint carry | `Proficiencies` system (18A), session scope | Conditions, stat derivation, the Character screen, the save |
+| NPC levels | Authored data, never written at run time | Stat derivation |
+| The compiled rule table and tag masks | `Proficiencies`, built at session start from project data | Practice notes |
+| Character EXP and level | Phase 9's `progression`, unchanged. This phase calls its one award function. | Phase 9 |
 
 ---
 
-## 8. Shop prices (18B, E)
+## 5. Practice: what trains
 
-- **Which standing applies:** the merchant's faction, from `ShopDef.merchantId`'s entity. With no merchant, no faction, or no standing, the factor is 1.
-- **What it scales:** a shop's buy prices, what the player pays, are multiplied by the band's `priceFactor` and rounded to the shop's currency. **Sell payouts are not scaled.**
-- **No-arbitrage (Phase 8's rule).** The validator requires every band's `priceFactor` ≥ the largest `sellRateMultiplier` of any shop, so no standing makes buying cheaper than what any merchant pays back. With the defaults, 0.8 ≥ 0.5.
-- **Refusing to trade.** A Hostile merchant is a fight, not a shop. A merchant who refuses below some band uses Phase 13's `openConditions` with `standing-band`.
+### 5.1 Who trains
+
+Only the player. Every practice note checks first that the acting entity is the player and returns at once otherwise. NPCs never train.
+
+### 5.2 Real use, defined once
+
+E's rule: only real practice counts. Concretely:
+- **The other side must be hostile.** The counterpart must be an entity the player's faction regards as hostile (F §7.7), alive, and not incapacitated. Neutrals and allies teach nothing, so a game's practice dummy should be neutral.
+- **The act must do something.**
+  - An immune hit trains nothing on either side.
+  - A blocked hit trains Block.
+  - Armor trains only on damage that got through (`final > 0`).
+- **Support magic trains only in combat.** A `restore`, `buff`, `cure-status` or `apply-status` on yourself or an ally trains only while Phase 13's `in-combat` holds, and only if it changed something: health actually restored, a status actually applied or removed. That is what stops "cast a heal at full health in town for an hour".
+- **Hostile-targeted magic** (`damage`, `pacify`, `apply-status` on a hostile) trains anywhere, as long as it lands.
+
+There is no rate cap and no diminishing return.
+
+### 5.3 The six measured acts
+
+| Practice | Counts when | EXP | Where it is noted |
+| --- | --- | --- | --- |
+| `weapon-hit` | A weapon instance of the player's lands on a hostile and is not immune. Off-hand instances count separately (Phase 7 R.5). | `exp` to each proficiency whose `weaponTag` the weapon carries. A hit with no weapon carries the reserved tag `unarmed`. | Phase 7's hit application |
+| `armor-hit` | A hostile's hit lands on the player with `final > 0`. | `exp`, split by armor share (§5.4) | The same, defender side |
+| `block` | A hostile's hit lands on the player with `blocked: true`. | `exp` | The same |
+| `evade` | A hostile's active hitbox reaches the player while dodge i-frames (`FX_IFRAMES`) are active: the hit F's contact skips because of the invulnerable flag. At most once per attack activation. Other invulnerability, such as a scripted jump's, does not count. | `exp` | F's attack contact (`combat.ts`, the invulnerable branch) |
+| `sprint` | The player moves while sprinting. Distance is real displacement, so pushing against a wall earns nothing. | `exp` for each whole `perHexes` hexes; the remainder carries over | F's movement step |
+| `skill-use` | A cast of a Phase 10 skill with that `school` passes §5.2 on at least one target. Once per cast, however many targets it hits. | `exp` | Phase 10's effect application |
+| `skill-taken` | A hostile's skill damages the player (`final > 0`, not immune), matching the rule's `school` and/or `damageType`. A rule with neither matches any skill. | `exp` | Phase 7's hit application, with the skill as source |
+
+**Why the two hit paths matter:** Phase 7's `deal-damage` and Phase 10's damage effect both apply resolved hits (§0.3 #4). This phase requires them to apply through **one** step that knows the hit's source: a weapon instance, a skill, or something else such as poison or lava. That is F law L6 (one pipeline per concern). The practice note sits in that step (§18).
+
+**Damage over time** from a status effect has no weapon or skill as its source, so it trains nothing. A poison does not train Resist Poison tick by tick. A `skill-taken` rule trains on the hit that applied it, if that hit dealt damage.
+
+**Bookkeeping:**
+- **Evade once per activation:** a 16-entry ring of recently evaded activations (attacker, activation start tick).
+- **`skill-use` once per cast:** a 32-entry ring of trained cast ids.
+
+Both are fixed-size and allocate nothing.
+
+### 5.4 Armor: split by share
+
+When `armor-hit` counts, the rule's `exp` is shared out across the armor the player wears:
+
+```
+worn armor = equipped items with kind 'armor' (Phase 7's head, torso, hands, feet)
+weight(piece) = max(0, piece.bonuses.physDef ?? 0)
+                — if every worn piece weighs 0, each weighs 1
+share(tag) = Σ weight(pieces carrying tag) / Σ weight(all worn armor pieces)
+a rule with armorTag T gains exp × share(T)
+no armor worn → the reserved tag 'unarmored' has share 1
+```
+
+A heavy chest and light boots therefore train Heavy Armor more than Light Armor, in proportion to what each piece contributes. Mixing is neither punished nor a shortcut. Shields (`kind: 'shield'`) are not armor here; they train Block. The same `share(tag)` scales armor-gated bonuses (§7.1), so the rule that trains a type is the rule that rewards it.
+
+### 5.5 Training by script
+
+`train-proficiency { proficiencyId, exp?, levels? }` adds EXP or whole levels to the player. It covers everything the engine does not measure: lockpicking, speech, smithing, a trainer who takes gold, a skill book. Real use is the author's responsibility here; a book read twice should be authored with a variable or `once`.
 
 ---
 
-## 9. Yield and bribe odds (18B, E)
+## 6. Levels
 
-Phase 13 §6.2c's curve, now that standing exists. Both are actions for the hostile dialogue tree, so they sit beside the authored choices rather than replacing them.
+### 6.1 The curve
 
 ```
-chance(npc) = clamp( band(F).yieldBase
-                   + clamp(levelStep × (playerLevel − npcLevel), −levelCap, +levelCap), 0, 1 )
-bribePrice(npc) = round( bribeBase × (1 − chance(npc)) × npcLevel )
+expToNext(L) = round(curve.base × curve.growth ^ L)        // from level L to L + 1
 ```
 
-- **The inputs:** F is the NPC's faction. A faction without standing uses the Neutral band. `npcLevel` is the NPC's fixed `progression.level`, or 1 without one. A stronger player is a surrender worth accepting.
-- **`attempt-yield { onAccepted: Action[]; onRefused: Action[] }`** rolls `chance` once with the seeded RNG. Each NPC allows one attempt per fight; the flag resets on `combat-ended`.
-- **`bribe { onPaid: Action[]; onRefused: Action[] }`** takes `bribePrice` in `bribeCurrencyId` if the player can afford it, and refuses otherwise.
-- **Dialogue shows the price** through one text token, `{bribe-price}`, which Phase 13's runner substitutes for the NPC being spoken to (§18).
-- **On acceptance or payment:**
-  1. The NPC is pacified, so its grudge clears.
-  2. If its faction drives relations and is in the Hostile band, standing rises to the next band's minimum, because the fight is called off.
-  3. `onAccepted` or `onPaid` runs.
+`proficiencyCurve` is project-wide. Phase 9's character curve has the same shape, so authors tune one kind of curve. Individual proficiencies learn faster or slower through their rules' `exp`, not through a second curve.
+
+### 6.2 When levels resolve
+
+- **Notes** add EXP to the player's state at once, which costs one addition.
+- **Level-ups resolve once per tick** in a new tick slot, `progression`, right after Phase 13's `combat` slot. The tick reads: … 8 health · 8b combat and encounters · **8c progression** · 9 terrain contact · …
+- **Notes raised during event dispatch** (step 12, such as `train-proficiency` from a trigger) resolve in the next tick's slot.
+
+In the slot, for each proficiency with `exp ≥ expToNext(level)`, until it is below:
+1. Level up and subtract the cost.
+2. Run that level's milestones (§7.2).
+3. Raise `proficiency-leveled`, with the new level.
+4. Award character EXP (§6.3).
+5. Invalidate the stat cache.
+
+**At `max`** the EXP is discarded. Several levels in one tick resolve in order.
+
+### 6.3 What feeds the character level (E: both)
+
+- **Kills:** Phase 9 awards `expReward × levelExp.fromKills`, once per entity, on incapacitation or death (D209).
+- **Proficiencies:** each proficiency level reached awards `levelExp.fromProficiency × L` character EXP, where L is the new level. Higher proficiency levels are worth more, as in Skyrim.
+
+Both go through Phase 9's one award function, which owns the curve, `level-up` and attribute points. Setting `fromKills: 0` gives Skyrim's model; setting `fromProficiency: 0` gives separate tracks.
 
 ---
 
-## 10. Save
+## 7. What a level does
 
-| What | Where |
+### 7.1 Stat bonuses
+
+- **A third contribution bag.** `deriveStats` gains a third bag beside `equipment` and `buffs`: `proficiencies: StatContribution[]`. For each proficiency with `perLevel`, the bag holds its contribution × the entity's level, folded in by Phase 6's two-pass rule. An attribute bonus per level, such as Athletics giving Agility, raises everything that attribute derives.
+- **`whenWeaponTag`** applies only while a wielded weapon carries the tag. `unarmed` applies with no weapon. Its damage is per weapon (below).
+- **`whenArmorTag`** is multiplied by `share(tag)` from §5.4, so half-heavy armor gives half the Heavy Armor bonus.
+- **The player** reads levels from its state; **an NPC** reads them from its `proficiencies` component. Both use the same code (§2).
+- **The cache** is invalidated by a level-up as well as by Phase 7's existing triggers (loadout change, attribute change, database edit). A loadout change already re-evaluates the gates.
+
+**Per-weapon damage (E, Q4).** A weapon-gated contribution's `bonuses.physDamage` is **not** added to the entity's derived `physDamage`. `buildAttackHits()` adds it to the hit of each weapon that carries the tag, exactly as Phase 7 already adds each weapon's own `baseDamage` per hit.
+- A sword-and-axe dual-wielder's sword bonus lands on the sword's hits only, and the axe bonus on the axe's.
+- With one weapon, or two of the same type, the result is the same as an entity-wide bonus.
+- The weapon's extra `bonusDamage` hit does not get it, since that hit is the enchantment's, not the swing's.
+- **Everything else** in a weapon-gated contribution (attribute bonuses, other core stats, resistances) stays entity-wide while any wielded weapon carries the tag. Per-swing attack speed or stamina would need per-swing stats in Phase 7, which is not cheap (§2).
+
+### 7.2 Unlocks: milestones
+
+`milestones: { level, actions }[]` run in the progression slot when the player **reaches** that level. They run with the player as subject. Typical uses:
+- `learn-skill` (Phase 10): Firebolt at Destruction 15.
+- `give-item`, `set-variable`, or a `show-message` toast line.
+
+Rules:
+- **Starting levels unlock too, once.** When a new game begins, after creation and before save #1, every milestone at or below each starting level runs once, in level order. Starting levels include the preset archetype's and any bought at creation. This raises no `proficiency-leveled` and gives no character EXP, since nothing was earned in play. Loading a save never runs them. So a player who starts at Destruction 15 knows Firebolt, whether the author set that level or the player bought it.
+- **NPC levels never change,** so NPC milestones never fire.
+- **`proficiency-leveled`** is raised for every level, so global triggers and Phase 15 quests can react without a milestone.
+
+Phase 24 (Perk Trees) builds on this seam (§2).
+
+### 7.3 Choosing starting proficiencies (E, Q1)
+
+Phase 11's creation flow gains one optional step, built from the same allocation control as its attribute step:
+
+```
+gender  →  preset  →  name  →  [attributes]  →  [proficiencies]  →  begin
+```
+
+- **When it appears:** only when `allowProficiencyAllocation` is true.
+- **What it does:** the player spends `proficiencyPoints` levels across the proficiencies, at most `proficiencyPointCap` in any one. Bought levels add to the preset archetype's starting levels, capped at each proficiency's `max`.
+- **Layout:** grouped by `group`, with a live readout of what each level gives, read from `perLevel`, beside the attribute step's derived-stats readout.
+- **Begin** writes the result into `proficiencyState` as starting levels, then runs the starting milestones (§7.2).
+
+Nothing about bought levels is remembered apart from the levels themselves, so there is nothing new in the save.
+
+---
+
+## 8. Vocabulary added
+
+The owner of a feature adds its vocabulary (Phase 12 §R). F §8.6's generated forms make each authorable.
+
+| Kind | Added |
 | --- | --- |
-| Standing | Phase 12's favor variables, already saved |
-| Runtime grid changes | §4.5 |
-| Grudges | §4.5 |
-| Yield attempts this fight | A per-entity flag in full current-map entity state; cleared on `combat-ended` |
+| Event | `proficiency-leveled { who: EntityMatch; proficiencyId?: Id<'proficiency'> }`; the new level is the event's number. With no id it matches any. |
+| Condition | `proficiency-level { who: EntityMatch; proficiencyId; comparator: Comparator; value: number }`: dialogue gates ("One-Handed 50"), trainer checks, quest stages. True when any matched entity compares true. |
+| Action | `train-proficiency { proficiencyId; exp?: number; levels?: number }`: the player only; exactly one of `exp` and `levels`. |
 
-A save without the new blocks loads with the authored grid and no grudges. No version bump.
+---
 
-## 11. Validation and lint
+## 9. Save
 
-**Errors:**
-- Bands: 2–8, ascending, the first `min` 0, unique names, `yieldBase` in 0..1, `priceFactor` > 0.
-- Any `priceFactor` below the largest `sellRateMultiplier` (§8).
-- `harm` values < 0; `rivalSpill` outside 0..1.
-- `set-relation` in a map trigger that targets a standing-owned cell, or a faction with itself.
-- `standing-band` naming no band, or a faction without standing.
-- `change-standing` on a faction without standing.
-- `bribeCurrencyId` missing when any `bribe` action exists.
-- A variable's `min` > `max`, or `initial` outside them.
+As §4.2. The state lives in the player's persistent entity, so it crosses maps with the player and is written by every save kind in Phase 11. NPC levels are authored and never saved.
+
+---
+
+## 10. Validation and lint
+
+**Validator errors:**
+- More than 64 proficiencies, 8 rules on one proficiency, or 32 milestones on one proficiency.
+- `max` outside 1..1000.
+- A rule's `exp` ≤ 0, or `perHexes` ≤ 0.
+- A milestone level outside 1..`max`, or two milestones on the same level.
+- `proficiencyCurve.base` ≤ 0, or `growth` < 1.
+- `levelExp` values < 0.
+- More than 64 distinct tags used in rules and gates. They compile to bit masks (§12).
+- `train-proficiency` with both or neither of `exp` and `levels`.
+- A `proficiencies` level outside 0..`max`.
+- `proficiencyPoints` < 0, or `proficiencyPointCap` < 1.
 
 **Lint warnings:**
-- The player archetype has no faction while any faction drives relations.
-- A standing faction with `harm` 0 and 0 and `rivalSpill` 0: it moves only by script, which may be intended.
-- `{bribe-price}` in a dialogue with no `bribe` action.
+- A `weaponTag` or `armorTag` that no equipment carries (except `unarmed` and `unarmored`).
+- A `school` that no skill uses.
+- A proficiency with no training rule. This is fine if it is trained by script; the note says so.
+- `allowProficiencyAllocation` is on but `proficiencyPoints` is 0.
 
-## 12. UI
+---
 
-**Editor:**
-- **Faction form:** a Standing section with the opt-in, drives-relation, harm, spillover, and the starting value, which edits the favor variable's `initial`.
-- **F's relation grid:** standing-owned cells are marked "set by standing".
-- **Project settings:** the band table, with a strip showing the bands across 0–100, and the yield parameters with a small chance-by-level-gap preview.
-- **Equipment, attack and item forms:** gain the tri-state friendly-fire field: "Project default / On / Off".
-- **Variables editor (Phase 12):** shows `min` and `max`.
+## 11. Provider split
 
-**Playtest:** the watch panel lists standing per faction with its band. A relations overlay tints each entity by its stance toward the player, with grudges marked.
+| Runtime | Clients |
+| --- | --- |
+| Practice notes, levels, milestones, character EXP, stat contributions, conditions and events | The `panels` Character screen (Phase 11) reads the levels from the view; the HUD shows a toast on the presentation event `proficiency-leveled` |
+| The practice log for playtests (§13.2) | The editor's playtest bar shows it |
 
-**Player:**
-- **Factions screen**, a Character-screen tab: every standing faction with its band name and a bar.
-- **Toasts:** "Dawnguard: Friendly".
-- **Witnessed harm** shows a short "Seen by the Guards" line, so the cost is never invisible.
+---
 
-## 13. Resource budgets
+## 12. Resource budgets
 
-| System | Cost | Memory | Allocation |
+| System | Per tick | Memory | Allocation |
 | --- | --- | --- | --- |
-| Resolver | O(1): one Int16 compare and one grid read. Same call count as today plus the mutual check. | Grid ≤ 256 × 256 bytes; grudge Int16 per entity (16 KB at 8,192) | None |
-| Grid changes | On `set-relation` only | Diff list ≤ one per pair | None per tick |
-| Standing | On favor writes only: O(bands) | Nothing beyond the variables | None |
-| Witness | Per charged act only: ≤ 16 sight tests | Preallocated candidate buffer | None |
-| Acquisition change | One `hostile` check per held target per scan | — | None |
+| Practice notes | O(matching rules) per note. Rules are indexed by practice kind, and tags are tested as bit masks, so a weapon hit costs a mask test per rule of that kind. | Rule table ≤ 64 × 8 entries | None |
+| Sprint | One subtraction and a compare per tick, player only | One number | None |
+| Level resolution | O(proficiencies) compare per tick, ≤ 64 | Two numbers per proficiency for the player | None |
+| Stat bag | Rebuilt only when the cache is invalidated: O(proficiencies with `perLevel`) | Preallocated bag of ≤ 64 contributions per entity that has levels | None per tick |
+| Rings | — | 16 evaded activations, 32 trained casts | None |
 
-**Caps:** 256 factions; 2–8 bands; 16 witness tests per act. The 300-entity tick bench must stay within F's 4 ms budget with the resolver in place. A bench variant has 64 factions and frequent `set-relation`.
+The tick bench gains a variant with 64 proficiencies and a player in a 60-entity fight. The added cost must stay under 0.05 ms against F's 4 ms tick budget (F §9.1), and the zero-allocation gate covers every note path.
 
-**Lifetimes:** the grid and standing hooks belong to the session; grudges belong to entities.
+**Lifetimes:** the rule table, masks, rings and the player's state belong to the session. Nothing is map-scoped.
+
+---
+
+## 13. UI
+
+### 13.1 Editor (18B)
+
+- **Proficiencies database,** beside Attributes, from F §8.6's generated forms:
+  - name, key, icon, group, max;
+  - training rules: practice picker, then the filter that practice takes. Tag pickers are filled from the tags the Equipment database uses; the school picker from the Skills database; damage types from Phase 7.
+  - per-level bonuses with their gate;
+  - milestones as level → action list.
+- **Progression settings:** the two `levelExp` numbers, the proficiency curve, the label. A small preview shows the EXP needed for levels 1, 10, 25, 50 and `max`.
+- **Archetype and placement inspector:** a `proficiencies` section listing every proficiency with a level field.
+
+### 13.2 Playtest (18B)
+
+A **practice log** in the playtest bar shows the last 20 notes ("One-Handed +2, sword hit on Bandit"), so an author can see why something trained or didn't while tuning. The playtest readout shows the current levels.
+
+### 13.3 Player (18B)
+
+- **Character screen** (Phase 11's `panels`): a tab named by `proficiencyLabel`, grouped by `group`, each row with icon, name, level and a progress bar to the next level. It ships in the interim skin until the v0.3 UI redesign.
+- **Level-up toast:** "One-Handed 35". When a milestone ran, its `show-message`, if any, follows.
+- **Character creation** (Phase 11): the optional proficiency step of §7.3.
+
+### 13.4 Editor additions for v2
+
+- Character creation settings gain the toggle, the points and the cap, beside the attribute allocation fields.
 
 ---
 
 ## 14. Emberfall
 
-A fixture that exercises every rule:
-- **Factions:** **Villagers** (neutral to the player, standing on, harm 10 and 40, no spill); **Guards** (standing on, drives relation, harm 15 and 50, spill 0); **Bandits** (standing on, initial 5 so Hostile by band, spill 0); **Wolves** (no standing, hostile by grid).
-- **Rivals:** Guards regard Bandits as hostile, with rival spill on Guards 0.5, so helping the Guards costs standing with the Bandits.
-- **Friendly fire:** the universal toggle is off. The test greataxe has `friendlyFire: 'on'`. A test fire flask has no override.
-- **Shop:** the Guards' quartermaster runs a shop with `sellRateMultiplier` 0.5.
-- **Yield and bribe:** a bandit's hostile tree offers `attempt-yield` and `bribe`, showing `{bribe-price}`.
-- **Levels:** the bandit captain carries `progression.level` 5.
+A test set covering every practice, authored on the fixture project:
+
+| Proficiency | Trains on | Per level |
+| --- | --- | --- |
+| One-Handed | `weapon-hit`, tag `sword` | +0.5 `physDamage` while a `sword` is wielded |
+| Unarmed | `weapon-hit`, tag `unarmed` | +0.5 `physDamage` while unarmed |
+| Heavy Armor / Light Armor | `armor-hit`, tags `heavy` / `light` | +0.3 `physDef` × share |
+| Block | `block` | +0.002 `blockReduction` (Phase 6's cap of 0.85 still applies) |
+| Evasion | `evade` | +0.01 `moveSpeed` |
+| Athletics | `sprint`, 1 exp per 5 hexes | +0.5 `maxStamina` |
+| Destruction | `skill-use`, school `fire`; milestone 10 → `learn-skill` Firebolt | +0.5 `spellPower` |
+| Restoration | `skill-use`, school `restoration` | +0.5 `maxMana` |
+| Fire Resistance | `skill-taken`, damage type `fire` | +0.5 fire resist |
+| Lockpicking | none; `train-proficiency` from the chest trigger | none |
+
+- **Tagging:** the fixture's equipment is tagged `sword`, `heavy` and `light`.
+- **NPC levels:** the bandit captain gets fixed levels of One-Handed 30 and Heavy Armor 20, to test NPC bonuses.
+- **Character EXP:** `levelExp` stays at defaults (1, 1), so both feeds are exercised.
+- **Creation:** `allowProficiencyAllocation` on, 10 points, cap 5.
+- **Dual-wield:** a test loadout holds a `sword` in the main hand and an `axe` in the off hand. The fixture adds an Axe proficiency (`weapon-hit`, tag `axe`, +0.5 `physDamage` while an `axe` is wielded).
+- These numbers exist to test, not to balance.
+
+---
 
 ## 15. Build order
 
 | Chunk | Contents | Seam |
 | --- | --- | --- |
-| **Built earlier, with Phase 13 (D213)** | The resolver's grudge and grid layers and its three call sites; mutual hostility; acquisition drops non-hostile targets; grudges in entity state and the save; `provoke` writes a grudge; `pacify` clears it; `stance-changed`. | Phase 13 is the first consumer. |
-| **18A Relations and friendly fire** | Runtime grid and diff save; `set-relation`, `relation-changed`; struck-neutral grudges and retaliation in the hit step; per-source friendly fire on weapons, attacks and items; spells through `affects`; editor fields; relations overlay; tests. | Useful alone: wars between factions, bystanders who fight back, friendly fire per source. |
-| **18B Standing** | Variable bounds; `FactionDef.standing`, `StandingRules`; bands, owned cells and their events; harm with witnesses; rival spillover; `propagateToFaction` through standing; shop prices; `attempt-yield`, `bribe`, `{bribe-price}`; `change-standing`, `standing-band`; Factions screen, toasts, watch panel; Emberfall factions; tests. | Builds on 18A's owned-cell rule and resolver. |
+| **18A Runtime** | Schema; the compiled rule table; the six practice notes and their hooks in Phase 7's hit application, F's contact and movement, and Phase 10's effect application; the shared apply step (§18); armor share; the `progression` slot; the curve, milestones and character EXP through Phase 9; the `proficiencies` contribution bag and its gates; per-weapon damage in `buildAttackHits()`; starting milestones at new-game begin; the vocabulary; save; reader-manifest rows; headless tests. | Complete and testable headless: an Emberfall replay trains, levels, unlocks and saves. |
+| **18B Authoring and presentation** | The Proficiencies database and the archetype section; progression settings with the curve preview; the creation-settings fields and the creation step (§7.3); the practice log; the Character screen tab; the toast; lint; Emberfall's set; UI tests. | Builds on 18A only. |
 
 Each chunk passes F §9.6's gates.
+
+---
 
 ## 16. Testing
 
 ### 16.1 ★ Signature tests
 
-1. **★ The bystander** (18A). A bandit's swing at the player clips a neutral villager. The villager gains a grudge against Bandits and attacks the bandit at once; Guards and other villagers are untouched. `pacify` on the villager ends it, and acquisition drops the target within one scan. Everything survives save and load.
-2. **★ Friendly fire, most specific wins** (18A). With the universal toggle off: a normal sword swing passes through an ally with no damage, knockback or hitstop; the greataxe (`'on'`) hits the ally. With the universal toggle on, an attack set `'off'` passes through. A fireball with `affects: 'enemies'` never hurts an ally in its blast, whatever the universal toggle says; `affects: 'all'` does.
-3. **★ A faction turns** (18B). The player attacks a guard while another guard watches: standing with Guards drops by 15. The first guard holds a grudge; hitting it again charges nothing. Killing a guard unseen charges nothing; killing one in sight of another charges 50. Standing crosses into Hostile: `standing-band-changed` fires, every guard acquires the player, and clicking a guard attacks. Raising standing back to Unfriendly with `change-standing` ends the fight on the next scan.
-4. **★ Standing in the economy** (18B). The quartermaster's prices at Friendly are 0.9 × list and at Allied 0.8 × list; selling pays 0.5 × value at every band. `change-standing +20` with Guards costs Bandits 10. A bribe's price shown through `{bribe-price}` equals what `bribe` takes. `attempt-yield` gives the same outcome on a replay with the same seed, allows one attempt per fight, and on acceptance lifts Bandits to the next band's minimum.
+1. **★ Real use only** (18A). In a scripted Emberfall replay:
+   - Sword hits on a hostile train One-Handed. Hits on a neutral dummy, an immune target or an incapacitated bandit train nothing.
+   - A dodge that a hostile swing passes through trains Evasion once. Dodging in empty space, or a scripted jump through the same swing, trains nothing.
+   - A heal at full health, or any heal out of combat, trains nothing; a heal that restores health in combat trains Restoration once per cast, however many allies it reaches.
+   - Pushing against a wall while sprinting trains nothing.
+2. **★ Armor by share** (18A). Hit while wearing a heavy chest with `physDef` 30 and light boots with `physDef` 10, with both rules at `exp` 4: Heavy Armor gains exactly 3 and Light Armor exactly 1. Unequip everything: `unarmored` gains 4. The same shares scale the armor bonuses.
+3. **★ Both feed the level** (18A). With `levelExp` (1, 1), a proficiency reaching level 12 awards 12 character EXP through Phase 9's function and can trigger `level-up`. With `fromKills: 0`, a kill awards none; with `fromProficiency: 0`, a proficiency level-up awards none.
+4. **★ Levels change play and unlock** (18A). Destruction reaching 10 runs `learn-skill` Firebolt exactly once and raises `proficiency-leveled` with 10. Swapping a sword for an axe removes the One-Handed bonus from derived `physDamage` at once. Everything survives save and load: levels, EXP, sprint carry, no milestone run twice.
 
 ### 16.2 Behavior tests
 
-The resolver, mutual-hostility and acquisition tests are written with Phase 13, which builds those pieces (D213); this phase extends them with the standing layer.
-
-- **Resolver:** the order of the three layers; mutual `hostile` against one-way `ally`; no faction is neutral to all; the diagonal is always ally.
-- **`set-relation`:** one cell and mutual; refused on standing-owned cells and on the diagonal; the diff list round-trips the save; `relation` condition reads it.
-- **Retaliation:** only with `acquisition`, only with no current target, only while hostile; incapacitated victims gain nothing.
-- **Friendly fire:** dual-wield follows the main hand; an item's damage effect obeys its own field; damage over time and terrain are unaffected.
-- **Variable bounds:** `set-variable add 500` on a favor variable stores 100; bounds on a non-favor variable work the same.
-- **Witnesses:** a member out of sight range, behind a cliff, incapacitated or dead does not witness; the 16-candidate cap holds; ties resolve by index.
-- **Spillover:** first-order only; raw `set-variable` does not spill; losses do not spill.
-- **Shops:** no `merchantId`, a merchant without standing, and a validator test that refuses a `priceFactor` below a shop's sell rate.
-- **Yield:** the chance formula at both level-gap caps; a faction without standing uses Neutral.
-- **Propagation with standing:** provoking a guard with `propagateToFaction` on a standing faction drops standing to the top of Hostile, or leaves it lower; no per-member grudges are written; pacifying lifts standing to the next band's minimum.
-- **Validation and lint:** one test per rule in §11.
+- One test per row of §5.3 and per filter, including the off-hand instance, `unarmed`, and `skill-taken` with school only, damage type only, both, and neither.
+- Curve values against §6.1; several levels in one tick resolve in order; EXP at `max` is discarded.
+- **Starting milestones:** a new game whose archetype starts Destruction at 15 runs the level-10 milestone once at begin, with no `proficiency-leveled` and no character EXP. Loading that save does not run it again. `train-proficiency { levels: 3 }` crossing two milestones fires both, in order.
+- **Creation:** spending 10 points with cap 5 adds to the archetype's levels, refuses a sixth point in one proficiency, never exceeds `max`, and the result reaches `proficiencyState`. A level bought past a milestone unlocks it at begin.
+- **Per-weapon damage:** sword in the main hand and axe in the off hand, with One-Handed 20 and Axe 0. The sword's hit carries the One-Handed bonus; the axe's hit and the sword's `bonusDamage` hit carry none; derived `physDamage` excludes it. With a sword in each hand, both hits carry it.
+- NPC fixed levels give bonuses and never change.
+- Load rules of §4.2: removed id, added proficiency, lowered `max`, missing block.
+- Damage over time trains nothing; a `skill-taken` rule trains on the hit that applied a damaging status.
+- One validation test per error in §10, and one lint test per warning.
 
 ### 16.3 Determinism, isolation, budgets
 
-- The Emberfall replay with fights, witnesses, yields and bribes reproduces identical state.
-- `relations.ts` and `standing.ts` live in `runtime` and import no client package.
-- The bench and zero-allocation gates (§13).
+- The Emberfall replay with training produces identical state on every run (F's replay gate).
+- `proficiencies.ts` lives in `runtime` and imports no client package.
+- The bench variant and the zero-allocation gate (§12).
 
 ### 16.4 Reader manifest
 
 | Field | Reader | Test id |
 | --- | --- | --- |
-| `EquipmentDef.friendlyFire`, `AttackDef.friendlyFire`, `ItemDef.friendlyFire` | `runtime/combat`, `runtime/hits` | `18A.ff.chain` |
-| `FactionDef.standing.drivesRelation` | `runtime/standing` | `18B.standing.bands` |
-| `FactionDef.standing.harm` | `runtime/standing` | `18B.standing.harm` |
-| `FactionDef.standing.rivalSpill` | `runtime/standing` | `18B.standing.spill` |
-| `StandingRules.bands` (each field) | `runtime/standing`, `runtime/shops`, `runtime/yield` | `18B.standing.bands`, `18B.shop.prices`, `18B.yield.curve` |
-| `StandingRules.yield` | `runtime/yield` | `18B.yield.curve`, `18B.yield.bribe` |
-| `VariableDef.min`, `VariableDef.max` | `runtime/variables` | `18B.variables.bounds` |
+| `ProficiencyDef.key name max` | `runtime/proficiencies` | `18A.proficiency.levels` |
+| `ProficiencyDef.description icon group` | `panels/character` | `18B.panel.proficiencies` |
+| `ProficiencyDef.training` (each variant and filter) | `runtime/proficiencies` | `18A.practice.<kind>` |
+| `ProficiencyDef.perLevel` (and both gates) | `runtime/stats` | `18A.proficiency.bonuses` |
+| `ProficiencyDef.milestones` | `runtime/proficiencies` | `18A.proficiency.milestones` |
+| `ComponentData.proficiencies.levels` | `runtime/proficiencies`, `runtime/stats` | `18A.proficiency.start-levels` |
+| `ProgressionRules.levelExp` | `runtime/progression` | `18A.progression.level-exp` |
+| `ProgressionRules.proficiencyCurve` | `runtime/proficiencies` | `18A.proficiency.curve` |
+| `ProgressionRules.proficiencyLabel` | `panels/character` | `18B.panel.label` |
+| `CharacterCreationRules.allowProficiencyAllocation proficiencyPoints proficiencyPointCap` | `panels/character-creation`, `runtime/proficiencies` (begin) | `18B.creation.proficiencies` |
+| Phase 10 `ActiveSkillDef.school` | `runtime/proficiencies` (and Phase 10's own reader, §18) | `18A.practice.skill-use` |
 
 ### 16.5 Non-regression
 
-Every earlier test passes. The intended behavior changes, each with its own test:
-- Hostility is mutual for fighting.
-- Acquisition drops non-hostile targets.
-- Struck neutrals now fight back.
-
-No Emberfall faction was one-way hostile before this phase; if the fixture audit finds one, it is logged in `DECISIONS_LOG.md` when 18A is built.
+Every earlier test passes unchanged. The only behavior change outside this phase's code is the shared hit-application step (§18), which is a refactor: Phase 7's and Phase 10's hit tests must pass untouched across it.
 
 ---
 
 ## 17. Decisions locked
 
-- Relations resolve in one function, in three layers: grudge, then standing band, then the runtime grid. Each layer has one writer. The grudge and grid layers, mutual hostility and the acquisition change are built with Phase 13.
-- `provoke` writes a grudge; `provokedFaction` is gone. On a faction with standing, `propagateToFaction` drops standing into Hostile, and pacifying lifts it to the next band.
-- No player difficulty option and no faction-level override for friendly fire. Crime and bounty is its own later phase, 20.18.
-- Hostility is mutual for fighting; alliance stays one-way.
-- `set-relation` changes the grid in play; only differences from the authored grid are saved. Standing owns its cells.
-- A neutral struck by anyone gains a grudge against the attacker's faction. A victim with no target retaliates at once. Acquisition drops targets that are no longer hostile.
-- Friendly fire: the universal toggle, overridden by `'on'` or `'off'` on weapons, attacks and damaging items; most specific wins. Spells follow `affects` and ignore the toggle.
-- Standing is Phase 12's favor variable, bounded 0–100 by new variable bounds. Bands are authored: name, min, relation, price factor, yield base.
-- Bands drive hostility (opt-in per faction), buy prices (never below any sell rate), and yield and bribe odds.
-- Standing moves by authored deeds, by witnessed harm against the peaceful, and by first-order rival spillover on gains. There is no decay.
-- Witnesses: the surviving victim, or a member with sight of the player at that tick, at most 16 tested.
+- Proficiencies are authored per game; the engine ships none and has no weapon or armor taxonomy.
+- The engine word is "proficiency", because Phase 10 owns "skill". Players see `proficiencyLabel`, "Skills" by default.
+- Six measured practices (`weapon-hit`, `armor-hit`, `block`, `evade`, `sprint`, `skill-use`, plus `skill-taken` on the defender's side), and `train-proficiency` for everything else.
+- Only the player trains. NPCs may have fixed authored levels, which give them bonuses.
+- Real use only, defined once (§5.2): hostile and standing counterparts, effects that did something, support magic only in combat. No rate cap.
+- Evasion means a hostile swing passed through dodge i-frames, once per activation.
+- Armor trains, and armor bonuses scale, by each tag's share of worn armor, weighted by `physDef`.
+- One project-wide proficiency curve. Level-ups resolve once per tick in a `progression` slot after Phase 13's `combat` slot.
+- Kills and proficiencies both feed the character level through Phase 9's one function: `expReward × fromKills` and `level × fromProficiency`.
+- Each level adds a contribution × level, optionally gated by weapon tag or scaled by armor share. A weapon-gated `physDamage` bonus lands only on that weapon's hits; the rest of a weapon-gated contribution is entity-wide.
+- Milestones fire on reaching a level in play, and once at new-game begin for starting levels, without events or character EXP.
+- Character creation can let players buy starting levels, reusing Phase 11's allocation step.
+- No decay; no engine limits on trainers or books.
+- Perk trees are a separate phase, Phase 24. Nothing is reserved for them.
 
 ## 18. Amendments this requires elsewhere
 
-**Applied in this change** (design documents):
+**Applied in this change** (design documents only):
 
-| Document | Section | Change |
-| --- | --- | --- |
-| `ROADMAP_GAP.md` | G1, G2; Phase 18 | G2 closed by §4.4. v1 added Phase 18's questions; v2 closes them (D213) and updates G1 now that `ROADMAP.md` exists. |
-| Phase 13 | R.3 note, §3.6b, §6.1, tests, decisions | `provoke` writes a grudge; `provokedFaction` removed; `pacify` clears grudges; propagation by grudge, and from 18B by standing; `faction-changed` renamed `stance-changed`; the resolver's grudge and grid layers, mutual hostility and the acquisition change are built with Phase 13 (D213). |
-| `ROADMAP.md` | New | The LoreEngine roadmap, with Crime & Bounty after Phase 20.5 (D213). |
-| `DECISIONS_LOG.md` | D212, D213 | E's answers. |
-| `PROGRESS.md`, `README.md` | Status row; folder index | This design; `ROADMAP.md`. |
+| Document | Section | Was | Now |
+| --- | --- | --- | --- |
+| Phase 9 | §7.1 | `mode: 'general' \| 'tea'`, "reserved now so no future migration is needed" | `mode` is removed; nothing would read it before Phase 18. Phase 18 adds `levelExp`, `proficiencyCurve` and `proficiencyLabel` (additive). |
+| Phase 9 | §7.2 heading | "TEA — confirmed out of scope" | Points to `PHASE18_DESIGN.md`; the six triggers are answered there (§0.2, §5.3). |
+| Phase 7 | R.5 (v2) | "On contact, `buildAttackHits()` adds the off-hand weapon's instance" | Each instance also carries the weapon-gated proficiency `physDamage` for the tags its weapon carries (Phase 18 §7.1). |
+| Phase 11 | §8 (v2) | `gender → preset → name → [attributes] → begin` | An optional `[proficiencies]` step after attributes, with `allowProficiencyAllocation`, `proficiencyPoints` and `proficiencyPointCap`; begin runs starting milestones (Phase 18 §7.2, §7.3). |
+| `ROADMAP_GAP.md` | Phase 18 section; G6; Closed | — | v1: this phase's questions and the unplaced perk-tree phase. v2: P18-Q1 to Q4 closed with D211. |
+| `DECISIONS_LOG.md` | D210, D211 | — | E's answers of 6 Dec. |
+| `PROGRESS.md`, `README.md` | Status row; folder index | — | This design. |
 
-**Outstanding**, to apply when the code lands:
+**Outstanding**, to apply when the code lands or the phase is reconciled:
 
 | Document | Amendment | When |
 | --- | --- | --- |
-| F §7.7 | Relations resolve through grudge, standing and the runtime grid. Hostility is mutual for fighting. Acquisition also drops a target that is no longer hostile. | With 18A |
-| F §4.5 | `AttackDef.friendlyFire`; `VariableDef.min` and `max`; `set-relation`; `relation-changed`; grudges in entity state. F's line "Phase 18 adds per-source overrides" becomes this design. | 18A, 18B |
-| F §7.8 | Contact's friendly-fire check uses the chain in §5.1. | With 18A |
-| Phase 7 | `EquipmentDef.friendlyFire`. The hit-application step (Phase 17 C3) hosts grudges, retaliation and the item friendly-fire check. | With 18A |
-| Phase 8 | `ItemDef.friendlyFire`. Shop buy prices use the band factor. | 18A, 18B |
-| Phase 10 | `affects: 'enemies'` uses `hostile` and `'allies'` uses `ally` (§3.2). Projectiles pass through entities their skill does not affect. | With 18A |
-| Phase 12 | The Variables editor shows bounds; favor variables of standing factions get 0–100. | With 18B |
-| Phase 13 | The runner substitutes `{bribe-price}`. `attempt-yield` and `bribe` join the hostile tree's actions. `propagateToFaction` switches to standing on standing factions. | With 18B |
+| Phase 7 R.3 and Phase 10 §5.2 (the `damage` effect) | **One hit-application step.** Phase 10's damage effect applies through Phase 7's apply step (final damage, stamina cost, guard break, `entity-damaged`), with the hit's source: a weapon instance, a skill, or other. L6. Phase 18's practice notes sit in that step. | At Phase 10's build; Phase 18A depends on it |
+| Phase 10 §5.1 | `school` needs a reader in Phase 10's own build, or the reader manifest fails. Proposed: the Skill Database groups and filters by school. | At Phase 10's build |
+| Phase 10 | A projectile fired by a weapon attack, if Phase 10 or a later phase adds bows, carries that weapon as its hit's source. | When ranged weapons are designed |
+| Phase 6 §6 | `DerivationInputs` gains `proficiencies?: StatContribution[]`, without weapon-gated `physDamage`, which goes per hit (§7.1). The stat cache is also invalidated by a proficiency level-up. | With 18A |
+| Phase 7 | Where Phase 7's panels show a weapon's damage, they count that weapon's proficiency bonus. | With 18B |
+| Phase 9 R.4 | Kill EXP is multiplied by `levelExp.fromKills`; the award function is shared with Phase 18. | With 18A |
+| Phase 11 R.8 | The Character screen gains the proficiency tab. The persistent entity carries `proficiencyState`. | With 18B |
+| F §5.4 | The `progression` slot after Phase 13's `combat` slot. | With 18A |
+| F §9.2 | Caps: 64 proficiencies, 8 rules and 32 milestones each, 64 filter tags. | With 18A |
+| `ROADMAP_v0.md` | Nothing. It is frozen. | — |
 
 ## 19. Questions
 
-All of v1's questions are answered (D213, §0.1).
+All of v1's questions are answered (D211, §0.1).
 
 | # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Should `provoke` write a grudge instead of swapping the faction? | **Yes.** Built with Phase 13. |
-| Q2 | Friendly fire as a player difficulty option? | **No.** |
-| Q3 | Faction-level friendly-fire override? | **No;** universal and per source only. |
-| Q4 | Crime and bounty? | **A separate phase,** after Phase 20.5 in `ROADMAP.md`. |
-| Q5 | `propagateToFaction` on a standing faction drops standing into Hostile? | **Yes** (§6). |
+| Q1 | Choose starting proficiencies at character creation? | **Yes,** reusing Phase 11's allocation step (§7.3). |
+| Q2 | Decay from disuse? | **No.** |
+| Q3 | Engine limits on trainers and skill books? | **No;** authored with variables. |
+| Q4 | Per-weapon bonuses when dual-wielding? | **Yes, for damage:** a weapon-gated `physDamage` bonus lands only on that weapon's hits (§7.1). |
 
 Nothing outstanding for E in this document.
