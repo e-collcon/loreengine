@@ -944,7 +944,7 @@ Each chunk passes F §9.6's gates.
 | F §4.5 | The additions of §14 | 20.18A–C |
 | F §6.5 | Responders and hunters are dismissed before `leaveMap()` captures a map | 20.18B |
 | Phase 8 R.5, §4.1 | `InventoryStack.stolen`, merging only with the same flag; owned pickups need interaction | 20.18A |
-| Phase 11 | Stars, toasts, the "Steal" prompt, the Bounties list, call icons | 20.18A, 20.18B |
+| Phase 11 | Stars, toasts, the "Steal" prompt, the Bounties list, call icons, the suspicion meter | 20.18A, 20.18B |
 | Phase 12 | `bounty_<faction>` sugar; the vocabulary of §11 | 20.18A |
 | Phase 13 | `start-dialogue`; `ShopDef.fence` and stolen stacks left out of other shops' sell lists; a law member with no authored `hostileDialogueTreeId` uses the arrest tree | 20.18A |
 | Phase 14 | `game-hour-changed` raised inside a `skipTime` can be told apart, so hunters roll once per skip | 20.18C |
