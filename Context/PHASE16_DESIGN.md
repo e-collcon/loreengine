@@ -48,7 +48,7 @@ Follow-up answers, 6 Dec 2026 (v1's open questions):
 | Q1 Placement | **Build Phase 16 before Phase 13.** | Built right after Phase 12. The interim combat rule is never built. |
 | Q2 EXP and loot | **EXP only. Loot on the dead body. Looting an unconscious NPC is a scripted exception, non-equipped items only. Implement only the cheaper options.** | EXP once per entity, on incapacitation or death. Loot rolls on death only. Unconscious looting uses Phase 8's existing item and currency actions in a trigger; no new action, no loot screen (§6.7). |
 | Q3 Saving in combat | **Manual saves allowed; autosave waits for the fight to end.** | Amends Phase 11 §7.1 (§18). |
-| Q4 Turn-based and arenas | **Later, not now. LoreEngine focuses on action RPG.** | No phase is placed for them. The turn-based parts of other phase documents are skipped when those phases are built (§18). |
+| Q4 Turn-based and arenas | **Later, not now. LoreEngine focuses on action RPG.** | No phase is placed for them. The turn-based parts of other phase documents were removed by the G3 cleanup and kept in `_v0` copies (§18, D230). |
 | Q5 Combat indicator | **No icon. Play combat music while combat is active, and let it be toggled on and off.** | A combat track in project settings, with a per-map override; off when unset (§5.6). |
 
 ### 0.2 Is this the right phase? Yes, and it should move earlier
@@ -818,7 +818,7 @@ Every earlier test passes unchanged, except Emberfall's victory test, which now 
 | Phase 8 R.1 | **Check:** if equipping leaves an item in the inventory, `take-item` must skip the equipped copy, so unconscious looting stays "non-equipped only" (§6.7). | At Phase 8's build |
 | Phase 8 R.1 and Phase 9 R.6 | **Unowned, flagged:** Phase 8 says NPCs "carry loot" in `inventory` and `wallet`; Phase 9 drops only the rolled `loot` table on death. Whether an NPC's carried inventory also drops on death is decided nowhere. Phase 9's to answer. | Phase 9's build |
 | Phase 10 | Projectile hits must reach `Combat.hit()`, or call the tracker's `noteHit`, so ranged fights count (L6). | With 16A (Phase 10 is built first) |
-| Turn-based parts of other phases | Phase 6 §5.3 (ATB), Phase 8 and 9 `autoCollect` rationale, Phase 10 (`msPerTurn`, `actionPointCost`, `*Turns`, analytic projectiles), Phase 12 `turnNumber`, Phase 13 §6.2b and §7.3b turn costs, Phase 14 R.3 `turnBasedCombat`. With turn-based combat later, not now (D209), building them would add fields nothing reads. **Each phase skips its turn-based parts at build time**, and they return with the turn-based phase. | Each phase's reconciliation before its build |
+| Turn-based parts of other phases | Phase 6 §5.3 (ATB), Phase 8 and 9 `autoCollect` rationale, Phase 10 (`msPerTurn`, `actionPointCost`, `*Turns`, analytic projectiles), Phase 12 `turnNumber`, Phase 13 §6.2b and §7.3b turn costs, Phase 14 R.3 `turnBasedCombat`. With turn-based combat later, not now (D209), building them would add fields nothing reads. **Removed from those documents by the G3 cleanup (D230)**; each keeps its earlier text in a `_v0` copy, and they return with the turn-based phase. | Done, 7 Dec 2026 |
 | Phase 18 | Hostiles acquiring whoever strikes them (unowned in F). Temporary hostility for brawls. | Phase 18's design |
 | Phase 20.5 | Downed companions use `incapacitate`. A party's combat state extends §5. | Phase 20.5's design |
 | `ART_CONTRACT.md` | Optional `incapacitated` clip (falls back to the death clip held). A get-up clip only when asked. | With 16A; not now, to keep Lexie's current brief stable |

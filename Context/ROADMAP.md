@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v2.4, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v2.5, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
 **Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`).
 
@@ -10,6 +10,7 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v2.5 | Gaps settled (D230). Lockable doors join Phase 15 (v2, chunk 15D). Jump links (G4) go to Phase 21 and hirelings (G8) to Phase 23. Turn-based parts removed from Phases 6, 8, 9, 10, 12, 13 and 14, which move up a version each, with frozen `_v0` copies. Renumbering (G1) comes last. | E, 7 Dec 2026 |
 | v2.4 | Phase 20.20 v2: every question answered (D229). | E, 7 Dec 2026 |
 | v2.3 | Phase 20.20 Crowd Scripting designed (D227, D228): effort Extra High, three chunks. Every Stage 1 phase now has a design. | `PHASE20.20_DESIGN.md` v1 |
 | v2.2 | Phase 20.19 v2: every question answered (D226); the multiclass penalty is a toggle, off by default. | E, 7 Dec 2026 |
@@ -48,18 +49,18 @@ Every phase below has a design document except where marked. Effort is the desig
 
 | Order | Phase (v0 no.) | Title | Design | Effort | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 6 | Core Stat System | v6 | Extra High | Opens v0.3 |
+| 1 | 6 | Core Stat System | v7 | Extra High | Opens v0.3 |
 | 2 | 7 | Equipment, Damage Types & Immunity | v5 | High; Extra High for §5 | |
-| 3 | 8 | Items, Currency & Inventory | v7 | High | Check C1 at reconciliation |
-| 4 | 9 | Enemy Database, Resistance & Loot | v5 | High; Extra High for §5–§6 | |
-| 5 | 10 | Spells, Abilities & Delivery | v6 | Extra High | Checks C2 and C3 at build |
+| 3 | 8 | Items, Currency & Inventory | v8 | High | Check C1 at reconciliation |
+| 4 | 9 | Enemy Database, Resistance & Loot | v6 | High; Extra High for §5–§6 | |
+| 5 | 10 | Spells, Abilities & Delivery | v7 | Extra High | Checks C2 and C3 at build |
 | 6 | 11 | Runtime Shell, Save State & Input | v2 | Extra High | |
-| 7 | 12 | Gameplay Constants, Variables & Flags | v8 | High | |
+| 7 | 12 | Gameplay Constants, Variables & Flags | v9 | High | |
 | 8 | **16** | Combat Encounters & Non-Lethal Defeat | v2 | High | **Before Phase 13**, its first consumer (D209) |
-| 9 | 13 | Dialogue, Shops & World Interaction | v4 | Extra High | Also builds the relation resolver's grudge and grid layers and mutual hostility, for `provoke` (D213) |
+| 9 | 13 | Dialogue, Shops & World Interaction | v5 | Extra High | Also builds the relation resolver's grudge and grid layers and mutual hostility, for `provoke` (D213) |
 | 10 | 13.5 | Quests & Journal | v2 | High | |
-| 11 | 14 | World Clock, Calendar & Rest | v2 | High | |
-| 12 | 15 | World Map, Interiors & Fast Travel | v1 | High | Two open questions |
+| 11 | 14 | World Clock, Calendar & Rest | v3 | High | |
+| 12 | 15 | World Map, Interiors & Fast Travel | v2 | High; four chunks | Lockable doors, gates and portcullises in chunk 15D (D230). One open question |
 | 13 | 17 | Proficiencies: Skills That Grow by Use (TEA) | v2 | High | |
 | 14 | 18 | Faction Relations, Standing & Friendly Fire | v2 | Extra High | |
 | 15 | 19 | Audio | v2 | Extra High | F built the basic mixer; Phase 19 makes sound positional, streams music, adds ambience, voice and UI sounds, and prepares every later phase's audio |
@@ -96,9 +97,6 @@ Placed after Phase 20.5 for that last dependency.
 | Work | Status | Needs | Source |
 | --- | --- | --- | --- |
 | Turn-based combat and arena staging | Later, not now; LoreEngine focuses on action RPG | — | D209 |
-| Jump links in pathfinding | Backlog | — | F §7.9c; gap G4 |
-| Entity occluders (doors that block movement and sight) | Backlog, tied to P15-Q1 | — | Gap G5 |
-| Hirelings: paid followers with contracts and wages | Unplaced (E left them out of Phase 20.5) | Phase 20.5 (followers), Phase 23 (economy) | D219; gap G8 |
 
 ## 5. Stages 2 and 3
 
@@ -108,9 +106,9 @@ Stage 3 moved up by one when Phase 24 was added (D224); Roadmap v0's numbers for
 
 | Stage | Phase | Title | Note |
 | --- | --- | --- | --- |
-| 2 — Engine expansion | 21 | Traversal, Mounts & Vehicles | Movement modes and altitude are already in F (absorbed from 21A) |
+| 2 — Engine expansion | 21 | Traversal, Mounts & Vehicles | Movement modes and altitude are already in F (absorbed from 21A). Also jump links in pathfinding, so a click across a gap routes through a jump point (gap G4, D230) |
 | | 22 | Weather & Seasonal Terrain | |
-| | 23 | Economy & Trade | |
+| | 23 | Economy & Trade | Also hirelings: paid followers with contracts and wages, a new follower kind on Phase 20.5's party (gap G8, D230) |
 | | **24** | **NPC Crime & Gang Wars** | New (D224): NPCs who steal and get arrested; gangs with heat against each other, calling reinforcements in their own fights. Builds on Phases 20.18 and 20.20 |
 | 3 — Platform | 25 | Localization | v0's 24 |
 | | 26 | Accounts & Identity | v0's 25 |

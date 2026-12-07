@@ -1,6 +1,6 @@
-# Phase 8 — Items, Currency & Inventory · Technical Design (v7)
+# Phase 8 — Items, Currency & Inventory · Technical Design (v8)
 
-**Status:** **v7 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · supersedes v5 · **shop stocking modes added (§7.4)**
+**Status:** **v8 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE8_DESIGN_v0.md`.** · **v7 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · supersedes v5 · **shop stocking modes added (§7.4)**
 
 ### Changes in v3 (roadmap renumber + Phase 10 alignment)
 
@@ -452,7 +452,7 @@ interface PickupEntity extends SpriteBase {
 
 **Auto-pickup is the default in action mode.** Skyrim makes you press a key because it has a full carry-weight economy where picking something up is a real decision. LoreBrix has no weight system (Phase 8 §2, by decision), so a confirm prompt is pure friction. Walk over it, take it.
 
-**`autoCollect` on the loot table is what serves turn-based mode.** In a turn-based fight there is no walking over things, so a pile on the floor is unreachable by construction. `LootTable.autoCollect: true` resolves drops straight into the wallet and inventory at the moment of death — the direct-to-wallet behavior, as a per-table creator choice rather than an engine-wide law. Phase 9 owns that field (§5.4 there).
+**`autoCollect` on the loot table sends drops straight to the wallet.** `LootTable.autoCollect: true` resolves drops into the wallet and inventory at the moment of death, for drops that should never sit on the floor: a kill over a chasm or deep water, or a quest reward. It is a per-table creator choice rather than an engine-wide law. Phase 9 owns that field (§5.4 there).
 
 **Two failure modes worth designing against, because both are the kind found in playtest:**
 
@@ -503,7 +503,7 @@ Strict `tsc`, production build, and runtime tests per the standing discipline:
 
 ## 11. Open questions for E
 
-1. ~~**Money as loot/pickup**~~ — **ANSWERED: a pickup entity**, with `LootTable.autoCollect` as the direct-to-wallet escape hatch for turn-based projects. §7.5. This also settles Phase 9's dependency, which had already assumed the pickup answer.
+1. ~~**Money as loot/pickup**~~ — **ANSWERED: a pickup entity**, with `LootTable.autoCollect` as the direct-to-wallet option. §7.5. This also settles Phase 9's dependency, which had already assumed the pickup answer.
 2. **Starting wallet & starting inventory:** set per-project in the character-creation flow (Phase 11), or authored on the player entity now? My lean: **author it on the player now**, let Phase 11's creation flow override it.
 3. **Item icons:** the same procedural-placeholder approach as Emberfall's sprites (so the database is testable immediately), or hold for real art? My lean: **procedural placeholders now** — the database is useless to test without *something* to look at, and real art swaps in cleanly later.
 4. ~~**What is the hero actually called?**~~ **ANSWERED.** The hero is **named by the player at character creation**, defaulting to **Elms** for a male character and **Chels** for a female one. Structurally: `PlayerSprite.name`, seeded from a `characterCreation.defaultNames` pair that **Phase 11 owns** alongside the gender → sprite → portrait flow. Every doc in the arc can now use the real names in examples.

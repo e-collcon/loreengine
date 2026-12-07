@@ -1,6 +1,6 @@
-# Phase 12 — Gameplay Constants, Variables & Flags · Technical Design (v8)
+# Phase 12 — Gameplay Constants, Variables & Flags · Technical Design (v9)
 
-**Status:** **v8 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **v7 — time events and conditions, plus the general `chance` condition, added from Phase 14 §9 A3 (§6.4b). v6 — all four gaps closed; three of them moved to Phase 5.5 v2 where they belong. v5 — the EVENT BUS and `Trigger.given` added (§6.4–6.6), completing Event/Condition/Action; v4 — `conversation` scope; v3 — the `ConditionEvaluator` (§8.3) and `has-item` (§6.2b) folded in; all five open questions answered (§11)**
+**Status:** **v9 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE12_DESIGN_v0.md`.** · **v8 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **v7 — time events and conditions, plus the general `chance` condition, added from Phase 14 §9 A3 (§6.4b). v6 — all four gaps closed; three of them moved to Phase 5.5 v2 where they belong. v5 — the EVENT BUS and `Trigger.given` added (§6.4–6.6), completing Event/Condition/Action; v4 — `conversation` scope; v3 — the `ConditionEvaluator` (§8.3) and `has-item` (§6.2b) folded in; all five open questions answered (§11)**
 **Depends on:** Foundation Phases 1–5 (F: variables, bus, triggers, evaluator, executor), Phase 10 v6 (the formula graph), Phase 11 v2 (save scoping)
 **Blocks:** Phase 13 (dialogue gating, shop conditions), Phase 14 (time conditions), Phase 15 (discovery gating)
 **Stage:** Stage 1 · **Effort:** High · **Chunks:** one
@@ -560,7 +560,6 @@ interface ConditionContext {
   entities: EntityManager;
   player: CombatantEntity | null;
   terrain: TerrainService;        // for line-of-sight, via Phase 10's castRay
-  turnNumber?: number;            // turn-based only
   log(message: string): void;
 }
 

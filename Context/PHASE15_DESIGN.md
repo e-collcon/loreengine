@@ -1,9 +1,9 @@
-# Phase 15 — World Map, Interiors & Fast Travel · Technical Design (v1)
+# Phase 15 — World Map, Interiors & Fast Travel · Technical Design (v2)
 
-**Status:** v1 — design (no code yet). Written on 17 Nov 2026, against *LoreEngine Foundation — Phases 1–5* (cited as **F**).
+**Status:** v2 — design (no code yet). v1 written on 17 Nov 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**); v2 on 7 Dec 2026 adds lockable doors (§2.6, D230).
 **Depends on:**
 - Foundation Phases 1–5 (F): map lifecycle and cross-map teleport (§6.5), regions and region events, the tint seam, height-aware picking, `castSegment`.
-- Phase 8 v7: wallet, `take-currency`.
+- Phase 8: wallet, `take-currency`; items and inventories, for keys.
 - Phase 11 v2: menu, save.
 - Phase 12 v8: authoring vocabulary and `explain()`.
 - Phase 14 v2: `skipTime`, hour boundaries, the interruption model.
@@ -12,8 +12,15 @@
 - Phase 21: vehicles. The cart driver calls this phase's `fast-travel`.
 - Phase 22: weather, which respects `interior`.
 
-**Stage:** Stage 1 · **Effort:** High. This was Extra High in Roadmap v0; it dropped a level because 15A moved into F §6.5.
-**Chunks:** three. 15A Interiors and portals, 15B Area map and minimap, 15C World map and fast travel.
+**Stage:** Stage 1 · **Effort:** High. This was Extra High in Roadmap v0; it dropped a level because 15A moved into F §6.5, and doors (15D) bring back about one chunk.
+**Chunks:** four. 15A Interiors and portals, 15B Area map and minimap, 15C World map and fast travel, 15D Doors and locks.
+
+### Revision history
+
+| | Change | Why |
+| --- | --- | --- |
+| v2 | **Lockable doors** (§2.6, chunk 15D): doors, gates and portcullises that open, close and lock, with keys and faction access. A closed door is a per-cell overlay that F's movement, pathfinding and sight check, so there are no entity colliders. NPCs open doors they may open; crowds never do. Q1 answered. | E, 7 Dec 2026: "I want lockable doors" (gap G5, D230) |
+| v1 | First design: seamless interiors, portals, area map and minimap, world map and fast travel. | E, 16–17 Nov 2026 |
 
 ---
 
@@ -28,6 +35,7 @@
 | Discovery | On entering a region, plus a scripted `discover-location` action (a bought map, a told rumor). |
 | **Going indoors** | **Seamless.** Ground floors share the street's map: walk through the door, the roof and front walls fade, and the street stays visible around the building. No loading screen. |
 | Upper floors, cellars, dungeons | Separate maps joined by two-ended portals, with a ~0.3 s fade. |
+| **Doors** (7 Dec, D230) | **Lockable doors, in this phase.** Doors open and close, and lock with keys or faction access (§2.6). |
 
 **Why seamless interiors are cheap here.** The engine already has every hard part: regions with enter and exit events, terrain that blocks sight and movement, and a mesh renderer. An interior is a region with a flag; walls are raised terrain cells; the cutaway is a fade on the camera-facing wall cells and the roof sprites. The new renderer work is a per-vertex alpha and tint attribute on the terrain meshes, about half a chunk. Multi-story buildings inside one map would be expensive, since every system would have to understand stacked floors at the same (q, r). So upper floors stay separate maps.
 
@@ -44,6 +52,7 @@
 | Time | Phase 14's `skipTime`, hour boundaries, interruption | Travel's own hour events |
 | Money | Phase 8's wallet and `take-currency` | Route prices |
 | Being in combat | Phase 16's `in-combat` (`PHASE16_DESIGN.md` §5; it replaced the interim rule from Phase 13 §13 G1) | Hard block on travel |
+| Doors | Per-cell passability, sight and projectile arrays that movement, A\* and `castSegment` read live (`runtime/src/world.ts`); `interactable` and `interacted` | A per-cell overlay for closed doors, read by the same three (§2.6) |
 
 ---
 
@@ -56,7 +65,7 @@
   - The wall terrain has `passable` all false and `blocksSight: true`.
   - Its `cliff` frame is wall art, so the existing cliff-face pass draws the walls.
   - Pathing, sight, projectiles, and picking already treat it correctly. Nothing new in the runtime.
-- **Doorways:** gaps in the wall at floor level. Opening and closing doors are out of scope (§14 Q1).
+- **Doorways:** gaps in the wall at floor level, left open or holding a door (§2.6).
 - **Roof:** one or more placed prop entities with a `sprite` and the new `cutaway` component. No collider.
 - **The interior region:** a `RegionDef` covering the floor cells, with `interior` set.
 
@@ -137,6 +146,83 @@ This replaces the earlier lean of "no day/night tint inside", which would have l
 | Shell computation | A breadth-first pass over the region. Small and pure, so testable headless. |
 | Per-vertex alpha and tint attributes | The one real renderer change. About half a chunk, including tests on the four spike scenes. |
 | Runtime changes | None, beyond the travel refusal |
+
+---
+
+### 2.6 Doors, gates and locks (15D)
+
+E wants lockable doors (D230). They are cheap here because F's world already keeps passability, sight and projectile blocking **per cell**, in arrays the runtime owns and that movement, A\* and `castSegment` read live. A closed door is one more per-cell fact those three readers check. **No entity collider, and no second blocking system.**
+
+**What a door is.** A placement of an archetype with `door` (and `interactable`), standing on a doorway cell. The same component makes a house door, a cell door, a city gate, or a portcullis that stops people but not arrows.
+
+```ts
+interface ComponentData {
+  door?: {                                      // NEW (15D)
+    open: boolean;                              // initial state; default false
+    blocksWhenClosed: { move: boolean; sight: boolean; projectiles: boolean };   // default all true; a portcullis: move only
+    bumpOpen: boolean;                          // the player opens it by walking into it, if unlocked; default true
+    closeAfterMs?: number;                      // closes itself this long after opening, once its cell is clear; absent: stays open
+    lock?: {
+      locked: boolean;                          // initial
+      keyItemId?: Id<'item'>;                   // carrying this item opens it (Phase 8)
+      consumeKey?: boolean;                     // default false
+      factions?: Id<'faction'>[];               // members open it as if they carried the key: residents, guards
+      relockOnClose?: boolean;                  // default false
+      lockedText?: string;                      // shown to someone without access; default "Locked."
+    };
+  };
+  movement?: { /* ...F */ opensDoors?: boolean };   // NEW: default true; off for animals and monsters that shouldn't
+}
+```
+
+**The overlay.**
+- **What the runtime keeps.** At map load it builds one byte per cell: has-door, and closed-blocks-move, closed-blocks-sight and closed-blocks-projectiles. It also keeps a small index from door cells to door entities.
+- **Who owns the state.** The door component is the only truth. The overlay is derived from it: written on every open and close, rebuilt on load, never saved.
+
+**The three readers** (amendments to F, §15):
+
+| Reader | Rule |
+| --- | --- |
+| **Movement and collision** (F §7.4) | An edge is blocked when `connects` is false for the mode, **or** either cell is a door closed to movement. Knockback obeys it too. |
+| **Sight and projectiles** (F §7.6) | `castSegment` treats a door closed to sight (or projectiles) like a wall cell: an infinitely tall blocker. |
+| **Pathfinding** (F §7.5) | A door closed to movement is passable **only for a requester that may open it** (below). The path follower opens it on arrival, waits for it to open (its `opening` clip, at most 0.5 s), and walks on. Doors a requester cannot open are walls to it. |
+
+**Who may open a door:**
+- **Closed and unlocked:** any entity whose `movement.opensDoors` is on.
+- **Locked:** an entity carrying `keyItemId` in its inventory, or a member of one of `factions`.
+  - Party members count as carrying the protagonist's keys (Phase 20.5).
+  - Opening with a key unlocks the door, and `consumeKey` takes the key.
+- **Crowds never open doors** (Phases 20 and 20.20). Lanes, spokes and commute routes treat door cells as blocked, and a door cell can still be a crowd door, where agents appear and vanish.
+
+**The player:**
+- **Interact with a closed door:**
+  - unlocked: it opens;
+  - locked, with access: it unlocks and opens;
+  - locked, without access: `lockedText` shows, a locked-door sound plays, and `door-locked-tried` is raised with the player as subject.
+- **Interact with an open door:** it closes, once its cell is clear.
+- **Walk into a closed, unlocked door** with `bumpOpen`: it opens. Locked doors never open by bumping.
+- **Click-to-move** (F §7.9b) routes through doors the player may open and opens them on arrival.
+
+**The rules every door keeps:**
+- **Closing never crushes.** A door whose cell holds an entity waits until the cell is clear. That applies to `closeAfterMs`, `close-door` and the player alike.
+- **Relocking.** A door with `relockOnClose` locks again when it closes.
+- **Locked portals.** A portal entity (§3) that also carries `door.lock` refuses to be used while locked, by the same access rules: a cellar door to another map.
+
+**Looks and sound:**
+- **Clips.** The animator plays `closed`, `opening`, `open` or `closing` from the door's state (F §7.12, amendment). A set without the transition clips switches at once.
+- **Cutaway.** A door in a camera-facing wall can carry `cutaway`, so it fades with the shell (§2.3).
+- **Sound.** Phase 19 clip cues give opening and closing their sounds. A failed try plays the engine cue `door-locked`.
+
+**What comes with it, unchanged:**
+- **Schedules (Phase 20).** An NPC with access walks through its own front door, and an activity's `onStart` and `onEnd` can run `lock-door` and `unlock-door`: the shop locks at 20:00.
+- **Crime (Phase 20.18).** Trespass behind a door works as today. Lockpicking is authored: `door-locked-tried` leads to a dialogue or trigger that checks a proficiency, then runs `unlock-door`, `train-proficiency` and `commit-crime`. A lockpicking minigame belongs to the stealth work, which no phase owns yet.
+- **Quests (Phase 13.5).** "Find the key to the crypt" is an item, a locked door and `door-unlocked`.
+
+**Lint** (problems list, refused at publish where marked):
+- A door not on a walkable cell *(refused)*; more than 256 doors on a map *(refused)*.
+- A door whose `blocksWhenClosed` blocks nothing.
+- A locked door that nothing can open: no key, no factions, and no `unlock-door` anywhere in the project.
+- A door with no wall cell on either side, which blocks a cell that can be walked around.
 
 ---
 
@@ -338,6 +424,7 @@ The owner of a feature adds its vocabulary (Phase 12 §R). All use the `type` di
 | Events | `portal-used { portalKey, fromMapId, toMapId }`, `location-discovered { nodeId }`, `travel-started { from, to }`, `travel-hour-passed { from, to, hour }`, `travel-interrupted`, `travel-arrived { nodeId }` |
 | Conditions | `location-discovered { nodeId }`, `in-interior { who: EntityMatch }` |
 | Actions | `discover-location { nodeId }`, `reveal-area { mapId, regionId? }`, `open-world-map { mode: 'view' \| 'travel' }`, `fast-travel { toNodeId, free? }`, `interrupt-travel { to }` |
+| **Doors (15D)** | Actions `open-door`, `close-door`, `lock-door`, `unlock-door` `{ target: EntityMatch }`. Events `door-opened`, `door-closed`, `door-unlocked`, `door-locked-tried` (subject: who tried). Condition `door-is { target: EntityMatch; open?: boolean; locked?: boolean }`. |
 
 Entering and leaving an interior raises **no new event.** Those are F's `region-entered` and `region-exited` on a region whose `interior` is set (law L6: one pipeline per concern). `in-combat` is owned by Phase 16 (`PHASE16_DESIGN.md` §5, §8).
 
@@ -352,6 +439,7 @@ All of these are minor, additive revisions (law L3), behind the E-gated hot file
 | `RegionDef.interior` | `MapDef.regions` | `render` cutaway and tint; `runtime` travel refusal; area map |
 | `ComponentData.cutaway` | archetypes, placement overrides | `render` cutaway |
 | `ComponentData.portal` | archetypes, placement overrides | `runtime` portal system; editor lint |
+| `ComponentData.door`, `movement.opensDoors` | archetypes, placement overrides | `runtime` door overlay, movement, A\*, `castSegment`, interaction; animator; editor lint |
 | `Project.worldMap` | project | `runtime` discovery and travel; `player` world map screen |
 | `WorldMapDef.travelConditions?: Condition[]` | project | `runtime` travel |
 | Input role `'map'` | `InputActionDef.role` | `player` HUD |
@@ -372,6 +460,8 @@ interface SaveState {
 ```
 
 A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save without `world` loads with nothing discovered except `startsDiscovered` nodes and nothing explored. No version bump.
+
+**Doors** need no new save block. A door's `open` and `lock.locked` are component state, saved like any placement override: in the map's delta, full state on the current map. The overlay is rebuilt from them on load.
 
 ---
 
@@ -402,6 +492,7 @@ A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save with
   - Both placements are created in one undoable command, pointing at each other.
   - Deleting one end offers to delete the other.
 - **Roof tool:** select prop placements, then **Cut away with region…**.
+- **Door tool:** place a Door preset on a doorway cell. The panel sets open or closed, what it blocks, the lock, its key (an item picker) and the factions with access. The playtest overlay tints closed doors and shows who may open the one under the cursor.
 - **World Map database editor:**
   - Upload the image, then drag nodes onto it.
   - Draw routes between nodes, and set each route's minutes and price.
@@ -420,6 +511,7 @@ A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save with
 | Area map reveal update | 1 ms or less per update (dirty-cell redraw) | Browser bench |
 | Fast-travel quote (256 nodes, 1,024 routes) | 1 ms or less | Node bench |
 | Front shell computation | Per map edit only; never in the frame loop | Code review |
+| Doors | At most 256 per map; overlay 1 byte per cell; open and close O(1); A\* reads one byte per neighbor, plus an access check only at closed doors; `castSegment` one byte per cell walked | Node bench: F's tick bench with 64 doors toggling |
 
 ---
 
@@ -436,6 +528,20 @@ A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save with
 - Two-way lint catches an unmatched end; a `oneWay` end needs no return.
 - The player's effects and cooldowns survive the switch. A map's removed placements stay removed after a round trip.
 - Map switch on the bench map meets 100 ms (bench, recorded, not tuned).
+
+**Doors and locks**
+- **★ The smith's door.**
+  - A closed house door blocks walking, sight and arrows.
+  - At 20:00 the smith (a member of the door's faction) walks home through it, opening it on arrival, and it closes behind him after `closeAfterMs`.
+  - The player without the key sees "Locked.", and `door-locked-tried` fires; with the key, it unlocks and opens.
+  - Save and load keep open and locked.
+  - Replays are identical.
+- **Portcullis.** A portcullis closed to movement only stops a walker and lets an arrow and a line of sight through.
+- **Crowds.** Crowd lanes and routes never cross a door cell.
+- **No crushing.** A door does not close while an entity stands in its cell.
+- **Access.** A monster with `opensDoors` off paths around a closed door; a locked door without access is a wall to A\*.
+- **Locked portals.** A locked portal door refuses use until unlocked.
+- **Allocation.** Opening and closing allocate nothing.
 
 **Area map**
 - Revealing at the player position sets exactly the cells within `revealRadius`. The bitset round-trips through RLE + base64.
@@ -460,7 +566,7 @@ A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save with
 
 | # | Question | Lean |
 |---|---|---|
-| Q1 | Doors that open and close | **Later.** Doorways only in v1. A door needs a toggleable collider and a sight blocker on an entity, which F's terrain-only `castSegment` does not have. Backlog: "entity occluders". |
+| Q1 | Doors that open and close | **Answered by E (D230): lockable doors, in this phase** (§2.6). The v1 worry, colliders and sight blockers on entities, does not apply: a closed door is a per-cell overlay that F's existing readers check. Closes gap G5. |
 | Q2 | Should a terrain author be able to override its area map color? | **Answered by D205:** `SurfaceTexture.mapColor` exists from v6 of the foundation spec, and defaults to the texture's average color. Per-hex terrains still use the baked average. |
 | Q3 | Fast travel from anywhere outdoors (Skyrim style), as a project setting? | **No.** It conflicts with "only from travel points". Revisit if a game asks for it. |
 | Q4 | Companions and mounts on fast travel | They are `persistent`, so they come along automatically when Phases 20.5 and 21 land. Nothing to decide now. |
@@ -478,4 +584,9 @@ A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save with
 | Phase 16 | Replaces the travel combat block, along with rest's. **Done in Phase 16 v1 (3 Dec 2026):** both read `in-combat`. |
 | Phase 21 | Vehicles resolve trips through `fast-travel`. |
 | Phase 22 | Weather is masked off `interior` regions. |
-| F | Nothing. The foundation spec is unchanged, and this phase adds its own map-switch bench. |
+| F §7.4, §7.5, §7.6, §7.12 (15D) | Movement and collision block edges into doors closed to movement; A\* passes such a door only for a requester that may open it, and the path follower opens it; `castSegment` treats doors closed to sight or projectiles as walls; the animator plays a door's state clips. `movement.opensDoors` joins the movement component. This phase also adds its own map-switch bench. |
+| Phase 8 | Keys are ordinary items, read by doors through the inventory. |
+| Phase 19 | The engine cue `door-locked`; opening and closing sounds come from clip cues. |
+| Phase 20 §8, Phase 20.20 §6.3, §7 | Crowd lanes, spokes and commute routes treat door cells as blocked. |
+| Phase 20.5 | Party members count as carrying the protagonist's keys. |
+| Phase 20.18 §9.4 | Lockpicking is authored through `door-locked-tried` and `unlock-door`. |
