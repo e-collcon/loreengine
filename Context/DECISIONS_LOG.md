@@ -413,3 +413,20 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Base music:** resumes after combat within 2 minutes.
   - **Captions like Half-Life 2:** one setting (off, subtitles, closed captions; default subtitles); a bottom-center caption box of up to 4 lines; speaker colors; bracketed sound captions; no repeats within a window.
   - *(`PHASE19_DESIGN.md` v2)*
+
+## Phase 20 design (6 Dec 2026, Claudia)
+
+- **D216 — Phase 20 v1, and Perk Trees placed before Phase 21.** E, 6 Dec 2026: "a scalable framework for NPC schedules and crowds considering future phases. Add Perk trees before Phase 21."
+  - **Perk Trees** is the last phase of Stage 1, after Crime & Bounty and before Phase 21 (`ROADMAP.md` v1.2). Gap G6 is closed.
+  - **Claudia's design calls, open to E's veto:**
+    - **Schedules:** they move an NPC's home and record its activity; one `activity` brain behavior walks there and performs. Schedules are shared, with per-NPC roles; blocks have minutes, days, conditions and priority.
+    - **Catch-up:** unloaded maps are not simulated; NPCs are placed at their anchors on load, after a time skip, and on request.
+    - **Residents:** project-level NPCs whose lives span maps; they leave through portals.
+    - **Crowds:** a pure function of seed, index and tick, drawn by the client, never stepped or saved; promotion is a stable, idempotent command, and crowds scatter on violence.
+    - **Seams** for companions, Crime & Bounty, traversal, weather and the economy.
+  - *(`PHASE20_DESIGN.md` v1; open: P20-Q1 to Q6)*
+- **D217 — Phase 20's open questions answered.** E, 6 Dec 2026: every lean accepted, with two additions.
+  - **Placements and residents:** placements for one-map NPCs, residents for cross-map lives. No travel time between maps for now. Sleeping NPCs are in their beds with a sleep clip. 30-minute editor steps, with minutes in the data.
+  - **Q3:** only marked crowd templates promote to full NPCs. **Every other agent still answers a click with a one- or two-line remark** (optional voice, captioned), with no further interaction. It is presentation only.
+  - **Q4:** crowds scatter on violence by default. **Crowd scripting is a future phase, not now:** an agent spawning as a full NPC through a script, an aligned crowd turning hostile because its faction is hostile, and so on. Listed as later work in `ROADMAP.md`; gap G7.
+  - *(`PHASE20_DESIGN.md` v2)*
