@@ -57,7 +57,7 @@ Yes. Phase 17 left perk trees to a separate phase (E, 6 Dec, D211), with milesto
 | --- | --- | --- | --- |
 | 1 | F's conditions already compose with `all`, `any` and `not`, and Phase 12 adds `explain()`, which Phase 13 uses to say why a dialogue choice is locked. | F §4.5 (line 504); `PHASE12_DESIGN.md` §R.2 | **Requirements are Phase 12 conditions** (§5). The tree screen explains a locked perk with the same function. No second requirement language. |
 | 2 | `deriveStats` takes contribution bags: `equipment`, `buffs`, and Phase 17's `proficiencies`. `GatedContribution` gates a contribution by a weapon or armor tag, and a weapon-gated `physDamage` lands on that weapon's hits only. | `PHASE6_DESIGN.md` §6; `PHASE17_DESIGN.md` §4.1, §7.1 | Perk effects are a fourth bag, `perks`, of `GatedContribution`s (§7.1). Per-weapon perks ("+20% one-handed damage") reuse Phase 17's rule. |
-| 3 | Phase 17's milestones fire actions once when a proficiency level is reached. They are one-shot: nothing is owned afterward. | `PHASE17_DESIGN.md` §7.2 | Oblivion's mastery perks are **persistent** bonuses, so they are automatic perks (§4.2), not milestones. Milestones stay for one-shot actions (Q4). |
+| 3 | Phase 17's milestones fire actions once when a proficiency level is reached. They are one-shot: nothing is owned afterward. | `PHASE17_DESIGN.md` §7.2 | Oblivion's mastery perks are **persistent** bonuses, so they are automatic perks (§5.2), not milestones. Milestones stay for one-shot actions (Q4). |
 | 4 | `knownSkills` is a component; learning is the `learn-skill` effect. Phase 10 left passive skills and talent trees to "a sibling database". | `PHASE10_DESIGN.md` R, §2 | A perk can grant a skill **while owned** (§7.1), so a respec takes it away. Learned skills stay in `knownSkills`, untouched. |
 | 5 | Phase 9's `progression` holds `level`, `exp` and `unspentPoints` (attribute points) and raises `level-up`. | `PHASE9_DESIGN.md` §4, §7.1 | Perk points are **separate pools** (§6), not `unspentPoints`. Fallout 4's "a point can raise an attribute" is a perk whose effect is +1 to that attribute (§12). |
 | 6 | No design has character classes. Phase 11's creation presets are an archetype plus base attributes. | Phases 6, 9, 11 | Classes arrive here as optional **tracks** (§9). Starfield's backgrounds are presets that own perks (§10.1). |
@@ -78,11 +78,11 @@ Yes. Phase 17 left perk trees to a separate phase (E, 6 Dec, D211), with milesto
 
 At the end of this phase, an author can build each of the seven systems from the editor's presets, with no code:
 - **Oblivion:** Blade reaches 50, and its Journeyman perk switches on by itself.
-- **Amalur:** 28 points in Might unlock the Warrior card; the player slots it, and a fee at an NPC resets every point.
+- **Amalur:** points spent in Might unlock a destiny card; the player slots it, and a fee at an NPC resets every point.
 - **Plain levels:** level 5 grants a perk; level 6 gives a point to spend on a list.
 - **Skyrim:** a point per level goes into One-Handed's tree, where a ranked damage perk's third rank needs One-Handed 40.
 - **Fallout 4:** Iron Fist needs Strength 1; its rank 4 needs level 31; a point can buy +1 Strength instead.
-- **Starfield:** Security rank 2 opens after picking 5 locks; the Expert tier opens after 8 points in Tech.
+- **Starfield:** Security rank 2 opens after its lockpicking challenge; the Expert tier opens after 8 points in Tech.
 - **Neverwinter Nights:** level 6 gives a feat and a class level; four levels of Fighter give a bonus feat from the fighter list; a prestige class opens once its prerequisites hold.
 
 All of it is one engine whose cost grows with what changes, not with how many perks exist (§6.3, §14).
@@ -119,7 +119,7 @@ Every model E named is the same thing underneath: **a named bundle of effects th
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **How a perk is gained** | Automatically | Bought (abilities); unlocked, then slotted (destinies) | Both | Bought | Bought | Bought, then challenges | Bought (feats); automatic (class features) |
 | **What gates it** | Skill level | Points in a tree | Character level | Skill level + a prior perk | Attribute + character level | Points in a category + a challenge | Attributes, skills, feats, class levels |
-| **Where points come from** | — | 3 per level (Amalur's 40 levels give 120) | Per level | 1 per level | 1 per level | 1 per level | Every 3 levels + class bonus feats |
+| **Where points come from** | — | 3 per level | Per level | 1 per level | 1 per level | 1 per level | Every 3 levels + class bonus feats |
 | **How it is drawn** | A list per skill | Three trees + a card deck | A list | A constellation per skill | A chart, one column per attribute | Four tiers per category | A filtered list |
 
 So LoreEngine has **one perk definition, three ways in, one requirement language, one effect pipeline, point pools with sources, and trees that are layouts.** Each model is data, built from a preset.
@@ -233,7 +233,7 @@ A rank may carry `challenge: { event, count, label }`:
 - **The screen** shows `label` and the progress: "Pick 5 locks (3/5)".
 - **Saved** per character (§10.3). Counters for perks at their top rank are dropped.
 
-Starfield's pick-5-locks challenge, for example, counts a `lock-picked` event if the game has one, or a `variable-changed` on an authored counter.
+A lockpicking challenge, for example, counts a `lock-picked` event if the game has one, or a `variable-changed` on an authored counter.
 
 ### 5.6 Respec
 
@@ -337,7 +337,7 @@ interface ModifierRegistration { key: ModifierKey; owner: string; base: 'additiv
 
 - **One reader.** The owner reads its number through `modifiers.apply(entity, key, baseValue)`: `(baseValue + Σ add) × Π multiply`, over the entity's acting perks. Characters with no perks return `baseValue` with no work.
 - **Registered keys.** A key exists only if its owner reads it, so it is in the reader manifest; validation rejects unknown keys.
-- **Keys registered with this phase**, each an amendment to its owner (§19):
+- **Keys registered with this phase**, each an amendment to its owner (§20):
 
 | Key | Owner | Reads |
 | --- | --- | --- |
@@ -385,7 +385,7 @@ interface PerkTreeDef {                      // Project.perkTrees — NEW, at mo
 
 ### 8.2 Points spent in a tree
 
-`perk-points-spent` counts the points paid for `choose` ranks of perks drawn in that tree, read from the receipts (§10.3). Starting perks bought at creation count; automatic perks cost nothing and count nothing. Amalur's destiny requirements ("28 in Might") and Starfield's tiers both read it.
+`perk-points-spent` counts the points paid for `choose` ranks of perks drawn in that tree, read from the receipts (§10.3). Starting perks bought at creation count; automatic perks cost nothing and count nothing. Amalur's destiny requirements (points spent in Might) and Starfield's tiers both read it.
 
 ### 8.3 Tiers (Starfield)
 
@@ -416,7 +416,7 @@ interface TrackDef {                         // Project.tracks — NEW, at most 
 
 interface TrackRules {                       // ProjectSettings.tracks — NEW
   mode: 'off' | 'single' | 'multi';          // default 'off'
-  maxTracks: number;                         // classes one character may hold; the NWN preset uses 3 (Neverwinter Nights 2 allows 4)
+  maxTracks: number;                         // classes one character may hold; the NWN preset uses 3
   atCreation: 'choose' | 'preset';           // pick the first track at creation, or take the preset's
 }
 ```
