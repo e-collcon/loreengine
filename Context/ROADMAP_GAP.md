@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v20, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5, 20.18, 20.19 and 20.20. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v21, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5, 20.18, 20.19 and 20.20. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -34,6 +34,7 @@ The question itself still lives in its phase document. This register points to i
 | v18 | P20.19-Q1 to Q5 closed (D226), with Q3 as a toggle, off by default. | E, 7 Dec 2026 |
 | v19 | Phase 20.20 added: four questions. | `PHASE20.20_DESIGN.md` v1 |
 | v20 | P20.20-Q1 to Q4 closed (D229). | E, 7 Dec 2026 |
+| v21 | Gaps settled (D230). G3 closed: turn-based parts removed, with `_v0` copies. G4 placed in Phase 21; G5 closed by lockable doors in Phase 15 v2, which also answers P15-Q1; G8 placed in Phase 23. G1 is last. | E, 7 Dec 2026 |
 
 ### How to keep it current
 
@@ -48,9 +49,9 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 9 |
+| Phase questions waiting on E | 8 |
 | Release and art questions waiting on E | 4 |
-| Unowned gaps | 5 |
+| Unowned gaps | 1 (G1, scheduled last) |
 | Checks owed before a build | 3 |
 | Cross-document inconsistencies | 1 |
 
@@ -68,7 +69,7 @@ None. All sixteen questions are decided (`FOUNDATION_DESIGN.md` §12), and N1–
 
 None. The phase dissolved into the foundation.
 
-### Phase 6 — Core Stat System (v6)
+### Phase 6 — Core Stat System (v7)
 
 None. See inconsistency X1 (jump).
 
@@ -78,7 +79,7 @@ None. See inconsistency X1 (jump).
 | --- | --- | --- | --- |
 | P7-Q1 | Weapon-versus-armor-class matchups: a damage-type × armor-class matrix, so a mace beats plate? | **Skip.** `armorPen` and typed damage already cover the fantasy. The matrix can drop in later if playtests show it thin; nothing forecloses it. | `PHASE7_DESIGN.md` §13 |
 
-### Phase 8 — Items, Currency & Inventory (v7)
+### Phase 8 — Items, Currency & Inventory (v8)
 
 Both were written before the foundation rewrite. Confirm they still apply at Phase 8's reconciliation before build.
 
@@ -87,7 +88,7 @@ Both were written before the foundation rewrite. Confirm they still apply at Pha
 | P8-Q2 | Starting wallet and inventory: set in Phase 11's character creation, or authored on the player now? | **Author it on the player now;** Phase 11's creation flow overrides it. | `PHASE8_DESIGN.md` §11 |
 | P8-Q3 | Item icons: procedural placeholders, or wait for real art? | **Procedural placeholders now.** The database cannot be tested without something to look at, and real art swaps in later. | `PHASE8_DESIGN.md` §11 |
 
-### Phase 9 — Enemy Database, Resistance & Loot (v5)
+### Phase 9 — Enemy Database, Resistance & Loot (v6)
 
 | Id | Question | Lean | Source |
 | --- | --- | --- | --- |
@@ -95,19 +96,19 @@ Both were written before the foundation rewrite. Confirm they still apply at Pha
 | P9-Q2 | Attack selection: is "random among ready attacks" enough for now, with smarter priorities explicitly deferred? | **Yes.** Defer prioritization until enemies feel samey in playtests. | `PHASE9_DESIGN.md` §12 |
 | P9-Q4 | Does an NPC's carried `inventory` and `wallet` (Phase 8 R.1) drop on death, beside the rolled `loot` table? | **Yes, except what it has equipped.** Otherwise a quest item an NPC carries can be taken while it is unconscious (D209) but vanishes if it is killed, which can soft-lock a quest. | Raised by Phase 16 v2 §18; added to `PHASE9_DESIGN.md` §12 |
 
-### Phase 10 — Spells, Abilities & Delivery (v6)
+### Phase 10 — Spells, Abilities & Delivery (v7)
 
-None. Its turn-based parts are gap G3.
+None. Its turn-based parts were removed (G3, D230).
 
 ### Phase 11 — Runtime Shell, Save State & Input (v2)
 
 None.
 
-### Phase 12 — Gameplay Constants, Variables & Flags (v8)
+### Phase 12 — Gameplay Constants, Variables & Flags (v9)
 
 None.
 
-### Phase 13 — Dialogue, Shops & World Interaction (v4)
+### Phase 13 — Dialogue, Shops & World Interaction (v5)
 
 None. G1 (in combat) was resolved by Phase 16.
 
@@ -115,15 +116,14 @@ None. G1 (in combat) was resolved by Phase 16.
 
 None. Its "authorable but not yet playable" list is owned: escorts by Phase 20.5, subdue objectives by Phase 16, favor-driven hostility by Phase 18.
 
-### Phase 14 — World Clock, Calendar & Rest (v2)
+### Phase 14 — World Clock, Calendar & Rest (v3)
 
-None. Its turn-based time setting is part of gap G3.
+None. Its turn-based time setting was removed (G3, D230).
 
-### Phase 15 — World Map, Interiors & Fast Travel (v1)
+### Phase 15 — World Map, Interiors & Fast Travel (v2)
 
 | Id | Question | Lean | Source |
 | --- | --- | --- | --- |
-| P15-Q1 | Doors that open and close? | **Later.** Doorways only in v1. A door needs an entity that can block movement and sight, and F's sight test reads terrain only. See gap G5. | `PHASE15_DESIGN.md` §14 |
 | P15-Q3 | Fast travel from anywhere outdoors, Skyrim style, as a project setting? | **No.** It conflicts with "only from travel points". Revisit if a game asks for it. | `PHASE15_DESIGN.md` §14 |
 
 ### Phase 16 — Combat Encounters & Non-Lethal Defeat (v2)
@@ -193,14 +193,14 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 
 | Id | Gap | Found in | Proposed home | When it starts to matter |
 | --- | --- | --- | --- | --- |
-| G1 | **Integer renumbering of the roadmap is pending.** `ROADMAP.md` now exists (v1, 6 Dec 2026) and records the build order and new phases, still in Roadmap v0 numbers. Renumbering to integers (F Q10) is the remaining work, as its own change. | F Q10; D213 | Claudia | Before Phase 6 is built, or whenever E wants it |
+| G1 | **Integer renumbering of the roadmap is pending.** `ROADMAP.md` now exists (v1, 6 Dec 2026) and records the build order and new phases, still in Roadmap v0 numbers. Renumbering to integers (F Q10) is the remaining work, as its own change. | F Q10; D213 | Claudia | **Last, once everything else is clean** (E, D230) |
 | ~~G2~~ | ~~**Hostiles do not acquire whoever hits them.**~~ **Closed** by Phase 18 §4.4: a victim with no target retaliates at once, and a struck neutral gains a grudge. | `PHASE16_DESIGN.md` §2 | Phase 18 | — |
-| G3 | **Turn-based parts of other phases.** Turn-based combat is later, not now (D209). These parts would add fields nothing reads: Phase 6 §5.3 (ATB); the `autoCollect` rationale in Phases 8 and 9; Phase 10's `msPerTurn`, `actionPointCost`, `*Turns` fields and analytic projectiles; Phase 12 §8.3 `turnNumber`; Phase 13 §6.2b and §7.3b turn costs; Phase 14 R.3 `turnBasedCombat`. | D209; `PHASE16_DESIGN.md` §18 | Each phase skips them at its pre-build reconciliation; they return with the turn-based phase | At each of those phases' builds |
-| G4 | **Jump links in pathfinding.** Clicking across a gap walks to the nearest reachable point instead of jumping. E put it on the backlog on 17 Nov. | F §7.9c, "Known limit" | A traversal phase (v0 Phase 21) or a small item in the roadmap | When a game uses scripted jumps across gaps |
-| G5 | **Entity occluders.** An entity that can block movement and sight and be toggled, for doors and gates. F's sight test reads terrain only. | `PHASE15_DESIGN.md` §14, Q1 | Undecided; tied to P15-Q1 | When doors are wanted |
+| ~~G3~~ | ~~**Turn-based parts of other phases.**~~ **Closed (D230):** removed from Phases 6, 8, 9, 10, 12, 13 and 14, each keeping its earlier text in a frozen `PHASEn_DESIGN_v0.md` for the turn-based phase. F's stepped mode and `turns` duration stay, since F is built and the editor's pause-and-step uses stepped mode. | D209; `PHASE16_DESIGN.md` §18 | Done | — |
+| ~~G4~~ | ~~**Jump links in pathfinding.**~~ **Closed:** placed in Phase 21, Traversal (D230). | F §7.9c | `ROADMAP.md` §5 | — |
+| ~~G5~~ | ~~**Entity occluders.**~~ **Closed (D230):** E wants lockable doors, so they are in Phase 15 v2 (§2.6, chunk 15D). A closed door is a per-cell overlay that movement, A\* and `castSegment` read, so it needs no entity collider; the same component makes gates and portcullises. | `PHASE15_DESIGN.md` §2.6, §14 Q1 | Phase 15 | — |
 | ~~G6~~ | ~~**A perk-tree phase.**~~ **Closed:** Perk Trees are placed before Phase 21, as the last phase of Stage 1 (D216). | `PHASE17_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
 | ~~G7~~ | ~~**A crowd scripting phase.**~~ **Closed:** placed as Phase 20.20, Crowd Scripting, the last of Stage 1 (D224). | `PHASE20_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
-| G8 | **Hirelings.** Paid followers with a contract and wages. E chose companions, escorts, summons and pets for Phase 20.5 and left hirelings out. The follower `kind` list is closed in Phase 20.5, so adding `hireling` is a schema revision with its own rules. | `PHASE20.5_DESIGN.md` §2 | Phase 23 (Economy & Trade), or its own phase | When a game wants mercenaries |
+| ~~G8~~ | ~~**Hirelings.**~~ **Closed:** placed in Phase 23, Economy & Trade, as a new follower kind on Phase 20.5's party (D230). | `PHASE20.5_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
 | ~~G9~~ | ~~**NPC crime and gang wars.**~~ **Closed:** placed as Phase 24, NPC Crime & Gang Wars, the last of Stage 2 (D224). | `PHASE20.18_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
 
 ### 4.2 Checks owed before a build
@@ -226,29 +226,29 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | --- | --- | --- | --- |
 | 1–5 Foundation | `FOUNDATION_DESIGN.md` | 0 | Built (v0.1). v0.2 in progress. |
 | 5.5 Schema v2 | `PHASE5.5_DESIGN.md` | 0 | Dissolved into the foundation |
-| 6 Core stats | v6 | 0 | X1 |
+| 6 Core stats | v7 | 0 | X1 |
 | 7 Equipment and damage types | v5 | 1 | |
-| 8 Items, currency, inventory | v7 | 2 | C1 |
-| 9 Enemies, resistance, loot | v5 | 3 | |
-| 10 Spells and abilities | v6 | 0 | G3, C2, C3 |
+| 8 Items, currency, inventory | v8 | 2 | C1 |
+| 9 Enemies, resistance, loot | v6 | 3 | |
+| 10 Spells and abilities | v7 | 0 | C2, C3 |
 | 11 Runtime shell, saves, input | v2 | 0 | |
-| 12 Constants, variables, flags | v8 | 0 | |
+| 12 Constants, variables, flags | v9 | 0 | |
 | **16 Combat encounters, non-lethal defeat** | v2 | 1 | **Built here, after Phase 12 (D209)** |
-| 13 Dialogue, shops, world interaction | v4 | 0 | G3 |
+| 13 Dialogue, shops, world interaction | v5 | 0 | |
 | 13.5 Quests and journal | v2 | 0 | |
-| 14 World clock, calendar, rest | v2 | 0 | G3 |
-| 15 World map, interiors, fast travel | v1 | 2 | G5 |
+| 14 World clock, calendar, rest | v3 | 0 | |
+| 15 World map, interiors, fast travel | v2 | 1 | Lockable doors (D230) |
 | 17 Proficiencies (TEA) | v2 | 0 | Depends on C2, C3 |
 | 18 Faction relations, standing, friendly fire | v2 | 0 | Closes G2 |
 | 19 Audio | v2 | 0 | Resolves X2 |
 | 20 NPC schedules and crowds | v2 | 0 | Seams for 20.5, 20.18, 20.20, 21–23 |
-| 20.5 Companions and followers | v3 | 0 | Depends on P9-Q4 for mortal companions' packs; G8 |
+| 20.5 Companions and followers | v3 | 0 | Depends on P9-Q4 for mortal companions' packs |
 | 20.18 Crime & Bounty | v2 | 0 | Seams for 20.20 and 24 |
 | 20.19 Perk Trees | v2 | 0 | |
 | 20.20 Crowd Scripting | v2 | 0 | Seams for 21, 22, 23 and 24 |
-| 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
+| 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. Jump links (G4) placed here (D230). |
 | 22 Weather and seasons | — | — | Not designed |
-| 23 Economy and trade | — | — | Not designed |
+| 23 Economy and trade | — | — | Not designed; hirelings (G8) placed here (D230) |
 | 24 NPC crime and gang wars | — | — | Not designed; placed by D224 |
 | 25–31 Localization and platform | — | — | Not designed; v0's 24–30, renumbered by D224 |
 | Turn-based combat and arena staging | — | — | Later, not now (D209). Not placed. |
@@ -261,6 +261,7 @@ Rows move here when E answers, with the decision that closed them.
 
 | Id | Question | Answer | Decision | Closed |
 | --- | --- | --- | --- | --- |
+| P15-Q1 | Doors that open and close? | Yes: lockable doors, gates and portcullises, in Phase 15 v2 (§2.6, chunk 15D) | D230 | 7 Dec 2026 |
 | P17-Q1 | Choose starting proficiencies at character creation? | Yes, reusing Phase 11's allocation step | D211 | 6 Dec 2026 |
 | P17-Q2 | Should unused proficiencies decay? | No | D211 | 6 Dec 2026 |
 | P17-Q3 | Engine limits on trainers and skill books? | No; authored with variables | D211 | 6 Dec 2026 |

@@ -1,6 +1,6 @@
-# Phase 6 — Core Stat System · Technical Design (v6)
+# Phase 6 — Core Stat System · Technical Design (v7)
 
-**Status:** **v6 — attributes are authored (§R.11); v5 reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **supersedes v3** (v2 folded in Phase 10's `concentration` + `interrupt` block; v3 handed the schema-v2 gate to Phase 5.5 and closed §13; v4 is this line and the `Effect` rename)
+**Status:** **v7 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE6_DESIGN_v0.md`.** · **v6 — attributes are authored (§R.11); v5 reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **supersedes v3** (v2 folded in Phase 10's `concentration` + `interrupt` block; v3 handed the schema-v2 gate to Phase 5.5 and closed §13; v4 is this line and the `Effect` rename)
 **Depends on:** Foundation Phases 1–5 (F): `Health`, `ActiveEffects`, the attack and movement systems, the database-editor pattern
 **Assumes:** the Foundation Rewrite has landed the v2 container (F Phase 1). **Phase 6 extends v2; it does not create it.**
 **Recommended effort:** Extra High. Not because of migration (that's gone) but because every field name, coefficient, and function signature written here is inherited verbatim by Phases 7, 8, and 9. This is the only phase where a naming mistake is free to fix.
@@ -86,11 +86,11 @@ Phase 6 adds the `contribution` payload to F's `StatusEffectDef`. F's `ActiveEff
 
 ### R.8 No formula editor here
 
-The node-based formula graph, its evaluator, and its canvas are **built in Phase 10**, their first consumer (`EffectMagnitude`). The v0 lines about rewriting `STAT_OPTIONS` and `defaultFormulaGraph()` are superseded. In both combat modes, every hit resolves through Phase 7's `resolveDamage`; there is no separate turn-based damage formula.
+The node-based formula graph, its evaluator, and its canvas are **built in Phase 10**, their first consumer (`EffectMagnitude`). The v0 lines about rewriting `STAT_OPTIONS` and `defaultFormulaGraph()` are superseded. Every hit resolves through Phase 7's `resolveDamage`.
 
-### R.9 ATB
+### R.9 ATB — removed (G3)
 
-`attackSpeed` remains the ATB driver (§5.3). The ATB itself belongs to the turn-based combat mode; Phase 6 provides only the driver. *(Phase 16 v1, 3 Dec 2026: Phase 16 is action combat only, so the turn-based mode and its ATB move to a later turn-based combat phase that the LoreEngine roadmap must place. See `PHASE16_DESIGN.md` §2 and Q4.)*
+The ATB belonged to the turn-based combat mode, which is later (D209). `attackSpeed` stays: it divides `AttackDef.cooldownMs` (F §4.5). The ATB text is in `PHASE6_DESIGN_v0.md`.
 
 ### R.10 Jump
 
@@ -206,7 +206,7 @@ This is the single most load-bearing signature in the whole Zelda arc. Phase 7 f
 
 > ⚠ **Superseded — the formula editor is built in Phase 10, not here (§R.8).**
 
-**No legacy bridge.** v1's `atk`/`def`/`spd` are gone, not aliased. Their successors are `physDamage`, `physDef`, and — for the turn-based ATB specifically — `attackSpeed` (§5.3). The Phase 4 formula editor's `STAT_OPTIONS` and `defaultFormulaGraph()` are rewritten in this phase to match; that's roughly twenty lines of code we own, paid once, versus permanent conceptual debt.
+**No legacy bridge.** v1's `atk`/`def`/`spd` are gone, not aliased. Their successors are `physDamage`, `physDef`, and `attackSpeed`. The Phase 4 formula editor's `STAT_OPTIONS` and `defaultFormulaGraph()` are rewritten in this phase to match; that's roughly twenty lines of code we own, paid once, versus permanent conceptual debt.
 
 ## 4. Data model
 
@@ -335,15 +335,9 @@ Every coefficient lives in the editable `StatRules` block (§9). Defaults below 
 
 Matches the brief exactly: STR → health, weapon damage, physical defense · AGI → stamina, movement speed, attack speed · INT → mana, spell damage, spell resistance.
 
-### 5.3 Turn-based ATB — `spd` is gone, `attackSpeed` replaces it
+### 5.3 ATB — removed (G3)
 
-v1's playtest charged the ATB bar as `spd · dt / 12`. With `spd` deleted, ATB charges off `attackSpeed`:
-
-```
-atbProgress += attackSpeed · dt · ATB_CHARGE_RATE      // default 0.7
-```
-
-This is the semantically correct driver — `attackSpeed` already means "how often this combatant acts" — and it buys a genuinely nice property for free: Phase 7's `attackSpeedMod` on weapons will affect **turn order**, so a greataxe makes you act less often in turn-based mode as well as swing slower in action mode. One stat, both modes, no special-casing.
+`spd` is gone. `attackSpeed` replaces it as "how often this combatant acts" and divides attack cooldowns, so Phase 7's `attackSpeedMod` makes a greataxe swing slower. The turn-based ATB that charged off it is in `PHASE6_DESIGN_v0.md`, for the turn-based phase.
 
 ### 5.4 Damage mitigation
 
@@ -501,7 +495,7 @@ Note `allowImmunity: true` and `immunityRatio: 1.25` are seeded here even though
 
 - **`src/core/types.ts`** — `Attributes`, `StatBlock` v2, `DamageType`, `DerivedKey`, `EffectiveStats`, `StatContribution`, `DerivationInputs`, `StatRules`. Delete v1 `StatBlock`. Remove `moveSpeed` from `CombatantBase`. Narrow `StatKey` to the new derived keys plus `(string & {})`. *(`SCHEMA_VERSION = 2`, `AssetRef`, `factions`, `startMapId` and the database promotions are already present — Phase 5.5 landed them.)*
 - **`src/entity-system.ts`** — `CombatantEntity` gains pools, block/sprint state, `deriveStats`/`effectiveStats`, spend/regen methods; `EntityManager.update(dt)` calls `regen(dt)`; `takeDamage` routes through the §5.4 curve and the `minDamage` floor.
-- **`src/playtest.ts`** — `statsToRecord` sources from `effectiveStats()`; ATB charges off `attackSpeed` (§5.3); block reduces incoming damage; sprint modifies the movement step; attacks are gated on stamina.
+- **`src/playtest.ts`** — `statsToRecord` sources from `effectiveStats()`; block reduces incoming damage; sprint modifies the movement step; attacks are gated on stamina.
 - **`src/GameplayRulesEditor.tsx`** — `STAT_OPTIONS` replaced with str/agi/int + the `DerivedKey` set; `defaultFormulaGraph()` becomes `physDamage − physDef` instead of `ATK − DEF`; new `StatRules` panel.
 - **`src/starter-assets.ts`** — Emberfall's hero and guard re-authored attributes-first.
 - **`src/App.tsx`** — entity inspector shows attributes + a live derived-stats readout instead of editable flat stats; playtest HUD gains a stamina bar.
@@ -519,7 +513,6 @@ Strict `tsc --noEmit`, a production Vite build, plus targeted runtime tests — 
 - **★ Two-pass ordering (the most important test in the phase):** a synthetic contribution of `+3 STR` raises `maxHp`, `physDamage` *and* `physDef` by exactly the §5 coefficients — proving attributes fold in *before* the formulas run. Written now, in Phase 6, even though no real equipment exists yet, so Phase 7 inherits a passing guard rather than writing its own.
 - **Contribution symmetry:** derive-with-contribution then derive-without returns the exact bare baseline. No drift.
 - **Stamina economy:** attacks are refused at 0 stamina; sprint auto-reverts at 0 and resumes past `SPRINT_MIN`; block applies `blockReduction` and guard-breaks at 0; regen respects `regenDelayMs`.
-- **ATB parity:** a combatant with default attributes fills the ATB bar in a comparable time to v0.6.0's `spd`-driven bar — pacing preserved, not accidentally doubled.
 - **Formula evaluator:** `physDamage − physDef` on a v2 stat block returns the expected number; a custom stat key resolves through `custom`; an unknown key resolves to 0 rather than throwing.
 - **Cache invalidation:** editing `StatRules` in the new panel updates every live entity's `effectiveStats()` without a reload.
 - **Version gate:** owned and tested by F Phase 1. Phase 6 adds no version-handling test; it inherits a passing one.
@@ -528,7 +521,7 @@ Strict `tsc --noEmit`, a production Vite build, plus targeted runtime tests — 
 
 - Attributes STR/AGI/INT stored; current pool values stored; **all** maxima and combat stats derived by the pure `deriveStats(base, contrib?)`.
 - **No migration, no legacy `atk`/`def`/`spd` aliases.** v2 is clean. v1 files are rejected, not converted. Emberfall is re-authored.
-- ATB charges off `attackSpeed` — which makes weapon speed affect turn order for free in Phase 7.
+- `attackSpeed` divides attack cooldowns, so weapon speed changes how often you swing (Phase 7).
 - Damage mitigation is a diminishing-returns curve, floored at `minDamage`, never flat subtraction.
 - **Contributions, not mutations** — gear and buffs feed `DerivationInputs`; stored stats are never written by them. Two-pass ordering is specified and tested here.
 - `DamageType` and `DerivedKey` are defined in Phase 6 and consumed unchanged by 7, 8, and 9.

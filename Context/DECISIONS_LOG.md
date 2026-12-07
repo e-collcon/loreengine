@@ -570,3 +570,21 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Q3:** surviving fighters return to the crowd once unseen when an outbreak calms.
   - **Q4:** talking to a reporter pauses its call or run, and `cancel-report` ends it, for 20.18's entity callers too.
   - *(`PHASE20.20_DESIGN.md` v2; P20.20-Q1 to Q4 closed)*
+
+## Stage 1 gaps (7 Dec 2026)
+
+- **D230 — Stage 1 gaps settled.** E, 7 Dec 2026, on the open gaps in `ROADMAP_GAP.md`:
+  - **G5, doors: "I want lockable doors."**
+    - **In Phase 15** (v2 §2.6, chunk 15D), since they are cheap: about one chunk. F's runtime already keeps passability, sight and projectile blocking per cell, and movement, A\* and `castSegment` read those arrays live. A closed door is one per-cell overlay they check, so there are no entity colliders.
+    - **Access.** Keys (Phase 8 items) or faction membership open locks. NPCs open the doors they may open; crowds never open doors.
+    - **One component, several uses:** gates, and portcullises that block movement only.
+    - **Closes** P15-Q1 and G5.
+  - **G4, jump links:** placed in Phase 21 (Traversal), as leaned.
+  - **G8, hirelings:** placed in Phase 23 (Economy & Trade), as leaned.
+  - **G3, turn-based parts: cleaned up now.**
+    - **Removed** from Phases 6, 8, 9, 10, 12, 13 and 14.
+    - **Kept** in frozen copies, `PHASEn_DESIGN_v0.md`, for the turn-based phase.
+    - **New versions:** 6 v7, 8 v8, 9 v6, 10 v7, 12 v9, 13 v5, 14 v3.
+    - **What stays in F:** stepped mode and the `turns` duration. F is built, and the editor's pause-and-step uses stepped mode.
+  - **G1, renumbering:** last, once everything else is clean.
+  - *(`PHASE15_DESIGN.md` v2; `ROADMAP.md` v2.5; `ROADMAP_GAP.md` v21)*

@@ -1,6 +1,6 @@
-# Phase 14 — World Clock, Calendar & Rest · Technical Design (v2)
+# Phase 14 — World Clock, Calendar & Rest · Technical Design (v3)
 
-**Status:** **v2 — reconciled with the Foundation Rewrite (§R).** Design (no code yet)
+**Status:** **v3 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE14_DESIGN_v0.md`.** · **v2 — reconciled with the Foundation Rewrite (§R).** Design (no code yet)
 **Depends on:** Foundation Phases 1–5 (F: tick clock, stepped mode, bus, tint seam, `Duration`), Phase 11 v2 (save, menu), Phase 13 v4 (dialogue pause rules)
 **Blocks:** Phase 15 (fast travel consumes time)
 **Stage:** Stage 1 · **Effort:** High · **Chunks:** two (14A calendar / 14B rest)
@@ -53,7 +53,7 @@ Fast-forwarding eight hours by simulating would mean running tens of thousands o
 
 ### R.3 Pause rules decide whether the client ticks
 
-`TimeRules` are read by the client: with `advanceDuringMenus: false`, the client stops calling `tick` while a menu is open, so nothing advances, including elapsed time. `turnBasedCombat: 'per-turn'` uses F's stepped mode, advancing `msPerTurn` per completed round.
+`TimeRules` are read by the client: with `advanceDuringMenus: false`, the client stops calling `tick` while a menu is open, so nothing advances, including elapsed time.
 
 ### R.4 Day and night use F's tint seam
 
@@ -127,11 +127,8 @@ interface TimeRules {
   advanceDuringDialogue: boolean;        // default TRUE
   advanceDuringMenus: boolean;           // default FALSE
   advanceDuringPausedPlaytest: boolean;  // default FALSE
-  turnBasedCombat: 'paused' | 'per-turn';// default 'per-turn'
 }
 ```
-
-**`per-turn` spends `msPerTurn`** — Phase 10 §5.8's constant, already author-editable in `gameplayRules`, per E. So each completed round advances the world by one turn's worth rather than by however long the player deliberated. A fight is then a fixed cost in game time regardless of how slowly it is played, which is the only version that does not let a thoughtful player burn a day per battle.
 
 The defaults match what most players expect from the genre: conversations happen in the world, menus are outside it.
 
@@ -387,7 +384,7 @@ type Duration =
                              | 'end-of-month' | 'end-of-year' };
 ```
 
-`until` is an **anchor, not a duration**: Monday Madness cast at 11pm lasts one hour, not a full day. That is correct and must be deliberate. `ms` remains canonical and the existing conversion via `msPerTurn` is unchanged, so no authored data migrates.
+`until` is an **anchor, not a duration**: Monday Madness cast at 11pm lasts one hour, not a full day. That is correct and must be deliberate. `ms` remains canonical, so no authored data migrates.
 
 **A2 — Phase 10 v5: game-time cooldowns close a deferral.** §10.5 parked Elder-Scrolls-style once-per-day Greater Powers *"until Phase 14 provides a clock."* It does. `ActiveSkillDef.cooldown` takes the same `Duration` union, so `{ kind: 'until', boundary: 'end-of-day' }` **is** a Greater Power. No new field; the parked feature arrives as a consequence.
 
@@ -405,7 +402,7 @@ type Duration =
 
 - **★ Projection is pure and exhaustive:** `projectGameTime` returns correct year, month, day, weekday, season, hour, and minute across month boundaries, year boundaries, non-uniform month lengths, a 5-day week, a 10-day week, and a single-day week. Property-tested: projecting *N* and *N+1* minutes never skips or repeats a day.
 - **★ One clock:** game time is never stored; changing `msPerGameDay` re-derives existing saves rather than corrupting them.
-- **Pause rules:** with `advanceDuringMenus: false`, elapsed time does not move while the menu is open; with dialogue true, it does; `per-turn` advances exactly `msPerTurn` per completed round regardless of real deliberation time.
+- **Pause rules:** with `advanceDuringMenus: false`, elapsed time does not move while the menu is open; with dialogue true, it does.
 - **★ Catch-up:** sleeping eight hours emits eight `game-hour-changed` events in order, plus `dawn` if crossed; sleeping a full year hits the emission cap and logs rather than hanging.
 - **Weekday anchoring:** a start of `dayNameIndex: 2` puts day 0 on the third day name, and the cycle holds across a year boundary with non-uniform months.
 - **Seasons:** validation rejects partial coverage and overlaps; a wrap-around winter resolves correctly on both sides of the year boundary.
@@ -420,7 +417,7 @@ type Duration =
 ## 11. Decisions locked
 
 - **One elapsed clock**, advancing whenever simulation is unpaused; **game time is derived**, never stored.
-- **Pause behavior is authored** — dialogue advances by default, menus do not, turn-based combat spends `msPerTurn` per round.
+- **Pause behavior is authored** — dialogue advances by default, menus do not.
 - **Week length is the `dayNames` array length**; weekday is anchored at the start date, not computed from an epoch.
 - **Per-month lengths**, with a uniform toggle whose conflict pass defaults to cancel and clamps on force.
 - **Seasons are all-or-nothing** — complete coverage, no unnamed gaps, wrap-around permitted.

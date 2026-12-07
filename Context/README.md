@@ -32,6 +32,7 @@ Everything a new session (any Claudia, Lexie, or a fresh agent) needs to get up 
 | File | What it is |
 |---|---|
 | `ROADMAP_v0.md`, `ARCHITECTURE.md`, `FEATURES.md`, `PHASE5.5_DESIGN.md` | Earlier plans and architecture notes. Superseded where the spec or a §R section says so; kept for rationale. |
+| `PHASE6_DESIGN_v0.md`, `PHASE8_DESIGN_v0.md`, `PHASE9_DESIGN_v0.md`, `PHASE10_DESIGN_v0.md`, `PHASE12_DESIGN_v0.md`, `PHASE13_DESIGN_v0.md`, `PHASE14_DESIGN_v0.md` | Frozen copies of those phases from before their turn-based parts were removed (D230). Kept for the turn-based combat phase; never edited. |
 
 ## Not in this folder
 

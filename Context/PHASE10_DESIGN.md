@@ -1,6 +1,6 @@
-# Phase 10 — Spells, Abilities & Delivery · Technical Design (v6)
+# Phase 10 — Spells, Abilities & Delivery · Technical Design (v7)
 
-**Status:** **v6 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · supersedes v4 · **durations become a `Duration` union including game time and `until` boundaries (§5.8b), which also delivers the Greater Powers parked in §10.5 — from Phase 14 §9 A1/A2**
+**Status:** **v7 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE10_DESIGN_v0.md`.** · **v6 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · supersedes v4 · **durations become a `Duration` union including game time and `until` boundaries (§5.8b), which also delivers the Greater Powers parked in §10.5 — from Phase 14 §9 A1/A2**
 **Depends on:** Foundation Phases 1–5 (F: `castSegment`, factions, acquisition, `StatusEffectDef`, `ActiveEffects`, `Duration`, executor), Phase 6 v5 (pools, `StatContribution`, `StatRules`), Phase 7 v5 (`resolveDamage`, `deal-damage`), Phase 8 v7 (effects, the `learn-skill` seam), Phase 9 v5 (monster stats, attack selection)
 **Schema:** extends v2
 **Recommended effort:** Extra High throughout. This is the largest phase in the arc.
@@ -15,7 +15,7 @@ A gap analysis run against source (not against the docs) found five things this 
 | **Line of sight does not exist.** v1 described `requiresLineOfSight` and `stopsAtTerrain` as "reuse Phase 3's `TerrainService`." False. `visible` is a boolean handed in by the caller, computed in `App.tsx` as `distTiles <= 6`, and `playtest.ts` says so in its own header. There is no occlusion geometry anywhere. | source | §6.1 — `castRay()`, one primitive serving three consumers. Plus acquisition range (§10.1) and a **faction model** (§5.6), which nothing owned. |
 | **`StatusEffectDef` is v1-shaped and contradicts Phase 6 v2.** It uses the deleted `atk`/`def`/`spd` keys, its duration is turn-only, and `tickDamage` is an untyped number that bypasses `resolveDamage` — breaking the one-pipeline law. | source | §5.7 — rewritten. |
 | **Nothing owns buff lifetime.** Phase 8 introduced timed buffs, Phase 6 accepts them as contributions, Phase 10 makes them common — but no component holds the list, ticks it, expires it, or invalidates the stats cache. Stacking was a bare `stackable: boolean` with undefined semantics. | design | §7 — the `ActiveEffectSet`. |
-| **Turn-based mode underspecified.** `actionPointsPerTurn` exists in `TurnBasedConfig` but skills have no AP cost, so a spell is free relative to attacking. `castTimeMs` had no turn-based meaning, which made the entire interruption system action-mode-only. | source | §5.8 — dual-unit durations and `msPerTurn`. |
+| **Turn-based mode underspecified.** `actionPointsPerTurn` exists in `TurnBasedConfig` but skills have no AP cost, so a spell is free relative to attacking. `castTimeMs` had no turn-based meaning, which made the entire interruption system action-mode-only. | source | §5.8 — dual-unit durations and `msPerTurn`. *Removed in v7 (G3): turn-based combat is later (D209).* |
 | **Global cooldown unreconciled.** `ActionRPGConfig.cooldown` is `{ type: 'global' \| 'per-skill' }` — an MMO-style GCD, not what was wanted. | source | §10.5 — `cooldownGroup`, GCD deprecated, Greater Powers parked to Phase 14. |
 
 Three smaller ambiguities are also resolved: a projectile whose homing target dies mid-flight (§8), whether an explosion hits its own caster (§5.3), and whether cooldowns survive a save (§10.6).
@@ -55,7 +55,7 @@ Three smaller ambiguities are also resolved: a projectile whose homing target di
 | §11.1 acquisition | F §7.7, with line of sight and high ground | `fieldOfViewDegrees?` on the `acquisition` component (additive) |
 | §5.7 `StatusEffectDef` v2 | F's `StatusEffectDef` with `restricts`, `flags`, `periodic`, stacking, `stackScope` | The `script` payload (`onApply`, `onTick`, `onExpire`), the `cast` restriction, and the fields `icon`, `dispellable`, `vfxClip` |
 | §7 `ActiveEffectSet` | F's `ActiveEffects` (ticking, expiry, restriction gating, change notification) | Nothing; Phase 6 adds contributions |
-| §5.8 dual-unit durations, §5.8b `Duration` | F's `Duration` union (`ms`, `turns`); Phase 14 adds `game-minutes` and `until` | `cooldown` and `castTime` on skills are `Duration`s |
+| §5.8b `Duration` (§5.8 removed, G3) | F's `Duration` union (`ms`, `turns`); Phase 14 adds `game-minutes` and `until` | `cooldown` and `castTime` on skills are `Duration`s |
 
 **Periodic damage stays in one pipeline.** v5's `periodic: { damage, restore }` is superseded by F's `periodic: { interval, actions }`. Poison is `periodic` with a `deal-damage` action (Phase 7 §R.3), so it meets resistances, RPD, and immunity like every hit.
 
@@ -116,7 +116,7 @@ Attributes are project content (Phase 6 v6 §R.11). Skill `requirements` are key
 
 ## 1. Goal
 
-An editable Active Skill Database that reuses Phase 4's node-based formula editor — generalized from pure damage math into something that also heals, buffs, and applies status — plus the delivery layer that gets a skill from the caster to its victims: targeted, area, cone, beam, and traveling projectiles, in both turn-based and action mode, on both square and hex maps.
+An editable Active Skill Database that reuses Phase 4's node-based formula editor — generalized from pure damage math into something that also heals, buffs, and applies status — plus the delivery layer that gets a skill from the caster to its victims: targeted, area, cone, beam, and traveling projectiles, in action combat, on both square and hex maps.
 
 ## 2. Non-goals
 
@@ -176,12 +176,8 @@ interface ActiveSkillDef {
   resource: SkillResource;        // 'mana' → Spells tab · 'stamina' → Abilities tab
   cost: number;
   cooldownMs: number;             // may be 0
-  cooldownTurns?: number;         // override; otherwise derived via msPerTurn (§5.8)
   cooldownGroup?: string;         // shared timer across skills (§10.5)
   castTimeMs: number;             // 0 = instant; a windup otherwise (§9)
-  castTimeTurns?: number;         // override; otherwise derived (§5.8)
-  actionPointCost: number;        // TURN-BASED only. Default 1. Without this a spell
-                                  // is free relative to attacking.
   interruptible?: boolean;        // default true. false = this cast completes no matter
                                   // what lands on the caster — boss ultimates, rituals.
                                   // Overrides all three §10.3 models for this skill alone.
@@ -353,9 +349,8 @@ interface StatusEffectDef {
   description?: string;
 
   // ── LIFETIME ─────────────────────────────────────────────
-  isPermanent: boolean;           // when true, both durations are ignored entirely
+  isPermanent: boolean;           // when true, the duration is ignored
   durationMs: number;
-  durationTurns?: number;         // override; otherwise derived via msPerTurn (§5.8)
 
   // ── STACKING — a property of the effect, per E ───────────
   stackMode: 'refresh' | 'stack' | 'ignore' | 'independent';
@@ -366,7 +361,6 @@ interface StatusEffectDef {
   contribution?: StatContribution;    // stat bonuses, merged through the SAME path as gear
   periodic?: {                        // DoT and HoT
     intervalMs: number;
-    intervalTurns?: number;
     damage?: DamageInstance;          // TYPED → routes through resolveDamage properly
     restore?: { pool: 'hp' | 'mana' | 'stamina'; amount: EffectMagnitude };
   };
@@ -401,7 +395,7 @@ interface StatusEffectDef {
 
 ### 5.8b The `Duration` union — three units and an anchor
 
-Phase 14 amendment A1. `durationMs` plus an optional `durationTurns` cannot express *"for the rest of the day"*, which is what a day-gated spell needs:
+Phase 14 amendment A1. `durationMs` cannot express *"for the rest of the day"*, which is what a day-gated spell needs:
 
 ```ts
 type Duration =
@@ -417,32 +411,17 @@ Applies to `StatusEffectDef.duration`, `Effect.buff` duration, and `ActiveSkillD
 
 **`until` is an anchor, not a duration.** *Monday Madness* cast at 11pm lasts one game hour, not a full day. That is the correct behavior and it has to be deliberate, because an author reading "until end of day" will otherwise assume a fixed length.
 
-**`ms` remains canonical** and §5.8's `msPerTurn` conversion is unchanged, so nothing authored migrates. A project with `CalendarDef.enabled: false` simply never sees the two game-time kinds in its pickers.
+**`ms` remains canonical**, so nothing authored migrates. A project with `CalendarDef.enabled: false` simply never sees the two game-time kinds in its pickers.
 
 **This closes the Greater Powers deferral in §10.5.** A cooldown of `{ kind: 'until', boundary: 'end-of-day' }` **is** a once-per-day power. No new field — the parked feature arrives as a consequence of the union, exactly as that section predicted it would once a clock existed.
 
-> ⚠ **Superseded — durations are F's `Duration` union (§R.1).**
+### 5.8 Dual-unit durations — removed (G3)
 
-### 5.8 Dual-unit durations — one authored value, both combat models
+Turn-based combat is later (D209), so durations here have one unit, through F's `Duration` union (§R.1). The turn conversion, turn-based cast times and `actionPointCost` are in `PHASE10_DESIGN_v0.md`, for the turn-based phase.
 
-LoreBrix ships turn-based *and* action mode, and every duration in this phase needs meaning in both. Forcing creators to fill in two units for every field is a tax nobody will pay accurately.
+## 6. Delivery geometry — one pure resolver
 
-**The rule:** milliseconds are canonical. A turn value is **derived** as `ceil(ms / msPerTurn)` unless an explicit `*Turns` override exists.
-
-```ts
-// project.gameplayRules
-msPerTurn: number;              // default 3000
-```
-
-Applies uniformly to skill `cooldown`, skill `castTime`, status `duration`, and periodic `interval`. Overrides exist because a 3-turn poison should sometimes be exactly 3 turns rather than whatever 9 seconds rounds to.
-
-**Cast time in turn-based mode** is the piece that was undefined. `castTimeTurns > 0` means the skill is **committed now and resolves N turns later**; the caster is locked in for that window. Which means interruption (§10.3) works identically in both modes — any qualifying hit landing during the committed turns runs the same three checks. No second mechanic, no special case.
-
-**Action points:** `actionPointCost` (default 1) is spent from `TurnBasedConfig.actionPointsPerTurn`. Without it a spell costs nothing relative to a basic attack, which is the kind of imbalance that only shows up in playtest.
-
-## 6. Delivery geometry — one pure resolver, two combat modes
-
-LoreBrix ships **turn-based and action mode**, and a traveling projectile is meaningless in a turn-based ATB fight. This is the sharpest integration question in the phase, and the answer is a clean split:
+Every delivery resolves through one pure function:
 
 ```ts
 // Pure geometry. No entities are mutated; no time passes.
@@ -455,8 +434,8 @@ resolveTargets(
 ): CombatantEntity[]
 ```
 
-- **Instant shapes** — `self`, `single-target`, `area`, `cone`, `beam` — call `resolveTargets` and apply effects immediately. **Identical in both modes.** Action mode plays a visual; turn-based skips it.
-- **Projectiles** — in **action mode** they are real entities with real travel and real collision (§7). In **turn-based** mode they resolve analytically the instant they're cast: a homing projectile hits its chosen target; a non-homing one hits the first candidate along the aim vector, or nothing. Same outcome the simulation would produce, computed without simulating it.
+- **Instant shapes** — `self`, `single-target`, `area`, `cone`, `beam` — call `resolveTargets` and apply effects immediately, with a visual.
+- **Projectiles** are real entities with real travel and real collision (§7).
 
 > ⚠ **Superseded — hex-only, with a vertical band; see §R.3.**
 
@@ -526,8 +505,7 @@ class ActiveEffectSet {
   dispelFrom(sourceEntityId): void;               // dispel by caster
   contributions(): StatContribution[];            // → DerivationInputs.buffs
   restrictions(): Set<Restriction>;               // → canMove/canAttack/canCast/…
-  tick(dtMs: number): void;                       // action mode
-  tickTurn(): void;                               // turn-based mode
+  tick(dtMs: number): void;
 }
 ```
 
@@ -585,8 +563,6 @@ Two details that are easy to get wrong and are therefore specified:
 
 - **`hitIds` exists because of `pierce`.** Without it, a piercing projectile whose collision radius overlaps a victim for three consecutive frames hits them three times.
 - **Explosion on terrain impact still detonates.** A fireball that hits a wall should explode against the wall, damaging anyone standing next to it. Only a non-explosive projectile vanishes silently.
-
-**Turn-based mode never instantiates this class.** §6's analytic path covers it.
 
 ## 9. Healing — its own path, per E
 
@@ -748,7 +724,7 @@ Phase 9 §6.3's attack-selection AI — *random among currently off-cooldown att
 
 1. off cooldown, **and**
 2. affordable from the caster's current pool, **and**
-3. **the target is actually within the skill's delivery range** — new, and the one that matters. Without it a monster burns its turn casting a 3-tile cone at something 8 tiles away, which reads to a player as a broken enemy rather than a missing check.
+3. **the target is actually within the skill's delivery range** — new, and the one that matters. Without it a monster wastes a cast on a 3-tile cone at something 8 tiles away, which reads to a player as a broken enemy rather than a missing check.
 
 Smarter prioritization (open with the big spell, heal at low HP, save the escape ability) remains explicitly deferred, exactly as Phase 9 deferred it.
 
@@ -804,12 +780,12 @@ The Spells/Abilities split is a filter over one list in both modes, exactly as �
 Honest scope note: this phase is larger than Phase 7, and the v2 fold made 10A materially bigger. §5 and §6 are a database and pure geometry; §8 is a **new entity type inside the frame loop**. Those are different kinds of risk and they should not share a verification gate.
 
 **Phase 10A — Foundations, skills, effects, and instant delivery.**
-`castRay()` and the terrain sight/projectile flags (§6.1) · the faction model (§5.6) · acquisition range (§11.1) · `StatusEffectDef` v2 plus the Phase 4 status panel rewrite (§5.7) · the `ActiveEffectSet` (§7) · dual-unit durations and `msPerTurn` (§5.8) · `ActiveSkillDef`, the widened `Effect` type, `resolveHeal`, `knownSkills` + cast/learn API, cooldown groups · `resolveTargets` for self/single-target/area/cone/beam, spread-of-beams · the Database editor and the delivery preview · enemy casting for instant shapes. Turn-based mode is *complete* at the end of 10A. Action mode gets everything except traveling projectiles.
+`castRay()` and the terrain sight/projectile flags (§6.1) · the faction model (§5.6) · acquisition range (§11.1) · `StatusEffectDef` v2 plus the Phase 4 status panel rewrite (§5.7) · the `ActiveEffectSet` (§7) · `ActiveSkillDef`, the widened `Effect` type, `resolveHeal`, `knownSkills` + cast/learn API, cooldown groups · `resolveTargets` for self/single-target/area/cone/beam, spread-of-beams · the Database editor and the delivery preview · enemy casting for instant shapes. At the end of 10A, everything works except traveling projectiles.
 
 **Honest note on 10A's size after the fold.** A raycast primitive, a faction model, a status-effect rewrite, and a new runtime subsystem are four things that were not in v1's estimate. If 10A needs splitting during implementation, the clean seam is **immediately after the `ActiveEffectSet`**: everything up to that point is engine foundation that Phases 11–17 also consume, and everything after it is skill authoring that only this phase needs.
 
 **Phase 10B — The projectile runtime.**
-`ProjectileEntity`, homing steering, collision against the spatial hash, terrain impact, explosions, pierce, spread-of-projectiles, and the analytic turn-based equivalents.
+`ProjectileEntity`, homing steering, collision against the spatial hash, terrain impact, explosions, pierce and spread-of-projectiles.
 
 10A is a working, shippable spell system on its own. If tokens run out mid-arc, stopping after 10A leaves LoreBrix in a coherent state rather than a half-built one — which is the same reason Phases 1–5 were chunked in the first place.
 
@@ -826,7 +802,6 @@ Strict `tsc`, production build, runtime tests. The geometry set is the priority,
 - **★ Projectile despawns on hit:** default `pierce: 0` produces exactly one victim; `pierce: 2` produces three, and never the same victim twice even across consecutive frames.
 - **Explosive impact:** an explosive projectile hitting entity A also damages B standing 1 tile away; hitting a *wall* still detonates and damages anyone adjacent.
 - **Homing:** reaches a stationary target; with a finite `turnRateDegPerSec`, a faster-moving target escapes.
-- **Turn-based parity:** a homing projectile cast in turn-based mode damages the same target the action-mode simulation reaches. Casting in turn-based instantiates zero `ProjectileEntity`s.
 - **Damage routes through the one pipeline:** a fire spell meets fire resistance, is stopped by a 100% RPD ghost (Phase 9), and can be amplified by `ignoreResistPercent`. No spell-specific damage math exists anywhere.
 - **Healing:** clamps at derived max and reports `overheal`; a fully-armored target is healed exactly as much as a naked one (proving no coupling to the damage path); healing at full HP returns `healed: 0` rather than `minDamage`.
 - **Formula magnitudes:** an effect scaling on `spellPower` returns different numbers for a 5-INT and a 20-INT caster; a `fixed` magnitude ignores stats entirely.
@@ -838,8 +813,6 @@ Strict `tsc`, production build, runtime tests. The geometry set is the priority,
 - **Status payloads:** a periodic tick routes through `resolveDamage` and is therefore reduced by matching resistance and zeroed by 100% RPD — proving poison obeys the one-pipeline law; `restricts: ['cast']` makes `canCast` return `restricted`; `isPermanent` never expires; `onExpire` scripts fire exactly once.
 - **★ Stats cache invalidation:** applying, stacking, and expiring a contribution effect each change `effectiveStats()` immediately, with no reload.
 - **Equipment is not an effect:** equipping and unequipping a ring twenty times leaves stats byte-identical, with the `ActiveEffectSet` empty throughout.
-- **Dual-unit durations:** a 9000 ms status with `msPerTurn: 3000` reports 3 turns; an explicit `durationTurns: 5` override wins over the derivation.
-- **Turn-based casting:** `castTimeTurns: 2` resolves on the correct turn, spends `actionPointCost` from the turn's budget, and a qualifying hit during the committed window runs the identical §10.3 interruption checks.
 - **Cooldown groups:** casting one member of a group puts every member on cooldown; a skill with no group is unaffected.
 - **Save round-trip:** cooldowns and active effects survive save → load with correct remaining durations; a permanent effect survives with no timer; an in-flight projectile and an in-progress windup are discarded.
 - **Cost & cooldown:** casting at insufficient resource returns `insufficient-resource` and spends nothing; an interrupted windup spends nothing *and starts no cooldown*; `canCast` agrees with `cast` in every case.
@@ -859,7 +832,7 @@ Strict `tsc`, production build, runtime tests. The geometry set is the priority,
 - **Phase 8's effect vocabulary is widened, not duplicated** — magnitudes become `fixed | formula`, and items inherit formula scaling for free.
 - **Damage runs through Phase 7's single `resolveDamage`.** Healing runs through a separate pure `resolveHeal` with no resistances, no armor, no immunity, no floor.
 - **All delivery geometry is world-space**, so every shape works unchanged on square and hex-iso maps.
-- **Instant shapes resolve identically in both combat modes; projectiles are simulated in action mode and resolved analytically in turn-based.**
+- **Instant shapes resolve at once; projectiles are simulated entities.**
 - **`knownSkills` lives on `CombatantBase`** → enemy casting is data, not a parallel system. Monsters use Phase 9 v2's `maxMana`.
 - **Non-homing projectiles must intersect a hitbox and despawn on hit** (`pierce: 0` default). Explosives detonate on entity *and* terrain impact.
 - **`spread` applies to projectiles and beams alike**; each instance resolves independently.
@@ -869,9 +842,8 @@ Strict `tsc`, production build, runtime tests. The geometry set is the priority,
 - **Only the player earns EXP.** `ownerId` on a projectile is for faction filtering, never kill credit.
 - **`castRay()` is the single occlusion primitive**, marching in world space so one implementation serves square and hex. Terrain distinguishes blocking movement, sight, and projectiles. Acquisition requires line of sight by default.
 - **Factions are explicit data** (`hostileTo` lists), owned here because both spell targeting and acquisition need them.
-- **`StatusEffectDef` v2**: `isPermanent`, dual-unit durations, `StatContribution` payloads, typed periodic damage through `resolveDamage`, and `restricts` as the mechanism behind stun. Stacking is a property of the effect (`refresh | stack | ignore | independent`) with `stackScope`.
+- **`StatusEffectDef` v2**: `isPermanent`, a `Duration`, `StatContribution` payloads, typed periodic damage through `resolveDamage`, and `restricts` as the mechanism behind stun. Stacking is a property of the effect (`refresh | stack | ignore | independent`) with `stackScope`.
 - **The `ActiveEffectSet` owns buff and status lifetime** — ticking, expiry, restriction gating, and stats-cache invalidation. **Equipment never enters it.**
-- **Milliseconds are canonical; turns are derived** via `msPerTurn` unless explicitly overridden. Skills carry an `actionPointCost`. Cast time in turn-based means committed-now-resolves-in-N-turns, so interruption works identically in both models.
 - **Per-skill cooldowns plus `cooldownGroup`.** The MMO-style global cooldown flag is deprecated; once-per-day powers wait for Phase 14's clock.
 - **Cooldowns and active effects persist into the save.** In-flight projectiles and in-progress windups do not.
 - **Ships in two verified chunks, 10A and 10B.** 10A is coherent and shippable alone.

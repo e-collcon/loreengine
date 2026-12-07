@@ -1,6 +1,6 @@
-# Phase 13 — Dialogue, Shops & World Interaction · Technical Design (v4)
+# Phase 13 — Dialogue, Shops & World Interaction · Technical Design (v5)
 
-**Status:** **v4 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **v3 — all six questions and all five gaps resolved. Nothing outstanding.**
+**Status:** **v5 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE13_DESIGN_v0.md`.** · **v4 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · **v3 — all six questions and all five gaps resolved. Nothing outstanding.**
 **Depends on:** Foundation Phases 1–5 (F: executor, evaluator, factions, commands), 6 v5 (block), 7 v5 (`deal-damage`, weapon tags), 8 v7 (currency, shops, `has-currency`), 9 v5 (`directStats`, loot), 10 v6 (node canvas, `pacify` effect), 11 v2 (save, menu), 12 v8 (`explain()`)
 **Blocks:** Phase 13.5 (quest turn-in runs through the dialogue runner)
 **Stage:** Stage 1 · **Effort:** Extra High · **Chunks:** two (13A / 13B)
@@ -481,8 +481,6 @@ While blocking, interact with a hostile NPC
   → NPC has none                     → nothing happens (a monster will not parley)
 ```
 
-**In turn-based combat it costs a turn**, consistent with §7.3b — opening a parley is an action, and the enemy gets to respond to it.
-
 ### 6.2c Yield and bribe — authored conditions now, a curve later
 
 E sketched a fuller model: faction standing on a 0–100 scale, with yield chance on a curve against the player-versus-enemy level gap, and bribe as that curve converted to currency. Then asked whether it is overspec.
@@ -566,17 +564,9 @@ This is the same discoverable-progression loop as armor penetration versus plate
 
 ### 7.3b Damaging the world in and out of combat
 
-Per E, two behaviors rather than one rule:
+**Free, in combat and out.** Chopping a tree is world interaction, not a combat action. In a fight, stamina still applies, since a swing is a swing.
 
-| situation | behavior |
-|---|---|
-| **Outside combat** | Free. Chopping a tree is world interaction, not a combat action. No turn cost in either combat model. |
-| **Inside combat, action model** | Free — action mode has no turn economy to spend. Stamina still applies, since a swing is a swing. |
-| **Inside combat, turn-based model** | **Costs a turn**, priced like any attack: `actionPointCost`, stamina, and the ATB bar. A barrier in the middle of a fight is a tactical choice with a price. |
-
-This is the right split. Outside combat, charging a turn for chopping firewood would be absurd; inside a turn-based fight, *not* charging one makes a destructible barrier a free action and breaks the turn economy — a player would clear every obstacle for nothing while the enemy waits.
-
-**It depends on a notion of "in combat"** (§13 G1). That is Phase 16's `in-combat` (`PHASE16_DESIGN.md` §5): the player is in combat while a hostile has acquired them, and for a short linger after the last traded hit. The turn-based row waits for the turn-based combat phase; Phase 16 v1 builds action combat only. In action mode the question never arises, since both rows are "free." *(Phase 16 v1, 3 Dec 2026: the interim definition, "turn-based selected and at least one hostile has acquired the player", is deleted.)*
+*E's two-behavior rule (Q3) also charged a turn inside turn-based combat. That half was removed in v5 (G3) and waits for the turn-based phase; it is in `PHASE13_DESIGN_v0.md`.*
 
 ### 7.4 Respawn
 
@@ -632,7 +622,7 @@ Split there because 13A is one deep system with a hard editor, and 13B is three 
 - **★ Save mid-conversation:** saving during dialogue, reloading, and re-interacting routes to the correct entry point given the flags already set; a `replay: 'once'` tree saved mid-conversation is still completable after reload.
 - **★ Conversation scope:** a `conversation`-scoped variable resets on a normal end, on the player closing the window, and on an interruption; it never appears in a serialized save.
 - **Shop conditions:** failing `openConditions` shows `closedText` and does not open, via a dialogue choice, a map trigger, and an item script alike.
-- **Destructible turn cost:** outside combat, chopping costs no turn in either model; inside turn-based combat it spends `actionPointCost` and the ATB; in action mode it never costs a turn.
+- **Destructibles in combat:** chopping costs only the swing's stamina, in combat and out.
 - **Destructibles:** damage advances state at each threshold; `requiredTags` rejects the wrong tool with the glance feedback; loot drops as `PickupEntity` (Phase 8 §7.5); a prop's collider changes with state while a doodad's stays null; each respawn rule fires correctly and survives a reload.
 - **Non-regression:** Phase 5.5–12 tests pass. Emberfall's villager still talks, with its tree re-authored onto entry points.
 
@@ -647,11 +637,11 @@ Split there because 13A is one deep system with a hard editor, and 13B is three 
 - **Destructibility is a shared trait** on props and doodads, with a state list rather than a boolean, damage through `resolveDamage`, and `requiredTags` as the tool gate.
 - **`provokable` defaults to false.** Provocation writes a grudge (D213); **`pacify` clears it** via yield, bribe, or a Phase 10 skill effect. `propagateToFaction` (default false) decides duel versus town.
 - **Two dialogue slots per NPC** — a friendly tree and a hostile tree. Which opens is decided by current faction, which is what makes yield and bribe ordinary dialogue rather than new mechanisms.
-- **Parley is block-then-interact** (§6.2b). Blocking already costs stamina, cuts movement, and forbids attacking, so the vulnerability is paid for by a mechanic that already exists. Costs a turn in turn-based combat.
+- **Parley is block-then-interact** (§6.2b). Blocking already costs stamina, cuts movement, and forbids attacking, so the vulnerability is paid for by a mechanic that already exists.
 - **Yield and bribe are authored conditions, not a hidden curve.** Visible, debuggable, and explainable to the player. The curve arrives with faction standing (§6.5).
 - **Saving mid-conversation is allowed.** Dialogue position is not serialized; entry points make resumption graceful. `replay: 'once'` trees are marked complete on `end()`, never on `start()` — which is what makes it safe.
 - **One faction, many tags.** Factions answer hostility; `tags` answer grouping. Multi-faction membership is additive later if tags prove insufficient.
-- **Destructibles are free outside combat and in action mode; inside turn-based combat they cost a turn.**
+- **Destructibles are free in combat and out; a swing still costs stamina.**
 - **`conversation` joins Phase 12's scope enum**, reset by the runner on `end()`.
 - **Shops carry their own `openConditions`**, because `open-shop` fires from four routes and only one of them passes through dialogue.
 - **Ships as 13A (dialogue) and 13B (commerce and world).** 13A is what Phase 13.5 needs.
@@ -662,7 +652,7 @@ Split there because 13A is one deep system with a hard editor, and 13B is three 
 |---|---|---|
 | 1 | Spent `once` choices — removed or replaced? | **Both**, via optional `replacedByText` (§3.5b). |
 | 2 | Can a shop refuse to open on conditions? | **Yes** — `ShopDef.openConditions` + `closedText` (§5.1b). E overruled my lean, correctly: `open-shop` fires from four routes and only one is dialogue. |
-| 3 | Destructibles in turn-based combat? | **Two behaviors** — free outside combat and in action mode; costs a turn inside turn-based combat (§7.3b). |
+| 3 | Destructibles in turn-based combat? | **Two behaviors** — free outside combat and in action mode; costs a turn inside turn-based combat (§7.3b). The turn-based half waits for the turn-based phase (G3). |
 | 4 | Is provocation reversible? | **Yes** — `pacify` via yield, bribe, or skill effect (§6.2). |
 | 5 | Does provoking anger the faction? | **A flag, default false**, per NPC (§6.3). |
 | 6 | Conversation-scoped variables? | **Yes** — a fourth Phase 12 scope (§3.8). E overruled my `reset-variables` lean, correctly. |
@@ -673,9 +663,7 @@ Two of my six leans were overruled, and both for the same reason: I had optimize
 
 **G1 — "In combat" is undefined. → Interim call accepted, flagged for Phase 16. → Resolved by Phase 16 v1 (3 Dec 2026): `in-combat`, `PHASE16_DESIGN.md` §5. The interim rule below is deleted, not maintained; it is kept here as history.**
 
-Combat is active when the turn-based model is selected **and** at least one hostile entity has acquired the player. Good enough to implement §7.3b, and it uses Phase 10's acquisition rather than inventing state.
-
-E's note for later, recorded so it does not get lost: **combat should have a real start and end**, where the encounter ends once every enemy that had acquired the player has exited its combat state. That is a proper encounter object, it belongs to **Phase 16 (Combat Staging)**, and it replaces this interim rule wholesale. The known edge until then: one distant archer who has acquired you keeps "combat" active, so every tree-chop costs a turn until you break line of sight.
+*The interim rule and E's note that led to Phase 16 are in `PHASE13_DESIGN_v0.md`.*
 
 **G2 — Talking to a hostile NPC. → Block and interact. §6.2b.**
 

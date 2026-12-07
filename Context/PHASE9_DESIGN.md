@@ -1,6 +1,6 @@
-# Phase 9 — Enemy Database, Resistance & Loot · Technical Design (v5)
+# Phase 9 — Enemy Database, Resistance & Loot · Technical Design (v6)
 
-**Status:** **v5 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · supersedes v3 · **the Phase 8 loot dependency is resolved**
+**Status:** **v6 — turn-based parts removed (G3, D230); the earlier text is kept in `PHASE9_DESIGN_v0.md`.** · **v5 — reconciled with the Foundation Rewrite (§R).** Design (no code yet) · supersedes v3 · **the Phase 8 loot dependency is resolved**
 
 ### Changes in v3 (roadmap renumber + the monster stat-mapping gap)
 
@@ -309,9 +309,8 @@ interface LootTable {
    * FALSE (default) → drops spawn as PickupEntity on the ground (Phase 8 §7.5).
    * TRUE            → drops resolve straight into the wallet and inventory on death.
    *
-   * This is the turn-based answer, and it is a per-table creator choice rather than
-   * an engine-wide law: in a turn-based fight there is no walking over things, so a
-   * pile on the floor is unreachable by construction.
+   * For drops that should never sit on the floor: a kill over a chasm or deep
+   * water, a quest reward. A per-table creator choice rather than an engine-wide law.
    */
   autoCollect: boolean;
 }
