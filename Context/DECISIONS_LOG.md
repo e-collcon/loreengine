@@ -470,3 +470,35 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Renamed:** `storyMode`, `storyModeLabel` and `set-story-mode`. The default player-facing label is "Story Mode".
   - **Unchanged:** the label stays authored. D220 keeps its original wording as history.
   - *(`PHASE20.5_DESIGN.md` v3)*
+
+## Phase 20.18 design (7 Dec 2026, Claudia)
+
+- **D222 — Phase 20.18 v1: Crime & Bounty.** E, 7 Dec 2026: model it on Oblivion (basic bounty), GTA San Andreas (tiered wanted level), Skyrim (bounty per faction), Fallout: New Vegas (faction relations instead of bounty) and Cyberpunk 2077 (faction relations plus NCPD's five stars). Two Cyberpunk mods are inspiration for the dynamics: NCPD Prevention Police Enhancement and Reinforcements – Gang vs Gang. "With all your powers combined, make it happen."
+  - **Claudia's design calls, open to E's veto:**
+    - **Four separate dials** a game combines: standing (Phase 18), bounty (the variable `bounty_<faction>`), heat (a chase per faction with a response), and hunters. The editor's five presets reproduce the five models.
+    - **Crimes are authored.** Assault and murder reuse Phase 18's harm rule. Territory decides which law files a crime, and a region beats a whole map.
+    - **Witnesses and calls.** Law members file at once. Any other witness makes a timed call, and killing or downing the caller stops it, after the mods' reinforcement calls. Gangs' calls for backup raise their heat.
+    - **Hostility comes from the law's wanted state,** as a resolver layer after grudges and disguises, so paying a bounty needs no grudge cleanup.
+    - **Arrests:** enforcer brains, `start-dialogue`, then pay, jail, bribe, persuade or resist. Jail is a time skip with confiscation and a move to a release anchor. Surrender is Phase 13's parley.
+    - **Escape and busted:**
+      - Responders spawn out of sight. Escape means staying unseen for the tier's time, and being seen resets the timer.
+      - Arrest-mode tiers bust the player, as step 2 of the player's rule order, ahead of region knockouts and Story Mode.
+    - **Theft and trespass:**
+      - Ownership on placements; owned pickups need an interaction.
+      - Stolen goods are flagged, and only fences buy them.
+      - Trespass warns before it becomes a crime.
+    - **Disguises** fool rank-and-file members but not officers. **Hunters** cover Skyrim's bounty collectors and New Vegas's hit squads.
+    - **Responders and hunters** are saved on the current map and dismissed before a map change.
+    - **NPC crime and gang wars are gap G9,** later.
+  - **Sources:** Nexus 9863 was linked twice. Nexus 24243 could not be opened; its description comes from a third-party index whose summary is unverified.
+  - *(`PHASE20.18_DESIGN.md` v1; open: P20.18-Q1 to Q7)*
+- **D223 — Phase 20.18's open questions answered.** E, 7 Dec 2026: "I go with your recommendation with notes."
+  - **Q2, Q4–Q7 as leaned:** disguises now; unseen theft marks goods stolen; bounty never fades by itself; NPC crime and gang wars later (G9); the star cap can be raised in play.
+  - **Q1, with E's note.** E asked how a busy-street report connects the crime to the player, and proposed an area-wide heat map, as in Need for Speed: Hot Pursuit and Carbon. Unseen crimes in an area raise its heat, and staying there too long while it is high connects you to the crime. The heat-to-detection ratio can be toggled. Built as:
+    - **Watched regions:** a busy street is a region the author marks `watch`, and the editor offers every crowd spawner's region.
+    - **Suspicion:** each watched region holds 0–100. Unseen crimes raise it and are held as pending crimes. It decays hourly, and at 0 the case goes cold.
+    - **Exposure:** lingering at or above the threshold raises exposure at `detectionRatio × suspicion / 100` per `lingerMs`, and 0 never identifies. At full exposure the pending crimes are filed.
+    - Crowd agents still witness nothing.
+    - **Claudia's naming call, open to E's veto:** the number is called *suspicion*, because *heat* already means the star chase. The HUD label is authored and defaults to "Heat".
+  - **Q3, with E's note.** Jail can cost proficiency progress and character level progress, each with its own per-day setting, off at 0, and listed proficiencies are exempt. A whole level is never lost. Companions are not jailed and lose nothing.
+  - *(`PHASE20.18_DESIGN.md` v2)*

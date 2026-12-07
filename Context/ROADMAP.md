@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v1.7, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v1.9, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
 **Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`).
 
@@ -10,6 +10,8 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v1.9 | Phase 20.18 v2: every question answered (D223); busy streets by suspicion, jail progress loss. | E, 7 Dec 2026 |
+| v1.8 | Phase 20.18 Crime & Bounty designed (D222): effort Extra High, three chunks. NPC crime and gang wars added as later, unplaced work. | `PHASE20.18_DESIGN.md` v1 |
 | v1.7 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
 | v1.6 | Phase 20.5 v2: every question answered, Baby Mode added (D220). | E, 7 Dec 2026 |
 | v1.5 | Phase 20.5 designed (D219): effort Extra High, three chunks, larger than v0's estimate because of switch control. Hirelings added as later, unplaced work. Phase 19's row corrected to v2. | `PHASE20.5_DESIGN.md` v1 |
@@ -58,7 +60,7 @@ Every phase below has a design document except where marked. Effort is the desig
 | 15 | 19 | Audio | v2 | Extra High | F built the basic mixer; Phase 19 makes sound positional, streams music, adds ambience, voice and UI sounds, and prepares every later phase's audio |
 | 16 | 20 | NPC Schedules & Crowds | v2 | Extra High | Residents, crowds as a pure function; seams for 20.5, 20.18, 21–23 |
 | 17 | 20.5 | Companions & Followers | v3 | Extra High; three chunks | Switch control (the protagonist and the controlled character are separate roles), packs, escorts, summons and pets, Story Mode. Reuses Phase 16's incapacitation, Phase 18's relations and Phase 20's residents. Makes Phase 13.5's escort objectives playable |
-| 18 | **20.18** | **Crime & Bounty** | Not designed | — | See §3 |
+| 18 | **20.18** | **Crime & Bounty** | v2 | Extra High; three chunks | Four dials (standing, bounty, heat, hunters) with five presets after Oblivion, GTA San Andreas, Skyrim, New Vegas and Cyberpunk; witness calls that can be interrupted; busy streets that remember unseen crimes; arrests, jail, theft, trespass, disguises. See §3 |
 | 19 | **20.19** | **Perk Trees** | Not designed | — | Spends Phase 17 proficiency levels; placed before Phase 21 (D216) |
 
 ### Why this order
@@ -72,7 +74,7 @@ Every phase below has a design document except where marked. Effort is the desig
 
 **Decided by E on 6 Dec 2026 (P18-Q4, D213): a separate phase, added on top of the current ones.**
 
-**Scope, to be designed:** consequences for crimes beyond standing. Fines and bounties per faction or region, guards who demand payment or make an arrest, and jail or another penalty.
+**Scope (designed in `PHASE20.18_DESIGN.md` v2):** consequences for crimes beyond standing. Fines and bounties per faction or region, guards who demand payment or make an arrest, and jail or another penalty.
 
 **Builds on:**
 - **Phase 18:** witnesses, and standing per faction, which already covers being disliked.
@@ -91,6 +93,7 @@ Placed after Phase 20.5 for that last dependency.
 | Jump links in pathfinding | Backlog | — | F §7.9c; gap G4 |
 | Entity occluders (doors that block movement and sight) | Backlog, tied to P15-Q1 | — | Gap G5 |
 | Hirelings: paid followers with contracts and wages | Unplaced (E left them out of Phase 20.5) | Phase 20.5 (followers), Phase 23 (economy) | D219; gap G8 |
+| NPC crime and gang wars: NPCs who steal and get arrested; gangs with heat against each other | Unplaced, beside crowd scripting | Phase 20.18 (calls, heat), crowd scripting (G7) | D222; gap G9 |
 
 ## 5. Stages 2 and 3, from Roadmap v0
 
