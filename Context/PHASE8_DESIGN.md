@@ -126,7 +126,7 @@ Establish the item system that everything else hangs off: a taxonomy that cleanl
 - **Shop UI, buying/selling flow, money-changers** → **Phase 14** (was numbered 12 before the roadmap revision). Phase 8 defines the *data* a shop needs (prices, accept-lists, value overrides) and the wallet API; the storefront is later.
 - **Spell learning from spellbooks** → Phase 10. A spellbook here is a non-perishable usable that fires a `learn-skill` action; the Skill system that *receives* it lands in Phase 10 (§4.5).
 - **Loot drops** → Phase 9 (enemies).
-- **Crafting** — ores and ingots exist as *cargo* and can be required by scripts or quests. Actual crafting recipes are not requested and are not built.
+- **Crafting** — ores and ingots exist as *cargo* and can be required by scripts or quests. Actual crafting recipes are not built here; they belong to Phase 31, Crafting (D233).
 - **Economy, trading skill, price manipulation** → out of scope, per §0.6.
 
 ## 3. The central design decision: one `ItemDef`, with equipment as a *reference*

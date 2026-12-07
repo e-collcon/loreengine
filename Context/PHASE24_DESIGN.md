@@ -48,7 +48,7 @@ E asked for one perk tree engine that combines:
 
 E also asked to **optimize for a scalable design.** §14 sets the limits, and §6.3 keeps evaluation proportional to what changed.
 
-Renumbering on the same day (D224): Crowd Scripting is Phase 25, NPC Crime & Faction Wars Phase 29 (renamed by D232), and Stage 3 is Phases 30–36.
+Renumbering on the same day (D224): Crowd Scripting is Phase 25, NPC Crime & Faction Wars Phase 29 (renamed by D232), and Stage 3 follows Stage 2 (Phases 33–39 since D233).
 
 ### 0.2 Is this the right phase?
 
@@ -108,8 +108,8 @@ All of it is one engine whose cost grows with what changes, not with how many pe
 | 27 Weather | Cold resistance perks | `resistBonuses` already work; any weather number registers a key | Its keys |
 | 28 Economy | Barter perks | Price modifiers already registered for shops (§7.3) | Market keys |
 | 29 NPC Crime & Faction Wars | Gang leaders with perks | Fixed perks on archetypes | — |
-| 30 Localization | Perk names and descriptions | All text authored | Locales |
-| 36 Mobile & Touch | The tree screen on phones | Layouts are data (§8.1); the client picks the presentation | Touch layout |
+| 33 Localization | Perk names and descriptions | All text authored | Locales |
+| 39 Mobile & Touch | The tree screen on phones | Layouts are data (§8.1); the client picks the presentation | Touch layout |
 
 ---
 

@@ -112,7 +112,7 @@ Enforce the project/save boundary that Phases 6–10 have deferred to this phase
 - **Accounts, publishing, discovery, cloud sync, version reconciliation** — Stage 2. `projectVersionId` is written from day one (§4.4) but nothing reconciles it.
 - **The World Map screen** — Phase 17. The menu ships the entry, disabled, with a tooltip rather than a lie.
 - ~~**Audio playback**~~ — *superseded: F Phase 3 ships the mixer, and the volume sliders are live (§R.5).*
-- **Quests, achievements, statistics screens** — unowned, and not silently absorbed here. *(Permadeath was previously listed as a flagged non-request; it is now in scope — §5.1.)*
+- **Quests, achievements, statistics screens** — not absorbed here. Quests are Phase 15; achievements and statistics are Phase 34, Accounts & Identity (D233). *(Permadeath was previously listed as a flagged non-request; it is now in scope — §5.1.)*
 - **Controller and touch input** — the binding model is device-agnostic on purpose (§9), but only keyboard and mouse ship.
 
 ---

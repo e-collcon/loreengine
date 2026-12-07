@@ -582,7 +582,7 @@ At the end of Phase 2, the same project, save, and recorded input stream produce
 | Save slot UI, character creation, title screen | Phase 11 |
 | Player key rebinding UI | Phase 11 |
 | `projectVersionId` and version reconciliation | Phase 11 writes it, Stage 3 reads it |
-| Cloud storage | Phase 32 |
+| Cloud storage | Phase 35 |
 
 ### 5.3 The central decision: the client drives ticks, the runtime owns time
 
@@ -1213,7 +1213,7 @@ At the end of Phase 5, E can build Emberfall's plateau, ramps, enemies, and boss
 | Variables usage view | Phase 12 |
 | Dialogue editor | Phase 14 |
 | Title screen, slots, character creation, rebinding | Phase 11 |
-| Mobile authoring | Phase 36 |
+| Mobile authoring | Phase 39 |
 
 ### 8.3 The central decision: the editor is a client
 
