@@ -872,7 +872,7 @@ Each chunk passes F §9.6's gates.
 | Phase 8 R.5, §4.1 | `InventoryStack.stolen`, merging only with the same flag; owned pickups need interaction | 20.18A |
 | Phase 11 | Stars, toasts, the "Steal" prompt, the Bounties list, call icons | 20.18A, 20.18B |
 | Phase 12 | `bounty_<faction>` sugar; the vocabulary of §11 | 20.18A |
-| Phase 13 | `start-dialogue`; `ShopDef.fence` and stolen stacks left out of other shops' sell lists; law members' `hostileDialogueTreeId` is the arrest tree | 20.18A |
+| Phase 13 | `start-dialogue`; `ShopDef.fence` and stolen stacks left out of other shops' sell lists; a law member with no authored `hostileDialogueTreeId` uses the arrest tree | 20.18A |
 | Phase 14 | `game-hour-changed` raised inside a `skipTime` can be told apart, so hunters roll once per skip | 20.18C |
 | Phase 16 §6.1, §5.6 | Busted as the player's step 2; a pursuit music layer between combat and map | 20.18B |
 | Phase 17 | Progress loss in jail (`progressLossPerDay`), never a level | 20.18A |
