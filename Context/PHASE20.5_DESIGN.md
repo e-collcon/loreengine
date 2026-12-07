@@ -112,8 +112,8 @@ All of it is one follower framework that later phases extend rather than replace
 | 20.19 Perk Trees | Perks for companions as well as the hero | Every party member is a full character with its own stats, proficiencies and pack. **Perk state must be per character, never global** (amendment, §19). | The perk trees |
 | 21 Traversal | The party mounting together; companions swimming and flying after the leader | `follow` uses each follower's own movement modes and falls back to catch-up (§5.2) | Mounts, and following by mount |
 | 23 Economy | Hirelings with wages; companion upkeep | The follower `kind` list is a closed set this phase owns; a later phase adds `hireling` and its contract rules | Hirelings |
-| 24 Localization | Names, barks, interjections | All text stays in authored fields | Locales |
-| 30 Mobile | Switching characters by touch | Party portraits are tappable (§11) | Touch layout |
+| 25 Localization | Names, barks, interjections | All text stays in authored fields | Locales |
+| 31 Mobile | Switching characters by touch | Party portraits are tappable (§11) | Touch layout |
 | Co-op (not on the roadmap) | Two players, two characters | The `controlled` pointer is one per input source; there is one source now | A second source |
 | 19 Audio (built) | Barks, banter, the listener | `speak` from party members; the listener follows the controlled character (§3.3) | — |
 | 20 Schedules (built) | A companion's life outside the party | Residents; joining suspends a schedule, leaving resumes it (§5.3) | — |

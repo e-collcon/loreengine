@@ -502,3 +502,11 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **Claudia's naming call, open to E's veto:** the number is called *suspicion*, because *heat* already means the star chase. The HUD label is authored and defaults to "Heat".
   - **Q3, with E's note.** Jail can cost proficiency progress and character level progress, each with its own per-day setting, off at 0, and listed proficiencies are exempt. A whole level is never lost. Companions are not jailed and lose nothing.
   - *(`PHASE20.18_DESIGN.md` v2)*
+
+## Phase numbering (7 Dec 2026)
+
+- **D224 — Crowd Scripting is Phase 20.20; NPC Crime & Gang Wars is Phase 24; Stage 3 is 25–31.** E, 7 Dec 2026: "Let's put crowd scripting to Phase 20.20, and NPC crime and gang wars to Phase 24. Localization onwards is Phase 25+."
+  - **Where they sit.** 20.20 closes Stage 1, after Perk Trees (version-style, D218). Phase 24 closes Stage 2, after Economy & Trade.
+  - **The renumbering.** Stage 3 moves up by one: Localization 25, Accounts & Identity 26, Cloud Storage & Sync 27, Publishing & Versioning 28, Discovery & Library 29, Moderation & Safety 30, Mobile & Touch 31.
+  - **Gaps.** G7 and G9 are closed as placed.
+  - **Which references change.** Forward-looking references in the foundation and Phase 19, 20, 20.5 and 20.18 designs use the new numbers. Earlier log entries and revision histories keep their wording.
