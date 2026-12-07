@@ -510,3 +510,26 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **The renumbering.** Stage 3 moves up by one: Localization 25, Accounts & Identity 26, Cloud Storage & Sync 27, Publishing & Versioning 28, Discovery & Library 29, Moderation & Safety 30, Mobile & Touch 31.
   - **Gaps.** G7 and G9 are closed as placed.
   - **Which references change.** Forward-looking references in the foundation and Phase 19, 20, 20.5 and 20.18 designs use the new numbers. Earlier log entries and revision histories keep their wording.
+
+## Phase 20.19 design (7 Dec 2026, Claudia)
+
+- **D225 — Phase 20.19 v1: Perk Trees.** E, 7 Dec 2026: one perk tree engine combining Oblivion (perks by skill level), Kingdoms of Amalur (class-based), plain level-based perks (both automatic and chosen), and Skyrim-, Fallout 4- and Starfield-style chosen perks, with Neverwinter Nights examined for fit. "Optimize for a scalable design."
+  - **Claudia's design calls, open to E's veto:**
+    - **Everything is a perk.** One `PerkDef` with up to 20 ranks and three ways in: `choose` (points), `auto` (requirements), and slotting for slot-group perks (Amalur's destinies).
+    - **Requirements are Phase 12 conditions,** stable ones only, plus six new conditions (character level, permanent attribute, has-perk, points spent in a tree, track level, capability). They gate gaining, not keeping.
+    - **Points come from pools** with sources (creation, character levels, proficiency levels, track levels, actions) and filters on what they buy. Receipts make refunds exact.
+    - **Effects:**
+      - stats in a fourth contribution bag, reusing Phase 17's gated contributions;
+      - skills usable while owned, never written into `knownSkills`;
+      - proficiency bonuses without training;
+      - capabilities;
+      - one-shot actions;
+      - other engine numbers through one **modifier registry**, each key registered by the phase that owns the number.
+      Only the highest rank's effects apply.
+    - **Trees are layouts** (graph, chart, tiers, list). Edges are derived from `has-perk` requirements, and Starfield's tiers are generated requirements.
+    - **Challenges** count `EventPattern` events per rank (Starfield).
+    - **Tracks are optional classes,** `single` or `multi`, with prestige `entry` conditions, per-level stats, and class features as automatic perks. That is how Neverwinter Nights fits. Spell slots and the multiclass penalty are out.
+    - **Per character:** the protagonist and companions own their perks; NPCs have fixed perks.
+    - **Scalability:** a dependency index re-checks only perks whose inputs changed. There are no per-tick perk checks, and the limits are listed in §14.
+    - **Effort:** Extra High, three chunks (20.19A core, 20.19B tiers, challenges and slots, 20.19C tracks).
+  - *(`PHASE20.19_DESIGN.md` v1; open: P20.19-Q1 to Q5)*

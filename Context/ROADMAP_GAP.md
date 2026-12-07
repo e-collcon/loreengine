@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v16, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5 and 20.18. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v17, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5, 20.18 and 20.19. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -28,6 +28,7 @@ The question itself still lives in its phase document. This register points to i
 | v12 | P20.5-Q1 to Q7 closed (D220), with Baby Mode added to Q7. | E, 7 Dec 2026 |
 | v13 | Baby Mode renamed Story Mode (D221). | E, 7 Dec 2026 |
 | v14 | Phase 20.18 added: seven questions. G9 added: NPC crime and gang wars are unplaced. | `PHASE20.18_DESIGN.md` v1 |
+| v17 | Phase 20.19 added: five questions. | `PHASE20.19_DESIGN.md` v1 |
 | v16 | G7 closed: Crowd Scripting is Phase 20.20. G9 closed: NPC Crime & Gang Wars is Phase 24. Stage 3 renumbered 25–31 (D224). | E, 7 Dec 2026 |
 | v15 | P20.18-Q1 to Q7 closed (D223), with E's notes on Q1 (busy streets by suspicion) and Q3 (jail costs proficiency and level progress, with exemptions). | E, 7 Dec 2026 |
 
@@ -44,7 +45,7 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 9 |
+| Phase questions waiting on E | 14 |
 | Release and art questions waiting on E | 4 |
 | Unowned gaps | 5 |
 | Checks owed before a build | 3 |
@@ -154,9 +155,19 @@ None. All seven answered (D220); see §6. A mortal companion's pack on death fol
 
 None. All seven answered (D223); see §6.
 
-### Phases 20.19–31
+### Phase 20.19 — Perk Trees (v1)
 
-No LoreEngine design documents yet, so no questions are registered. Phase 19 §2.2 lists the audio each will need, Phase 20 §2 the routines, Phase 20.5 §2 the follower seams, and Phase 20.18 §3 the crime seams. Each phase adds its own when it is designed (§5 lists them).
+| Id | Question | Lean | Source |
+| --- | --- | --- | --- |
+| P20.19-Q1 | Who spends companions' perk points? | **The player, in the companion's Perks tab.** A project setting lets authors switch to an authored auto-build list instead. | `PHASE20.19_DESIGN.md` §21 |
+| P20.19-Q2 | Do requirements gate gaining only, or must they keep holding? | **Gaining only,** as in Skyrim; respec re-checks. | `PHASE20.19_DESIGN.md` §21 |
+| P20.19-Q3 | Neverwinter Nights' multiclass experience penalty? | **No.** | `PHASE20.19_DESIGN.md` §21 |
+| P20.19-Q4 | Keep Phase 17's milestones beside automatic perks? | **Yes:** milestones are one-shot actions, automatic perks are owned and persistent. | `PHASE20.19_DESIGN.md` §21 |
+| P20.19-Q5 | A free respec button on the Perks screen? | **No, by default;** respec is an action each game prices. A project setting can add the button. | `PHASE20.19_DESIGN.md` §21 |
+
+### Phases 20.20–31
+
+No LoreEngine design documents yet, so no questions are registered. Phase 19 §2.2 lists the audio each will need, Phase 20 §2 the routines, Phase 20.5 §2 the follower seams, Phase 20.18 §3 the crime seams, and Phase 20.19 §3 the perk seams. Each phase adds its own when it is designed (§5 lists them).
 
 ---
 
@@ -232,7 +243,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 20 NPC schedules and crowds | v2 | 0 | Seams for 20.5, 20.18, 20.20, 21–23 |
 | 20.5 Companions and followers | v3 | 0 | Depends on P9-Q4 for mortal companions' packs; G8 |
 | 20.18 Crime & Bounty | v2 | 0 | Seams for 20.20 and 24 |
-| 20.19 Perk Trees | — | — | Not designed; placed by D216, numbered by D218 |
+| 20.19 Perk Trees | v1 | 5 | |
 | 20.20 Crowd Scripting | — | — | Not designed; placed by D224 |
 | 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
 | 22 Weather and seasons | — | — | Not designed |
