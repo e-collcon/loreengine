@@ -544,3 +544,23 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Q5:** respec is an action; `freeRespec` adds a Reset button and is off by default.
   - **Claudia, found in review:** companions on auto-build had no way to assign track levels, so `autoTracks` was added.
   - *(`PHASE20.19_DESIGN.md` v2; P20.19-Q1 to Q5 closed)*
+
+## Phase 20.20 design (7 Dec 2026, Claudia)
+
+- **D227 — Phase 20.20: E's answers before the design.** E, 7 Dec 2026: "Make crowd scripting scalable and as future-proof as possible. Come back to me with qualifying questions before assuming anything." Four questions, every recommended answer taken, plus both optional scope items:
+  - **Scope:** crowd directives (gather, avoid, follow, queue, clear a district), commuter flows between regions by the hour, and ambient reactions are all in, beside D217's scripted promotion, hostile crowds and in-person reports.
+  - **Hostile crowds:** a capped mob. The nearest aligned passersby, up to an authored number, step out as hostile NPCs; the rest flee; more step in as fighters fall, until the crowd runs dry.
+  - **Reports:** the author picks per law between calling on the spot (20.18's interruptible call) and running to the nearest guard or report point. Call by default.
+  - **Suspicion:** keep both. Passersby report what they see; 20.18's busy-street suspicion still covers crimes nobody saw.
+- **D228 — Phase 20.20 v1: Crowd Scripting.**
+  - **Claudia's design calls, open to E's veto:**
+    - **The crowd stays a formula.** Scripts write timed directive records the formula reads, with claim sets stored on the record. Anyone who needs a mind steps out as a full NPC. Nothing is stepped per tick.
+    - **Directives:** `scatter` (Phase 20's, folded into the log), `gather`, `avoid`, `follow`, `queue` and `density`; one claim per agent; routines start and end them by the clock.
+    - **Routes are per lane, never per agent:** spokes for directives, routes for commutes. They are derived, rebuilt on load, and agents walk back in closed form.
+    - **Promotion is lasting or temporary.** Temporary NPCs (mobs, reporters, strangers) return to the crowd when their job ends, and are dismissed before `leaveMap()`. Deaths leave vacancies that refill as new people, under placement keys that carry a generation.
+    - **Mobs follow Phase 18's resolver, asked at faction level** (`factionStance`). There is no separate mob switch; scripts change hostility.
+    - **Witness order:** entities, then passersby, then suspicion. Talking to a reporter pauses it, and `cancel-report` ends it. `crowd.witness-range` is a 20.19 modifier key.
+    - **One `approach` behavior** generalizes 20.18's `apprehend`, for enforcers, strangers and runners.
+    - **Ambient reactions are display-only;** the runtime only reads remark conditions.
+    - **Effort:** Extra High, three chunks (20.20A directives, commutes and scripted promotion; 20.20B mobs and witnesses; 20.20C ambient reactions).
+  - *(`PHASE20.20_DESIGN.md` v1; open: P20.20-Q1 to Q4)*
