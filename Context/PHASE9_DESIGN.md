@@ -88,6 +88,8 @@ The Banshee bite is one `AttackDef` whose `onHit` is `[deal-damage { damage: [ph
 
 "Only the player earns EXP" requires knowing who landed the killing hit. Phase 9 adds `lastHitBy` to F's runtime `HealthState` (written by `deal-damage`). On `entity-died`, EXP is awarded only when `lastHitBy` is the player.
 
+*(Phase 16 v2, D209, 6 Dec 2026: EXP is awarded **once per entity**, on the first of `entity-incapacitated` or `entity-died` whose `lastHitBy` is the player. A per-entity `expAwarded` bit, owned here and saved with the entity, stops a second award. Loot (R.6) still rolls on death only. Phase 16 is built after this phase, so 16A adds the `entity-incapacitated` listener and the bit. See `PHASE16_DESIGN.md` §6.7.)*
+
 ### R.5 Progression is a component
 
 `level`, `exp`, and `unspentPoints` form a **`progression` component** on the player, saved in its persistent entity. `allocatePoint` is a runtime command. Event owned here: `level-up`.
@@ -461,3 +463,4 @@ Strict `tsc`, production build, runtime tests:
 1. **Monster `resistances` vs `resistPercent`** — should a monster be able to have *both* a flat elemental resistance (Phase 7-style, subject to armor-pen/immunity-ratio) *and* an intrinsic percentage resistance (Phase 9-style) on the *same* damage type simultaneously (e.g., a fire elemental with flat fire resistance from thick hide *and* 50% intrinsic fire RPD)? The schema permits it; I'd default to **yes, allow both, they compose in the order in §6** — flag if you want it restricted to one or the other.
 2. **Attack selection AI (§6.3)** — random-among-ready is the Phase 9 default. Fine for now, with smarter prioritization (favor high damage, save specials for low HP) explicitly deferred rather than designed today?
 3. ~~**TEA's future phase placement**~~ — **ANSWERED.** It is **Phase 17** on the revised roadmap: after Phase 10 so spell schools exist, after Phase 11 so there is a Character screen to display skill levels in.
+4. **Does an NPC's carried `inventory` and `wallet` drop on death?** *(Added 6 Dec 2026, raised by Phase 16 v2 §18; tracked as P9-Q4 in `ROADMAP_GAP.md`.)* Phase 8 R.1 says NPCs carry loot in those components; R.6 here drops only the rolled `loot` table. My lean: **yes, everything except what it has equipped,** beside the loot roll. Otherwise an item an NPC carries can be taken while it is unconscious (D209) but vanishes if it is killed, which can soft-lock a quest.

@@ -64,7 +64,7 @@ Actions added here: `open-shop`, `provoke`, `pacify`. Events added here: `dialog
 
 ### R.6 Combat and parley
 
-The interim "in combat" rule reads F's acquisition targets. Parley is Phase 6's held block plus F's interact.
+"In combat" is Phase 16's `in-combat` condition (`PHASE16_DESIGN.md` §5), which reads F's acquisition targets and landed hits. The interim rule in §13 G1 is deleted. Parley is Phase 6's held block plus F's interact. *(Phase 16 v1, 3 Dec 2026.)*
 
 ### R.7 Locked choices explain themselves
 
@@ -563,7 +563,7 @@ Per E, two behaviors rather than one rule:
 
 This is the right split. Outside combat, charging a turn for chopping firewood would be absurd; inside a turn-based fight, *not* charging one makes a destructible barrier a free action and breaks the turn economy — a player would clear every obstacle for nothing while the enemy waits.
 
-**It depends on a notion of "in combat" that does not currently exist** (§13 G1). The interim definition, which Phase 16 replaces: *combat is active when the turn-based model is selected and at least one hostile entity has acquired the player.* In action mode the question never arises, since both rows are "free."
+**It depends on a notion of "in combat"** (§13 G1). That is Phase 16's `in-combat` (`PHASE16_DESIGN.md` §5): the player is in combat while a hostile has acquired them, and for a short linger after the last traded hit. The turn-based row waits for the turn-based combat phase; Phase 16 v1 builds action combat only. In action mode the question never arises, since both rows are "free." *(Phase 16 v1, 3 Dec 2026: the interim definition, "turn-based selected and at least one hostile has acquired the player", is deleted.)*
 
 ### 7.4 Respawn
 
@@ -658,7 +658,7 @@ Two of my six leans were overruled, and both for the same reason: I had optimize
 
 ## 13. Gaps raised in v2 — now resolved
 
-**G1 — "In combat" is undefined. → Interim call accepted, flagged for Phase 16.**
+**G1 — "In combat" is undefined. → Interim call accepted, flagged for Phase 16. → Resolved by Phase 16 v1 (3 Dec 2026): `in-combat`, `PHASE16_DESIGN.md` §5. The interim rule below is deleted, not maintained; it is kept here as history.**
 
 Combat is active when the turn-based model is selected **and** at least one hostile entity has acquired the player. Good enough to implement §7.3b, and it uses Phase 10's acquisition rather than inventing state.
 
