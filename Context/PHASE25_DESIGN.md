@@ -111,8 +111,8 @@ All of it costs nothing per tick while nothing changes, and a 2,000-agent market
 | 27 Weather | People sheltering from rain; markets thinning out | Routines take `when` (§6.4). `gather` targets anchors by tag (`shelter`). Spawner density already takes `when`. | `is-raining` and the other weather conditions |
 | 28 Economy | Shoppers that drive demand; queues at stalls | Queue routines at stall anchors; `crowd-directive-active` | Demand from queues |
 | 29 NPC Crime & Faction Wars | Faction crowds, gangs among them, fighting each other; pickpockets; reinforcements stepping out of crowds | Outbreaks keyed by target, the party now (§9.6); temporary promotion; vacancies | Targets other than the party; response waves drawn from crowds |
-| 30 Localization | Remarks and barks | All text authored | Locales |
-| 36 Mobile & Touch | Fewer agents drawn | Draw caps and ambient reactions are client settings | Lower caps |
+| 33 Localization | Remarks and barks | All text authored | Locales |
+| 39 Mobile & Touch | Fewer agents drawn | Draw caps and ambient reactions are client settings | Lower caps |
 | 24 Perk Trees (built) | "Inconspicuous": passersby notice you less | The `crowd.witness-range` modifier key (§10.2) | — |
 
 ---
@@ -534,7 +534,7 @@ remarks?: {                                  // Phase 21 §8.5, extended
 | **Glance** | Agents within 3 hexes face the controlled character for 1.5 s | Once per agent per 20 s |
 | **Step aside** | An agent about to pass within 0.75 hex of the controlled character drifts up to 0.35 hex sideways, eased over 300 ms | While close |
 
-**Turning them off.** Templates can turn either off with `reactions`. Players can turn both off in Options, and Phase 36 lowers them on phones.
+**Turning them off.** Templates can turn either off with `reactions`. Players can turn both off in Options, and Phase 39 lowers them on phones.
 
 **Promotion stays exact.** The NPC spawns at the formula's position. The client draws it starting from where the agent was drawn and blends to the entity over 150 ms, so a sidestepping passerby that gets clicked doesn't jump (amendment to Phase 21's signature test, §21).
 
