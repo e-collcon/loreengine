@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v19, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5, 20.18, 20.19 and 20.20. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
+**Status:** v20, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5, 6–20, 13.5, 20.5, 20.18, 20.19 and 20.20. Uses Roadmap v0 numbering, like the phase documents, until the LoreEngine `ROADMAP.md` renumbers.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -33,6 +33,7 @@ The question itself still lives in its phase document. This register points to i
 | v17 | Phase 20.19 added: five questions. | `PHASE20.19_DESIGN.md` v1 |
 | v18 | P20.19-Q1 to Q5 closed (D226), with Q3 as a toggle, off by default. | E, 7 Dec 2026 |
 | v19 | Phase 20.20 added: four questions. | `PHASE20.20_DESIGN.md` v1 |
+| v20 | P20.20-Q1 to Q4 closed (D229). | E, 7 Dec 2026 |
 
 ### How to keep it current
 
@@ -47,7 +48,7 @@ The question itself still lives in its phase document. This register points to i
 
 | | Count |
 | --- | --- |
-| Phase questions waiting on E | 13 |
+| Phase questions waiting on E | 9 |
 | Release and art questions waiting on E | 4 |
 | Unowned gaps | 5 |
 | Checks owed before a build | 3 |
@@ -161,16 +162,9 @@ None. All seven answered (D223); see §6.
 
 None. All five answered (D226); see §6.
 
-### Phase 20.20 — Crowd Scripting (v1)
+### Phase 20.20 — Crowd Scripting (v2)
 
-E answered four questions before the design (D227); see §6.
-
-| Id | Question | Lean | Source |
-| --- | --- | --- | --- |
-| P20.20-Q1 | Do passersby also count as witnesses for Phase 18's standing harm? | **Yes,** by the same search, without stepping out. | `PHASE20.20_DESIGN.md` §22 |
-| P20.20-Q2 | How long before a dead passerby is replaced by a new face? | **24 game hours by default, per crowd;** `null` for never. | `PHASE20.20_DESIGN.md` §22 |
-| P20.20-Q3 | When an outbreak calms, do surviving fighters return to the crowd? | **Yes,** once unseen. | `PHASE20.20_DESIGN.md` §22 |
-| P20.20-Q4 | Talking pauses a witness's report and dialogue can cancel it; apply to 20.18's entity callers too? | **Yes:** one rule for every caller. | `PHASE20.20_DESIGN.md` §22 |
+None. E answered four questions before the design (D227) and all four of the design's (D229); see §6.
 
 ### Phases 21–31
 
@@ -251,7 +245,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 20.5 Companions and followers | v3 | 0 | Depends on P9-Q4 for mortal companions' packs; G8 |
 | 20.18 Crime & Bounty | v2 | 0 | Seams for 20.20 and 24 |
 | 20.19 Perk Trees | v2 | 0 | |
-| 20.20 Crowd Scripting | v1 | 4 | Seams for 21, 22, 23 and 24 |
+| 20.20 Crowd Scripting | v2 | 0 | Seams for 21, 22, 23 and 24 |
 | 21 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. G4 is proposed here. |
 | 22 Weather and seasons | — | — | Not designed |
 | 23 Economy and trade | — | — | Not designed |
@@ -310,5 +304,9 @@ Rows move here when E answers, with the decision that closed them.
 | P20.20-pre2 | How much of a hostile crowd fights? | A capped mob; the rest flee | D227 | 7 Dec 2026 |
 | P20.20-pre3 | How do passersby report a crime? | The author picks per law: call on the spot or run to a guard; call by default | D227 | 7 Dec 2026 |
 | P20.20-pre4 | What happens to busy-street suspicion? | Keep both: passersby report what they see; suspicion covers what nobody saw | D227 | 7 Dec 2026 |
+| P20.20-Q1 | Passersby witness standing harm? | Yes, without stepping out | D229 | 7 Dec 2026 |
+| P20.20-Q2 | When is a dead passerby replaced? | After 24 game hours by default, per crowd; or never | D229 | 7 Dec 2026 |
+| P20.20-Q3 | Surviving fighters return to the crowd? | Yes, once unseen | D229 | 7 Dec 2026 |
+| P20.20-Q4 | Pause-in-dialogue and `cancel-report` for 20.18's entity callers too? | Yes | D229 | 7 Dec 2026 |
 
 Answers from before the register started are in each phase document and in `DECISIONS_LOG.md`.

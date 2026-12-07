@@ -564,3 +564,9 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
     - **Ambient reactions are display-only;** the runtime only reads remark conditions.
     - **Effort:** Extra High, three chunks (20.20A directives, commutes and scripted promotion; 20.20B mobs and witnesses; 20.20C ambient reactions).
   - *(`PHASE20.20_DESIGN.md` v1; open: P20.20-Q1 to Q4)*
+- **D229 — Phase 20.20 questions answered.** E, 7 Dec 2026: "Yes, go for all your leans."
+  - **Q1:** passersby count as witnesses for Phase 18's standing harm, by the same search, without stepping out.
+  - **Q2:** a dead passerby is replaced by a new face after `refillHours`, 24 game hours by default, per crowd; `null` never refills.
+  - **Q3:** surviving fighters return to the crowd once unseen when an outbreak calms.
+  - **Q4:** talking to a reporter pauses its call or run, and `cancel-report` ends it, for 20.18's entity callers too.
+  - *(`PHASE20.20_DESIGN.md` v2; P20.20-Q1 to Q4 closed)*

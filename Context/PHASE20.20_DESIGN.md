@@ -1,6 +1,6 @@
-# Phase 20.20 — Crowd Scripting · Technical Design (v1)
+# Phase 20.20 — Crowd Scripting · Technical Design (v2)
 
-**Status:** v1 — design (no code yet). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20.19. Uses Roadmap v0 numbering; 20.20 comes after 20.19 (D218, D224).
+**Status:** v2 — design (no code yet); every open question answered (D229). Written on 7 Dec 2026 against *LoreEngine Foundation — Phases 1–5* (cited as **F**), the runtime on `main`, and the designs of Phases 6–20.19. Uses Roadmap v0 numbering; 20.20 comes after 20.19 (D218, D224).
 
 **Depends on:**
 - **F:** the pathfinder and its request budget, `canSee`, `EntityMatch`, commands, brains, map saves.
@@ -28,6 +28,7 @@ All of them are built before this phase.
 | | Change | Why |
 | --- | --- | --- |
 | v1 | First design. The crowd stays a formula: scripts change it through timed **directives** the formula reads (gather, avoid, follow, queue, density, and Phase 20's scatter). Commuters walk between regions by the hour. Scripts promote passersby as **lasting** or **temporary** NPCs. Aligned crowds turn hostile as a **capped mob**. Passersby **witness** crimes and call or run to report, as each law chooses, and suspicion stays for crimes nobody saw. **Ambient reactions** are display-only. | E, 7 Dec 2026 (§0.1) |
+| v2 | E took every lean (D229). Passersby witness standing harm (§10.4). Dead passersby refill after 24 game hours by default (§8.4). Surviving fighters return to the crowd (§9.4). Talking pauses every report, entity callers included, and `cancel-report` works on all of them (§10.3). | E, 7 Dec 2026 |
 
 ---
 
@@ -69,7 +70,7 @@ Phase 24 needs this phase's mobs and temporary promotion.
 | 8 | F's pathfinder allows 8 requests per tick and 256 cells per path. | F §9.2 | Routes are built **per lane, never per agent**, at most 4 requests per tick, leaving the rest for NPCs (§6.3). |
 | 9 | `EntityMatch` matches by tag, and `subject` names an event's entity. | F §4.5 | A promoted NPC can carry a tag, and `crowd-agent-promoted` names it as subject, so triggers can act on it (§8.1). |
 | 10 | Remarks are display-only (L1): no event, no state, no replay change. E kept them that way (D217). | Phase 20 §8.5 | Ambient reactions follow the same rule (§11). Conditions on remarks are read by the runtime, which changes nothing. |
-| 11 | Phase 18 charges standing for harm only if a member of the victim's faction witnesses it, through a search of at most 16 candidates per act. | Phase 18 §7.4 | Whether passersby count for that is Q1 (§22). |
+| 11 | Phase 18 charges standing for harm only if a member of the victim's faction witnesses it, through a search of at most 16 candidates per act. | Phase 18 §7.4 | Passersby count for that too (Q1, D229; §10.4). |
 
 ---
 
@@ -484,7 +485,7 @@ interface LawDef {
 **The rules both modes share:**
 - **20.18's limits.** One reporter per crime. At most 16 calls and runs in flight in total. The same cooldown.
 - **Silencing.** Killing or incapacitating the reporter before it files ends the report, as in 20.18. Silencing is itself a crime that anyone else may see.
-- **Talking pauses it (NEW).** While the reporter is in dialogue with the player, the call or run pauses. A bribe, a threat or a Persuade check can then run `cancel-report`.
+- **Talking pauses it (NEW).** While the reporter is in dialogue with the player, the call or run pauses. A bribe, a threat or a Persuade check can then run `cancel-report`. The same holds for 20.18's entity callers, so every caller follows one rule (Q4, D229).
 
 ```ts
 | { type: 'cancel-report'; who: EntityMatch }   // NEW: ends a call or run without filing; for entity callers too
@@ -493,11 +494,11 @@ interface LawDef {
 - **Afterward.** Filed or cancelled, the reporter returns to the crowd by the temporary rule (§8.2).
 - **Saved.** Calls and runs in flight are saved with the current map, as 20.18 saves calls.
 
-### 10.4 Standing harm (Q1)
+### 10.4 Standing harm (Q1, D229)
 
-Phase 18 charges standing only when a member of the victim's faction witnesses the harm. **My lean (Q1):**
-- **Passersby count as witnesses for this too:** agents of the victim's faction, by the same search (§10.2).
-- **They do not step out.** Standing is lost when they see the harm, as with entity witnesses. Stabbing a villager in a crowd of villagers should cost something.
+Phase 18 charges standing only when a member of the victim's faction witnesses the harm. E's call:
+- **Passersby count as witnesses for this too:** agents of the victim's faction, by the same search (§10.2), after Phase 18's entity candidates.
+- **They do not step out.** Standing is lost when they see the harm, as with entity witnesses. Stabbing a villager in a crowd of villagers costs standing with the villagers.
 
 ---
 
@@ -664,7 +665,7 @@ The fixture gains:
 | Chunk | Contents | Seam |
 | --- | --- | --- |
 | **20.20A Directives, commutes and scripted promotion** | Template tags; the evaluation order; claims and the directive log with scatter folded in; `gather`, `avoid`, `queue`, `density`, `follow` and trails; spokes and the walk back; routines; commutes, away lanes and routes; `promote-crowd`, lasting and temporary, `approach`, `return-to-crowd`; vacancies and generations; the vocabulary; editor previews and the overlay; tests | Crowds live by script |
-| **20.20B Mobs and witnesses** | `factionStance` in the resolver; outbreaks, stepping in, fleeing, the return; passerby witnesses; `call` and `run`; `cancel-report`; pausing in dialogue; standing harm (Q1); `crowd.witness-range`; tests | Crowds take sides |
+| **20.20B Mobs and witnesses** | `factionStance` in the resolver; outbreaks, stepping in, fleeing, the return; passerby witnesses; `call` and `run`; `cancel-report`; pausing in dialogue, for every caller; passersby witnessing standing harm; `crowd.witness-range`; tests | Crowds take sides |
 | **20.20C Ambient reactions** | Remark `on` and `when`; near remarks; glance; step aside; the promotion blend; settings and Options; tests | Crowds notice you |
 
 Each chunk passes F §9.6's gates.
@@ -692,6 +693,7 @@ Each chunk passes F §9.6's gates.
    - **`run`:** it runs to the guard post. Catching it and choosing a dialogue line that runs `cancel-report` stops it; reaching the post files the theft.
    - **Nobody in sight:** the theft raises the market's suspicion instead.
    - **Perk:** with the `crowd.witness-range` perk at 0.5, a passerby at 0.75 of its range does not see.
+  - **Standing:** stabbing a villager NPC seen only by villager passersby costs standing with the villagers, and nobody steps out.
 4. **★ Nobody pays for it** (A–C). The bench (§15), and a replay with all of the above in which every ambient reaction plays and the state hash is identical with reactions on and off.
 
 ### 19.2 Behavior tests
@@ -760,6 +762,11 @@ Each chunk passes F §9.6's gates.
 - **Witness order:** entities, then passersby, then suspicion. The report mode is per law. Talking to a reporter pauses it, and `cancel-report` ends it.
 - **Ambient reactions are display-only.** The runtime only reads remark conditions.
 - **One `approach` behavior** serves enforcers, strangers and runners.
+- **E's answers to the design's questions (D229):**
+  - Passersby witness standing harm.
+  - Dead passersby refill after 24 game hours by default, per crowd, or never.
+  - Surviving fighters return to the crowd once unseen.
+  - Talking pauses every report, and `cancel-report` ends any of them.
 
 ## 21. Amendments this requires elsewhere
 
@@ -769,7 +776,7 @@ Each chunk passes F §9.6's gates.
 | --- | --- |
 | `ROADMAP.md` | Phase 20.20 designed (v1), three chunks |
 | `ROADMAP_GAP.md` | This phase's questions; coverage |
-| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | D227, D228; status row; folder index |
+| `DECISIONS_LOG.md`, `PROGRESS.md`, `README.md` | D227, D228, D229; status row; folder index |
 
 **Outstanding**, to apply when the code lands:
 
@@ -777,18 +784,20 @@ Each chunk passes F §9.6's gates.
 | --- | --- | --- |
 | F §4.5 | The schema of §5–§11; the `approach` behavior | 20.20A |
 | Phase 12 | The vocabulary of §12 | 20.20A, B |
-| Phase 18 §4.2, §7.4 | `factionStance(factionId, entity)`: the resolver's layers without grudges, for a faction. Passersby as witnesses of harm (Q1). | 20.20B |
+| Phase 18 §4.2, §7.4 | `factionStance(factionId, entity)`: the resolver's layers without grudges, for a faction. Passersby as witnesses of harm (Q1, D229). | 20.20B |
 | Phase 20 §8 | Template caps, tags and fields; spawner routines, commutes, mob and `refillHours`; the evaluation order (§4); the scatter ring becomes the directive log; temporary promotion; placement keys with generations; the signature test's "exactly where it was drawn" becomes "spawned at the formula's position, drawn blended from the agent over 150 ms" | 20.20A, C |
 | Phase 20.18 §6, §7.1, §7.4, §16 | Passersby in the witness order; `report.crowd`; `cancel-report`; calls pause in dialogue; `apprehend` becomes `approach`'s law preset; the in-flight cap shared by calls and runs | 20.20A, B |
 | Phase 20.19 §7.3 | The `crowd.witness-range` key | 20.20B |
 | Phase 13 | Dialogue can run `cancel-report`; a dialogue with a reporter pauses its report | 20.20B |
 | Phase 11 | The Options toggle for ambient reactions | 20.20C |
 
-## 22. Open questions
+## 22. Questions answered
 
-| # | Question | My lean |
+E answered all four on 7 Dec 2026 (D229), taking every lean. Nothing is open.
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | Do passersby also count as witnesses for Phase 18's standing harm? | **Yes.** Same search; they don't step out. Stabbing a villager in a crowd of villagers should cost standing with the villagers. |
-| Q2 | How long before a dead passerby is replaced by a new face? | **24 game hours by default, set per crowd,** with `null` for never. Long enough that a massacre is felt; short enough that a market doesn't stay empty for the rest of the game. |
-| Q3 | When an outbreak calms down, do surviving fighters return to the crowd, or stay as hostile NPCs? | **Return to the crowd,** once unseen. Hostility is still there for the next outbreak, and the map doesn't fill with leftover NPCs. |
-| Q4 | Talking to a calling or running witness pauses its report, and dialogue can cancel it. Apply that to 20.18's entity callers too? | **Yes.** One rule for every caller. Bribing or threatening a witness is a classic and costs one action. |
+| Q1 | Do passersby also count as witnesses for Phase 18's standing harm? | **Yes,** by the same search, without stepping out (§10.4). |
+| Q2 | How long before a dead passerby is replaced by a new face? | **24 game hours by default,** set per crowd with `refillHours`; `null` for never (§8.4). |
+| Q3 | When an outbreak calms down, do surviving fighters return to the crowd? | **Yes,** once unseen (§9.4). |
+| Q4 | Apply the pause-in-dialogue and `cancel-report` rule to 20.18's entity callers too? | **Yes:** one rule for every caller (§10.3). |
