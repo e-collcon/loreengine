@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap (v1)
 
-**Status:** v2.2, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
+**Status:** v2.4, 7 Dec 2026. The live roadmap for LoreEngine: what is built, what comes next, and in what order. `ROADMAP_v0.md` stays frozen and is kept for its rationale; where the two differ, this file wins.
 
 **Numbering:** Roadmap v0 numbers (5.5, 13.5, 20.5…), because every phase document uses them. Renumbering to integers (F Q10) is still pending as its own change (gap G1 in `ROADMAP_GAP.md`).
 
@@ -10,6 +10,8 @@
 
 | | Change | Why |
 | --- | --- | --- |
+| v2.4 | Phase 20.20 v2: every question answered (D229). | E, 7 Dec 2026 |
+| v2.3 | Phase 20.20 Crowd Scripting designed (D227, D228): effort Extra High, three chunks. Every Stage 1 phase now has a design. | `PHASE20.20_DESIGN.md` v1 |
 | v2.2 | Phase 20.19 v2: every question answered (D226); the multiclass penalty is a toggle, off by default. | E, 7 Dec 2026 |
 | v2.1 | Phase 20.19 Perk Trees designed (D225): effort Extra High, three chunks. | `PHASE20.19_DESIGN.md` v1 |
 | v2.0 | **Crowd Scripting placed as Phase 20.20**, the last of Stage 1; **NPC Crime & Gang Wars placed as Phase 24**, the last of Stage 2; Stage 3 renumbered **25–31** (D224). | E, 7 Dec 2026 |
@@ -65,7 +67,7 @@ Every phase below has a design document except where marked. Effort is the desig
 | 17 | 20.5 | Companions & Followers | v3 | Extra High; three chunks | Switch control (the protagonist and the controlled character are separate roles), packs, escorts, summons and pets, Story Mode. Reuses Phase 16's incapacitation, Phase 18's relations and Phase 20's residents. Makes Phase 13.5's escort objectives playable |
 | 18 | **20.18** | **Crime & Bounty** | v2 | Extra High; three chunks | Four dials (standing, bounty, heat, hunters) with five presets after Oblivion, GTA San Andreas, Skyrim, New Vegas and Cyberpunk; witness calls that can be interrupted; busy streets that remember unseen crimes; arrests, jail, theft, trespass, disguises. See §3 |
 | 19 | **20.19** | **Perk Trees** | v2 | Extra High; three chunks | One perk engine for Oblivion, Amalur, plain level perks, Skyrim, Fallout 4, Starfield and Neverwinter Nights: perks with three ways in, conditions as requirements, point pools, trees as layouts, optional tracks (classes, with a multiclass penalty toggle), a modifier registry. Placed before Phase 21 (D216) |
-| 20 | **20.20** | **Crowd Scripting** | Not designed | — | Scripts that promote crowd agents to full NPCs, faction-aligned crowds that turn hostile together, crowds that report in person. Builds on Phases 20 and 20.18 (D217, D224) |
+| 20 | **20.20** | **Crowd Scripting** | v2 | Extra High; three chunks | The crowd stays a formula: timed directives (gather, avoid, follow, queue, density), commuters, scripted promotion as lasting or temporary NPCs, capped mobs when a crowd's faction turns hostile, passersby who witness and call or run to report, display-only ambient reactions. Builds on Phases 20, 20.18 and 20.19 (D217, D224, D227) |
 
 ### Why this order
 
