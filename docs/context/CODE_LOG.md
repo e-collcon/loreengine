@@ -4,10 +4,10 @@ Maintained by Gigi-Code. See the [execution log guide](README.md).
 
 ## 2026-12-13 · v0.2 W8A · V02-01 blended terrain rendering
 
-- **Status** — blocked
-- **Change** — Added schema 3.1 terrain surfaces and world-space blending for W8B. A separate Dordogne map demonstrates the renderer while Emberfall retains its v0.1 atlas.
-- **Evidence** — [Draft PR #19](https://github.com/e-collcon/loreengine/pull/19) · [8873264](https://github.com/e-collcon/loreengine/commit/88732643de6cf2768d82a5c0eefdd5bf42842aea) · [QA](../qa/QA_v02_01.md) · [Task log](dev/dev_v02_01.md). Both builds and lint passed. The legacy image matched byte for byte. [CI](https://github.com/e-collcon/loreengine/actions/runs/49084463956) and local gates failed on five optional frame references. 491/492 tests passed.
-- **Next** — E to approve narrowing those test references and changing the future-minor input from 3.1 to 3.2. Gigi then reruns gates and requests review.
+- **Status** — in-review
+- **Change** — Schema 3.1 supports blended ground and tiled cliffs. The Dordogne proof uses this path while v0.1 Emberfall retains its atlas. [E’s approved tests](https://github.com/e-collcon/loreengine/issues/20#issuecomment-7675121449) require the legacy frames and reject the next unsupported minor.
+- **Evidence** — [PR #19](https://github.com/e-collcon/loreengine/pull/19) · [Rendering 8873264](https://github.com/e-collcon/loreengine/commit/88732643de6cf2768d82a5c0eefdd5bf42842aea) · [Tests a23a739](https://github.com/e-collcon/loreengine/commit/a23a7394f3cbba8de58db2aca41017fc2303d179) · [GitHub checks](https://github.com/e-collcon/loreengine/pull/19/checks) · [QA](../qa/QA_v02_01.md) · [Task log](dev/dev_v02_01.md). Local gates passed all 492 tests and both 50-cycle browser checks. The legacy capture matched main byte for byte.
+- **Next** — E to review #19. V02-02 needs W8A acceptance and a [GPU slot](https://github.com/e-collcon/loreengine/issues/22).
 
 ## 2026-12-13 · v0.2 W7 · CI baseline
 
