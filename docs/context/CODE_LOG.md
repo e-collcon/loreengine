@@ -1,6 +1,6 @@
 # Development execution log
 
-Maintained by Lexie - Code. See the [execution log guide](README.md).
+Maintained by Gigi-Code. See the [execution log guide](README.md).
 
 ## 2026-12-13 · v0.2 W7 CI baseline
 
