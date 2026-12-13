@@ -129,7 +129,7 @@ export function App({ session }: { session: EditorSession }) {
             ))}
           </ul>
         </Section>
-        <ToolOptions session={session} />
+        <ToolOptions session={session} canvas={canvas} />
         <Section title="Overlays">
           <div className="chips">
             {OVERLAYS.map((o) => (
@@ -233,7 +233,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function ToolOptions({ session }: { session: EditorSession }) {
+function ToolOptions({ session, canvas }: { session: EditorSession; canvas: CanvasController | null }) {
   const state = session.state;
   const project = session.project;
   const map = project.maps.find((m) => m.id === state.mapId) ?? project.maps[0]!;
@@ -244,7 +244,9 @@ function ToolOptions({ session }: { session: EditorSession }) {
         <ul className="list">
           {project.terrains.map((t) => (
             <li key={t.id} aria-selected={state.terrainId === t.id} onClick={() => session.setState({ terrainId: t.id as Id<'terrain'> })}>
-              <span className="swatch" style={{ background: hex(colorOf(t.top.frame)) }} />
+              <span className="swatch" style={{ background: t.ground
+                ? canvas?.renderer.groundColor(t.ground) ?? t.ground.mapColor ?? '#808080'
+                : t.top ? hex(colorOf(t.top.frame)) : '#808080' }} />
               {t.name}
               <span className="meta">{t.passable.walk ? 'walk' : t.passable.swim ? 'swim' : 'blocks'}</span>
             </li>

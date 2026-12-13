@@ -595,6 +595,7 @@ export function buildEmberfall(): Project {
 
   return {
     ...projectEnvelope(id('project', 'emberfall'), 'Emberfall'),
+    schemaMinor: 0, // Keep the v0.1 fixture byte-identical for legacy rendering checks.
     contentRevision: 1,
     startMapId: map.id,
     settings: defaultSettings(arch('hero')),

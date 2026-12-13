@@ -1,6 +1,6 @@
 /**
  * The PixiJS renderer (spec 6.6, Q3). It reads the runtime view and never
- * writes it. This is the only module that imports `pixi.js`; projection,
+ * writes it. PixiJS stays here and in surface-shader.ts. Projection,
  * geometry, depth order, and picking are pure modules beside it.
  *
  * Spike scope: terrain strips with cliff faces, placeholder vector sprites,
@@ -9,7 +9,7 @@
  * arrive with the rest of Phase 3B.
  */
 import { Application, Container, Graphics, Mesh, MeshGeometry, Rectangle, Sprite, Texture } from 'pixi.js';
-import type { AnimationSetDef, AssetRef, AtlasDef, AttackDef } from '@loreengine/schema';
+import type { AnimationSetDef, AssetRef, AtlasDef, AttackDef, SurfaceTexture } from '@loreengine/schema';
 import type { RuntimeView } from '@loreengine/runtime/view';
 import { spriteFrame } from './animation.ts';
 import { AtlasIndex } from './atlas.ts';
@@ -24,6 +24,8 @@ import { ISO_RATIO, clampZoom, createCamera, projectX, projectY } from './projec
 import type { Camera } from './projection.ts';
 import { silhouettes } from './silhouette.ts';
 import { colorOf, shade, spriteMetrics } from './sprites.ts';
+import { loadSurfaces } from './surfaces.ts';
+import { SurfaceShader } from './surface-shader.ts';
 import { buildStrip, maxSurface } from './terrain.ts';
 import type { StripGeometry } from './terrain.ts';
 
@@ -137,6 +139,8 @@ export class PixiRenderer {
   private readonly world = new Container();
   private readonly strips = new Map<number, Container>();
   private readonly sprites = new Map<number, EntitySprite>();
+  private surfaces: SurfaceShader | null = null;
+  private surfaceLoad = 0;
   private atlas: AtlasIndex | null = null;
   private readonly pages = new Map<string, Texture>();
   /** Pages from a `SharedArt`: drawn from, never destroyed here. */
@@ -188,6 +192,26 @@ export class PixiRenderer {
     return new PixiRenderer(app, view, options.resolveAsset ?? (async () => null), options.width, options.height);
   }
 
+  /** Load independently of atlas baking, including on a borrowed playtest renderer. */
+  async prepareSurfaces(resolve: AssetResolver = this.resolveAsset): Promise<void> {
+    const view = this.view;
+    const request = ++this.surfaceLoad;
+    // Do not draw newly referenced assets against a previous layer table.
+    if (this.surfaces) {
+      this.invalidateTerrain();
+      this.surfaces.destroy();
+      this.surfaces = null;
+    }
+    const images = await loadSurfaces(view.project, resolve);
+    if (this.destroyed || this.view !== view || request !== this.surfaceLoad || !images) return;
+    this.invalidateTerrain();
+    this.surfaces = new SurfaceShader(images);
+  }
+
+  groundColor(surface: SurfaceTexture): string | undefined {
+    return this.surfaces?.groundColor(surface);
+  }
+
   resize(width: number, height: number): void {
     this.app.renderer.resize(width, height);
     this.camera.width = width;
@@ -234,6 +258,8 @@ export class PixiRenderer {
       sprite.visible = false;
       sprite.texture = Texture.EMPTY;
     }
+    this.surfaces?.destroy();
+    this.surfaces = null;
     this.dropPages();
     this.atlas = null;
     this.indicator.clear();
@@ -399,6 +425,7 @@ export class PixiRenderer {
         this.sprites.delete(index);
       }
     }
+    this.surfaces?.update(view.tick / 60, view.project.settings.terrainBlend);
     this.app.render();
   }
 
@@ -489,8 +516,9 @@ export class PixiRenderer {
   /** A strip drawn from the atlas: one textured mesh of hex tops, and one of cliff faces per facing. */
   private texturedStrip(strip: StripGeometry): Container | null {
     const first = strip.tops[0];
-    if (!first) return null;
-    const probe = this.frameTexture(first.frame.atlasId, first.frame.frame);
+    const sample = first?.frame ?? strip.faces[0]?.frame;
+    if (!sample) return null;
+    const probe = this.frameTexture(sample.atlasId, sample.frame);
     if (probe === null) return null;
     const page = this.pages.get(probe.frame.image.blobId)!;
     const inset = 0.6; // half a texel and a bit, so neighbors on the page do not bleed in
@@ -510,6 +538,7 @@ export class PixiRenderer {
     let fi = 0;
     let ri = 0;
     for (const top of strip.tops) {
+      if (!top.frame) return null;
       const found = this.frameTexture(top.frame.atlasId, top.frame.frame);
       if (found === null || found.frame.image.blobId !== probe.frame.image.blobId) return null;
       const f = found.frame;
@@ -574,16 +603,33 @@ export class PixiRenderer {
     const cached = this.strips.get(row);
     if (cached) return cached;
     const strip = buildStrip(this.view.world, this.view.project, row);
-    const textured = this.texturedStrip(strip);
-    if (textured !== null) {
-      this.strips.set(row, textured);
-      this.world.addChild(textured);
-      return textured;
+    let root: Container;
+    if (!this.surfaces) root = this.legacyStrip(strip);
+    else {
+      const { project, world } = this.view;
+      const surface: StripGeometry = { row, tops: [], faces: [] };
+      const legacy: StripGeometry = { row, tops: [], faces: [] };
+      for (const top of strip.tops) (top.blend || !top.frame ? surface : legacy).tops.push(top);
+      for (const face of strip.faces) {
+        const tiled = project.terrains[world.terrain(face.cell)]!.cliffTexture;
+        (tiled || !face.frame ? surface : legacy).faces.push(face);
+      }
+      root = new Container();
+      if (surface.tops.length || surface.faces.length) root.addChild(this.surfaces.mesh(surface, project, world, this.view.currentMapId));
+      if (legacy.tops.length || legacy.faces.length) root.addChild(this.legacyStrip(legacy));
     }
+    this.strips.set(row, root);
+    this.world.addChild(root);
+    return root;
+  }
+
+  private legacyStrip(strip: StripGeometry): Container {
+    const textured = this.texturedStrip(strip);
+    if (textured !== null) return textured;
     const g = new Graphics();
     for (const top of strip.tops) {
       // Placeholder art: the frame's color, a little lighter with each level; rises a little darker.
-      const color = shade(colorOf(top.frame.frame), 1 + top.level * 0.05);
+      const color = top.frame ? shade(colorOf(top.frame.frame), 1 + top.level * 0.05) : 0x808080;
       const tri = (list: Uint16Array, c: number) => {
         for (let k = 0; k < list.length; k += 3) {
           const p = [list[k]!, list[k + 1]!, list[k + 2]!].flatMap((v) => [top.vertices[v * 2]!, top.vertices[v * 2 + 1]!]);
@@ -601,8 +647,6 @@ export class PixiRenderer {
       const color = shade(base, face.dir === 5 ? 0.82 : 0.6); // two tones, so the column reads as a solid
       g.poly(Array.from(face.vertices)).fill({ color }).stroke({ color: shade(base, 0.4), width: 1, alpha: 0.6 });
     }
-    this.strips.set(row, g);
-    this.world.addChild(g);
     return g;
   }
 
@@ -650,7 +694,7 @@ export class PixiRenderer {
 
   /** Counts the playtest leak gate compares (spec 9.5). */
   stats(): { strips: number; sprites: number; children: number; textures: number } {
-    return { strips: this.strips.size, sprites: this.sprites.size, children: this.world.children.length, textures: this.pages.size - this.borrowed.size + this.frames.size };
+    return { strips: this.strips.size, sprites: this.sprites.size, children: this.world.children.length, textures: this.pages.size - this.borrowed.size + this.frames.size + (this.surfaces ? 2 : 0) };
   }
 
   destroy(): void {
@@ -660,6 +704,8 @@ export class PixiRenderer {
     this.sprites.clear();
     // The scene and the renderer go first, so no shader still has a page bound when the pages are destroyed.
     this.app.destroy(false, { children: true });
+    this.surfaces?.destroy();
+    this.surfaces = null;
     this.dropPages();
   }
 }

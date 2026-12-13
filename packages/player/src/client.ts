@@ -132,6 +132,15 @@ export async function startClient(options: ClientOptions): Promise<Client> {
     const [w0, h0] = size();
     renderer = await PixiRenderer.create(view, { canvas, width: w0, height: h0, resolution: Math.min(2, window.devicePixelRatio || 1) });
   }
+  try {
+    await renderer.prepareSurfaces(options.resolveAsset);
+  } catch (error) {
+    if (borrowed) renderer.detach();
+    else renderer.destroy();
+    canvas.remove();
+    runtime.dispose();
+    throw error;
+  }
   if (options.zoom !== undefined) renderer.setZoom(options.zoom);
   const input = new InputMapper(project.inputActions);
   const prefs = options.prefs ?? defaultPrefs();

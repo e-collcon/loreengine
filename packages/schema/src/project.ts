@@ -44,7 +44,7 @@ import {
 /** 3: the ramp layer is gone; heights follow Catlike's slopes and cliffs (D194). 2 files migrate on load. */
 export const SCHEMA_VERSION = 3;
 /** Additive revisions only (L3). */
-export const SCHEMA_MINOR = 0;
+export const SCHEMA_MINOR = 1;
 
 /* -------------------------------------------------------------------------- */
 /*  Primitives                                                                */
@@ -106,6 +106,7 @@ export const ProjectSettingsSchema = z
       uphillBlocked: z.boolean(), //     default true (WC3 high ground)
       uphillRevealRange: nonNegative, // world units; default 1.5
     }),
+    terrainBlend: z.strictObject({ noise: fraction, softness: fraction, gridOpacity: fraction }).optional(),
     friendlyFire: z.boolean(), //        global default; Phase 19 adds per-source overrides
   })
   .meta({ id: 'ProjectSettings' });
@@ -300,11 +301,32 @@ export const ActionSchema = z
 /*  Terrain and maps, with elevation                                          */
 /* -------------------------------------------------------------------------- */
 
+// D205 · Schema 3.1. Surface assets are whole images, independent of atlas frames.
+export const SurfaceTextureSchema = z.strictObject({
+  asset: id('asset'),
+  repeat: positive,
+  scroll: z.strictObject({ x: z.number(), y: z.number() }).optional(),
+  mapColor: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
+}).meta({ id: 'SurfaceTexture' });
+
+export const DecorDefSchema = z.strictObject({
+  items: z.array(z.strictObject({
+    frame: FrameRefSchema,
+    weight: positive,
+    scale: z.tuple([positive, positive]).optional(),
+  })).min(1),
+  perCell: z.number().min(0).max(8),
+  onSlopes: z.boolean(),
+}).meta({ id: 'DecorDef' });
+
 export const TerrainDefSchema = z
   .strictObject({
     id: id('terrain'),
     name: z.string(),
-    top: FrameRefSchema, //                 the hex top
+    ground: SurfaceTextureSchema.optional(),
+    cliffTexture: SurfaceTextureSchema.optional(),
+    decor: DecorDefSchema.optional(),
+    top: FrameRefSchema.optional(), // per-hex art for legacy projects
     cliff: FrameRefSchema.optional(), //    side-face art; default is a neutral engine face
     passable: z.strictObject({ walk: z.boolean(), swim: z.boolean(), fly: z.boolean() }), // read by P4 passability
     moveCost: z.number().min(1), //         A* multiplier, >= 1
@@ -660,6 +682,8 @@ export type NamedAsset = z.output<typeof NamedAssetSchema>;
 export type AssetManifest = z.output<typeof AssetManifestSchema>;
 export type AtlasDef = z.output<typeof AtlasDefSchema>;
 export type FrameRef = z.output<typeof FrameRefSchema>;
+export type SurfaceTexture = z.output<typeof SurfaceTextureSchema>;
+export type DecorDef = z.output<typeof DecorDefSchema>;
 export type TerrainDef = z.output<typeof TerrainDefSchema>;
 export type HexDir = z.output<typeof HexDirSchema>;
 export type MapDef = z.output<typeof MapDefSchema>;

@@ -106,6 +106,7 @@ export const REF_BY_KEY: Record<string, RefKind> = {
   key: 'placement',
   atlasId: 'atlas',
   sourceIds: 'asset',
+  asset: 'asset',
   assetId: 'asset',
   bgm: 'asset',
   sfx: 'asset',

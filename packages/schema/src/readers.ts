@@ -52,6 +52,12 @@ const rows: readonly Row[] = [
   ['editor/database', 'P5.db.variables', 'VariableDef.name VariableDef.description VariableDef.category'],
 
   /* ---- Terrain ---------------------------------------------------------- */
+  ['render/surfaces', 'P3B.surface.assets', 'SurfaceTexture.asset SurfaceTexture.mapColor'],
+  ['render/surfaces', 'P3B.surface.blend', `SurfaceTexture.repeat SurfaceTexture.scroll.x SurfaceTexture.scroll.y
+    ProjectSettings.terrainBlend.noise ProjectSettings.terrainBlend.softness`],
+  // D205's authoring and overlay readers land with V02-02.
+  ['render/grid', 'P5.terrain.grid', 'ProjectSettings.terrainBlend.gridOpacity'],
+  ['render/decor', 'P5.terrain.decor', 'DecorDef.items[].weight DecorDef.items[].scale DecorDef.perCell DecorDef.onSlopes'],
   ['runtime/world', 'P3A.connects.table', 'TerrainDef.passable.walk TerrainDef.passable.swim TerrainDef.passable.fly'],
   ['runtime/pathing', 'P4A.path.move-cost', 'TerrainDef.moveCost'],
   ['runtime/sight', 'P4A.sight.cast-segment', 'TerrainDef.blocksSight TerrainDef.blocksProjectiles'],
