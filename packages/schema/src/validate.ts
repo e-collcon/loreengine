@@ -429,12 +429,40 @@ export function checkProject(project: Project): ValidationIssue[] {
     bad(`maps[${project.maps.indexOf(startMap)}].playerStart`, 'missing-player-start', 'The start map must have a playerStart.');
   }
 
+  const surfaceIds = new Set<string>();
+  const images = new Map([...project.assets.vectorSources, ...project.assets.images].map((a) => [a.id, a.ref]));
+  if (project.schemaMinor === 0 && (project.settings.terrainBlend || project.terrains.some(
+    (t) => !t.top || t.ground || t.cliffTexture || t.decor,
+  ))) bad('schemaMinor', 'terrain-version', 'Surface terrain and optional top require schema 3.1.');
   project.terrains.forEach((terrain, i) => {
+    for (const key of ['ground', 'cliffTexture'] as const) {
+      const surface = terrain[key];
+      if (!surface) continue;
+      const path = `terrains[${i}].${key}.asset`;
+      ref(sourceIds, surface.asset, path, 'surface image');
+      surfaceIds.add(surface.asset);
+      const image = images.get(surface.asset);
+      if (image) {
+        const { mime, width, height } = image;
+        const svg = mime === 'image/svg+xml';
+        if ((!svg && mime !== 'image/png' && mime !== 'image/webp') ||
+            (width !== undefined && height !== undefined && width !== height) ||
+            (!svg && [width, height].some((n) => n !== undefined && n !== 512 && n !== 1024))) {
+          bad(path, 'surface-image', 'Use a square SVG or a square 512 or 1024 px PNG or WebP.');
+        }
+      }
+    }
+    terrain.decor?.items.forEach((item, j) => {
+      const path = `terrains[${i}].decor.items[${j}]`;
+      frameRef(item.frame, `${path}.frame`);
+      if (item.scale && item.scale[0] > item.scale[1]) bad(`${path}.scale`, 'out-of-range', 'Minimum scale exceeds maximum.');
+    });
     frameRef(terrain.top, `terrains[${i}].top`);
     frameRef(terrain.cliff, `terrains[${i}].cliff`);
     checkActions(terrain.contact?.actions, `terrains[${i}].contact.actions`);
   });
 
+  if (surfaceIds.size > 16) bad('terrains', 'surface-limit', 'Use at most 16 distinct ground and cliff textures.');
   project.maps.forEach((map, m) => {
     const path = `maps[${m}]`;
     const cells = map.width * map.height;

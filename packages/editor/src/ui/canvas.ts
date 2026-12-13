@@ -40,6 +40,7 @@ export class CanvasController {
   private art: SharedArt | null = null;
   private disposed = false;
   private space = false;
+  private surfaceKey: string;
 
   private constructor(
     readonly session: EditorSession,
@@ -50,6 +51,7 @@ export class CanvasController {
     preview: MapPreview,
   ) {
     this.preview = preview;
+    this.surfaceKey = this.surfaceAssets();
     this.recompute();
     this.offDoc = session.doc.onChange(() => this.changed());
     this.offSession = session.subscribe(() => this.sessionChanged());
@@ -76,6 +78,14 @@ export class CanvasController {
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
     const renderer = await PixiRenderer.create(preview, { canvas, width, height, resolution: Math.min(2, window.devicePixelRatio || 1), background: 0x0b0e0d }); // design token --canvas
+    try {
+      await renderer.prepareSurfaces(session.resolveAsset);
+    } catch (error) {
+      renderer.destroy();
+      canvas.remove();
+      overlay.remove();
+      throw error;
+    }
     const controller = new CanvasController(session, renderer, host, canvas, overlay, preview);
     if (session.art) {
       controller.art = session.art;
@@ -132,11 +142,26 @@ export class CanvasController {
     this.warnings = warningRows(this.session.project, this.preview.map, this.world);
   }
 
+  /** Painting cells should never re-decode images. Only refresh a changed surface set. */
+  private surfaceAssets(): string {
+    const { assets, terrains } = this.session.project;
+    const ids = new Set(terrains.flatMap((t) => [t.ground?.asset, t.cliffTexture?.asset]));
+    const blobs = [...assets.images, ...assets.vectorSources].filter((a) => ids.has(a.id)).map((a) => [a.id, a.ref.blobId]);
+    return JSON.stringify([terrains.some((t) => !t.top && !t.ground), blobs]);
+  }
+
   private changed(): void {
     // The open map can be gone after an undo of its creation: fall back to the start map.
     if (!this.session.project.maps.some((m) => m.id === this.session.state.mapId)) this.session.setState({ mapId: this.session.project.startMapId });
     this.recompute();
     this.renderer.invalidateTerrain();
+    const key = this.surfaceAssets();
+    if (key !== this.surfaceKey) {
+      this.surfaceKey = key;
+      void this.renderer.prepareSurfaces(this.session.resolveAsset).then(() => {
+        if (!this.disposed) this.session.emit();
+      }).catch((error) => console.warn('LoreEngine: surface preview unavailable', error));
+    }
     this.invalidate();
   }
 

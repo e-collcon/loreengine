@@ -119,10 +119,15 @@ describe('[P3B.terrain.frames] terrain strips', () => {
     expect(s.tops).toHaveLength(A.width);
     const top = s.tops[3]!;
     expect(top.cell).toBe(3);
-    const grass = project.terrains[0]!;
-    expect(top.frame).toEqual({ atlasId: grass.top.atlasId, frame: 'terrain/grass' });
-    expect(strip(A.plateau.row).tops[A.plateau.col]!.frame.frame).toBe('terrain/stone');
-    expect(strip(A.pond.row).tops[A.pond.col]!.frame.frame).toBe('terrain/water');
+    const grass = project.terrains[0]?.top;
+    const stone = strip(A.plateau.row).tops[A.plateau.col]?.frame;
+    const water = strip(A.pond.row).tops[A.pond.col]?.frame;
+    if (!grass) throw new Error('Elevation must provide a legacy grass top frame');
+    if (!stone) throw new Error('Missing legacy stone frame on the plateau');
+    if (!water) throw new Error('Missing legacy water frame at the pond');
+    expect(top.frame).toEqual({ atlasId: grass.atlasId, frame: 'terrain/grass' });
+    expect(stone.frame).toBe('terrain/stone');
+    expect(water.frame).toBe('terrain/water');
     // On every row: flat plus rise triangles cover the hex, no gaps, no overlaps (areas on the ground plane).
     const hexArea = (3 * Math.sqrt(3)) / 2; // hexSize 1
     for (let row = 0; row < A.height; row++) {

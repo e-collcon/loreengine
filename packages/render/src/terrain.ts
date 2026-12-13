@@ -27,8 +27,10 @@ export const CAMERA_FACING: readonly HexDir[] = [5, 6];
 
 export interface TopMesh {
   cell: number;
-  /** The terrain's top art. */
-  frame: FrameRef;
+  /** A per-hex frame, or a neutral fill when neither art mode is set. */
+  frame: FrameRef | null;
+  /** Surface weights by mesh vertex. Legacy strips allocate none. */
+  blend?: BlendVertex[];
   /** The cell's level, for placeholder shading. */
   level: number;
   /** (x, y) pairs in world pixels. */
@@ -50,6 +52,9 @@ export interface FaceQuad {
   dir: HexDir;
   /** The terrain's cliff art, or null for the neutral engine face. */
   frame: FrameRef | null;
+  /** Distance along the full edge, including the corner subdivisions. */
+  alongA: number;
+  alongB: number;
   /** Four vertices: top A, top B, bottom B, bottom A; (x, y) pairs in world pixels. */
   vertices: Float32Array;
   /** World height of the face's top and bottom at its two ends. */
@@ -88,6 +93,14 @@ const SQRT3 = Math.sqrt(3);
 const unitX = dirUnitX;
 const unitY = dirUnitY;
 
+export interface BlendVertex {
+  /** Indices in project.terrains. The cell itself receives the remaining weight. */
+  first: number;
+  second: number;
+  w1: number;
+  w2: number;
+}
+
 class MeshBuilder {
   private readonly xs: number[] = [];
   private readonly ys: number[] = [];
@@ -103,10 +116,12 @@ class MeshBuilder {
     private readonly cy: number,
     private readonly size: number,
     private readonly ppu: number,
+    private readonly blend?: BlendVertex[],
   ) {}
 
   /** A vertex at offset (dx, dy) from the cell center, world units. */
-  add(dx: number, dy: number): number {
+  add(dx: number, dy: number, first = -1, second = -1, w1 = 0, w2 = 0): number {
+    this.blend?.push({ first, second, w1, w2 });
     const x = this.cx + dx;
     const y = this.cy + dy;
     const z = this.world.heightIn(this.cell, x, y);
@@ -156,7 +171,14 @@ export function buildStrip(world: WorldView, project: Readonly<Project>, row: nu
     const cx = world.centerX(cell);
     const cy = world.centerY(cell);
     const level = world.level(cell);
-    const m = new MeshBuilder(world, cell, cx, cy, R, ppu);
+    const blend: BlendVertex[] | undefined = terrain.ground ? [] : undefined;
+    const m = new MeshBuilder(world, cell, cx, cy, R, ppu, blend);
+    const linked = (dir: HexDir): number => {
+      if (!blend) return -1;
+      const neighbor = world.neighbor(cell, dir);
+      return neighbor >= 0 && Math.abs(world.level(neighbor) - level) <= 1 &&
+        project.terrains[world.terrain(neighbor)]!.ground ? neighbor : -1;
+    };
     const px = (i: number) => cornerOffsetX(i, R);
     const py = (i: number) => cornerOffsetY(i, R);
 
@@ -172,14 +194,16 @@ export function buildStrip(world: WorldView, project: Readonly<Project>, row: nu
       const b = edgeCornerB(d);
       const other = world.neighbor(cell, d);
       const slope = other >= 0 && Math.abs(world.level(other) - level) === 1;
+      const adjacent = linked(d);
+      const otherTerrain = adjacent < 0 ? -1 : world.terrain(adjacent);
       const cuts = slope ? SLOPE_CUTS : [0, 0.5];
       const nx = unitX(d) * span;
       const ny = unitY(d) * span;
       let prevA = -1;
       let prevB = -1;
       for (const t of cuts) {
-        const va = m.add(s * px(a) + t * nx, s * py(a) + t * ny);
-        const vb = m.add(s * px(b) + t * nx, s * py(b) + t * ny);
+        const va = m.add(s * px(a) + t * nx, s * py(a) + t * ny, otherTerrain, -1, adjacent < 0 ? 0 : t);
+        const vb = m.add(s * px(b) + t * nx, s * py(b) + t * ny, otherTerrain, -1, adjacent < 0 ? 0 : t);
         if (prevA >= 0) m.quad(prevA, prevB, vb, va);
         prevA = va;
         prevB = vb;
@@ -190,6 +214,9 @@ export function buildStrip(world: WorldView, project: Readonly<Project>, row: nu
     const outline = new Uint16Array(6);
     for (let i = 0; i < 6; i++) {
       const [d1, d2] = CORNER_DIRS[i]!;
+      const c1 = linked(d1);
+      const c2 = linked(d2);
+      const split = c1 >= 0 && c2 >= 0 && Math.abs(world.level(c1) - world.level(c2)) > 1;
       const ix = s * px(i);
       const iy = s * py(i);
       const corners: [number, number][] = [
@@ -215,12 +242,25 @@ export function buildStrip(world: WorldView, project: Readonly<Project>, row: nu
       // the diagonal get one copy per side, each taken a hair inside its own side.
       const nudge = 1e-7;
       const vertex = (iu: number, iv: number, side: number): number => {
-        const [x, y] = at(iu / n, iv / n);
-        if (iu !== iv || n === 1) return m.add(x, y);
-        // side +1: toward v > u (the d1 half-bridge end); -1: toward u > v (the d2 end).
-        const [tx, ty] = side > 0 ? at(iu / n, Math.min(1, (iv + 0.5) / n)) : at(Math.min(1, (iu + 0.5) / n), iv / n);
-        const len = Math.hypot(tx - x, ty - y) || 1;
-        return m.add(x + ((tx - x) / len) * nudge, y + ((ty - y) / len) * nudge);
+        const u = iu / n, v = iv / n;
+        let [x, y] = at(u, v);
+        if (iu === iv && n > 1) {
+          const [tx, ty] = side > 0 ? at(u, Math.min(1, (iv + 0.5) / n)) : at(Math.min(1, (iu + 0.5) / n), v);
+          const len = Math.hypot(tx - x, ty - y) || 1;
+          x += ((tx - x) / len) * nudge;
+          y += ((ty - y) / len) * nudge;
+        }
+        if (!blend) return m.add(x, y);
+        // Barycentrics at the four quad corners are (1,0,0), (.5,.5,0),
+        // (1/3,1/3,1/3), (.5,0,.5). Renormalize over the same connected
+        // cells as the height query. A split corner has two diagonal copies.
+        const a = c1 >= 0 && (!split || side > 0);
+        const b = c2 >= 0 && (!split || side < 0);
+        const w1 = (1 - u) * v / 2 + u * v / 3;
+        const w2 = u * (1 - v) / 2 + u * v / 3;
+        const total = 1 - (a ? 0 : w1) - (b ? 0 : w2);
+        return m.add(x, y, c1 >= 0 ? world.terrain(c1) : -1, c2 >= 0 ? world.terrain(c2) : -1,
+          a ? w1 / total : 0, b ? w2 / total : 0);
       };
       const grid = new Map<string, number>();
       const g = (iu: number, iv: number, side: number): number => {
@@ -257,7 +297,7 @@ export function buildStrip(world: WorldView, project: Readonly<Project>, row: nu
       outline[i] = g(n, n, 1); // (u, v) = (1, 1): the hex corner
     }
 
-    tops.push({ cell, frame: terrain.top, level, ...m.finish(), outline });
+    tops.push({ cell, frame: terrain.top ?? null, blend, level, ...m.finish(), outline });
 
     // Cliff faces down from the camera-facing borders, sampled along the border.
     for (const dir of CAMERA_FACING) {
@@ -273,18 +313,20 @@ export function buildStrip(world: WorldView, project: Readonly<Project>, row: nu
       const ts: number[] = [];
       for (let k = 0; k <= CORNER_GRID; k++) ts.push((cornerShare * k) / CORNER_GRID);
       for (let k = CORNER_GRID; k >= 0; k--) ts.push(1 - (cornerShare * k) / CORNER_GRID);
-      let prev: { x: number; y: number; top: number; bottom: number } | null = null;
+      let prev: { along: number; x: number; y: number; top: number; bottom: number } | null = null;
       for (const t of ts) {
         const x = ax + (bx - ax) * t;
         const y = ay + (by - ay) * t;
         const top = world.heightIn(cell, x, y);
         const bottom = other < 0 ? 0 : Math.min(top, world.heightIn(other, x, y));
-        const here = { x, y, top, bottom };
+        const here = { along: t * R, x, y, top, bottom };
         if (prev && (prev.top - prev.bottom > 1e-6 || top - bottom > 1e-6)) {
           faces.push({
             cell,
             dir,
             frame: terrain.cliff ?? null,
+            alongA: prev.along,
+            alongB: here.along,
             vertices: Float32Array.of(
               projectX(prev.x, ppu), projectY(prev.y, prev.top, ppu),
               projectX(x, ppu), projectY(y, top, ppu),

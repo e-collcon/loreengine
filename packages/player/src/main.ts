@@ -1,6 +1,7 @@
 /**
  * The standalone player page. With no parameters it plays Emberfall.
  *
+ *   ?fixture=dordogne      W8A proof, use &focus=19,10&zoom=1.05 for the step and cliffs
  *   ?fixture=elevation     the two-map elevation fixture (the render spike's scenes)
  *   ?zoom=1.5              initial zoom, 0.5 .. 2
  *   ?focus=8,6             center the camera on a cell and stop following the player
@@ -44,6 +45,10 @@ if (startAt && startAt.length === 2) {
   project.maps[0]!.playerStart = { x: c.x, y: c.y, facing: 0 };
 }
 const blobs = emberfallBlobs();
+if (params.get('fixture') === 'dordogne') {
+  const { useDordogne } = await import('./dordogne.ts');
+  await useDordogne(project, blobs);
+}
 
 const client = await startClient({
   host,
