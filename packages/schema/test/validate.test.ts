@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildEmberfall, V060_PROJECT } from '@loreengine/fixtures';
 import {
+  SCHEMA_MINOR,
   SCHEMA_V1_MESSAGE,
   SCHEMA_VERSION,
   base64ToBytes,
@@ -70,7 +71,7 @@ describe('[P1.validate.version] version gate', () => {
   });
 
   it('rejects a newer major and a newer minor as "made with a newer LoreEngine"', () => {
-    for (const raw of [{ ...file(), schemaVersion: SCHEMA_VERSION + 1 }, { ...file(), schemaMinor: 1 }]) {
+    for (const raw of [{ ...file(), schemaVersion: SCHEMA_VERSION + 1 }, { ...file(), schemaMinor: SCHEMA_MINOR + 1 }]) {
       const r = parseProject(raw);
       expect(r.ok).toBe(false);
       if (r.ok) continue;
@@ -188,12 +189,17 @@ describe('[P1.validate.refs] every id resolves', () => {
   });
 
   it('rejects dangling references from every collection', () => {
+    const legacyTop = (p: Project) => {
+      const top = p.terrains[0]?.top;
+      if (!top) throw new Error('Emberfall must provide a legacy top frame for terrain 0');
+      return top;
+    };
     const cases: [(p: Project) => void, string][] = [
       [(p) => void (p.maps[0]!.terrainPalette[1] = fresh()), 'unresolved-ref @ maps[0].terrainPalette[1]'],
       [(p) => void (p.maps[0]!.placements[0]!.archetypeId = fresh()), 'unresolved-ref @ maps[0].placements[0].archetypeId'],
       [(p) => void (p.maps[0]!.bgm = fresh()), 'unresolved-ref @ maps[0].bgm'],
-      [(p) => void (p.terrains[0]!.top.frame = 'terrain/missing'), 'unresolved-ref @ terrains[0].top.frame'],
-      [(p) => void (p.terrains[0]!.top.atlasId = fresh()), 'unresolved-ref @ terrains[0].top.atlasId'],
+      [(p) => void (legacyTop(p).frame = 'terrain/missing'), 'unresolved-ref @ terrains[0].top.frame'],
+      [(p) => void (legacyTop(p).atlasId = fresh()), 'unresolved-ref @ terrains[0].top.atlasId'],
       [(p) => void (p.archetypes[0]!.components.faction!.factionId = fresh()), 'unresolved-ref @ archetypes[0].components.faction.factionId'],
       [(p) => void (p.archetypes[0]!.components.attacker!.attackIds[0] = fresh()), 'unresolved-ref @ archetypes[0].components.attacker.attackIds[0]'],
       [(p) => void (p.archetypes[2]!.components.brain!.brainId = fresh()), 'unresolved-ref @ archetypes[2].components.brain.brainId'],
