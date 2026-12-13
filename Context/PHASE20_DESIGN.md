@@ -20,8 +20,8 @@ All of them are built before this phase.
 - Phase 23: Crime & Bounty.
 - Phase 26: traversal and mounts.
 - Phase 27: weather.
-- Phase 30: localization.
-- Phase 36: mobile.
+- Phase 33: localization.
+- Phase 39: mobile.
 
 **Stage:** Stage 1 · **Effort:** Extra High. Roadmap v0 had High with one chunk, before the anticipation work in §2 and the memory problem in §0.3. · **Chunks:** two. 20A Playback core; 20B World audio.
 
@@ -68,7 +68,7 @@ F absorbed most of Roadmap v0's Phase 19. Verified in `packages/audio/src/mixer.
 
 | # | Verified | Consequence |
 | --- | --- | --- |
-| 1 | **Music is decoded whole.** `changeBgm` plays a buffer from `decodeAudioData` (`mixer.ts` 184). Decoded audio is 32-bit float per sample per channel: about 21 MB per minute of stereo at 44.1 kHz, so a 3-minute track is about 63 MB. Phase 13 preloads the map, combat and encounter tracks. | About 190 MB for three tracks: fine for Emberfall's test clip, not for a real game, and fatal on mobile (Phase 36). **Music and long ambience are streamed; only short sounds are decoded,** under a budget (§4.4). |
+| 1 | **Music is decoded whole.** `changeBgm` plays a buffer from `decodeAudioData` (`mixer.ts` 184). Decoded audio is 32-bit float per sample per channel: about 21 MB per minute of stereo at 44.1 kHz, so a 3-minute track is about 63 MB. Phase 13 preloads the map, combat and encounter tracks. | About 190 MB for three tracks: fine for Emberfall's test clip, not for a real game, and fatal on mobile (Phase 39). **Music and long ambience are streamed; only short sounds are decoded,** under a budget (§4.4). |
 | 2 | Presentation randomness lives in the client (`feedback.ts` 99, "its randomness … particle"), never in the runtime. | Sound variation uses the client's random source, so audio can never change a replay (L1, L5). |
 | 3 | Clip cues already exist and are raised as presentation `cue` events. | Footsteps need one more cue variant that picks its sound from the terrain underfoot (§6). No new channel. |
 | 4 | Phase 13's `Music` is the only source of automatic music changes, with layers `map`, `combat` and `encounter`. | Region and night music are new **inputs** to that same owner, not a second music system (§7.4). |
@@ -132,10 +132,10 @@ E asked for every audio need in the roadmap, anticipated. **Built** means this p
 | 26 Traversal | Hooves, paws and boots; splashing; wings; cart wheels | Footstep **variants** per archetype and terrain (§6); emitters that follow a moving entity | Adds the `swim` and `fly` footstep cases and mount emitters |
 | 27 Weather | Rain, wind, thunder, muffled indoors | Ambience layer `weather` with intensity; interior muffling applies to it (§7.1, §7.3) | Sets the layer and fires thunder one-shots in step with its lightning flash |
 | 28 Economy | Trading sounds | UI cues `shop-buy` and `shop-sell` | Nothing new |
-| 30 Localization | Voice in each language | All voice goes through `SoundDef` (§4.1), so one place swaps clips by locale | Adds per-locale clips to `SoundDef` |
-| 33 Publishing | Audio is a game's largest asset type | Streaming by asset (§4.3) works as well from a URL as from local storage; the size lint (§11) | Hosts and serves audio |
-| 35 Moderation | Uploaded audio is user content | — | Reviews it with other assets |
-| 36 Mobile | Touch unlock; tab switching; less memory | Unlock on any gesture (F), suspend on a hidden tab (§4.5), budgets and voice caps as client settings (§13) | Lowers the client limits |
+| 33 Localization | Voice in each language | All voice goes through `SoundDef` (§4.1), so one place swaps clips by locale | Adds per-locale clips to `SoundDef` |
+| 36 Publishing | Audio is a game's largest asset type | Streaming by asset (§4.3) works as well from a URL as from local storage; the size lint (§11) | Hosts and serves audio |
+| 38 Moderation | Uploaded audio is user content | — | Reviews it with other assets |
+| 39 Mobile | Touch unlock; tab switching; less memory | Unlock on any gesture (F), suspend on a hidden tab (§4.5), budgets and voice caps as client settings (§13) | Lowers the client limits |
 
 ---
 
@@ -148,7 +148,7 @@ E asked for every audio need in the roadmap, anticipated. **Built** means this p
 | Reverb and other effects per region | Not planned. A low-pass muffle is the only filter. |
 | Dynamic or adaptive music (stems, layers that fade in with tension) | Not planned. Tracks switch whole, by Phase 13's layers. |
 | Intro-then-loop music | Not built. Authors bake a track's loop into one file (Q2). |
-| Transcoding audio on import | Not built. The import lint warns about uncompressed music (§11); Phase 33 may add transcoding. |
+| Transcoding audio on import | Not built. The import lint warns about uncompressed music (§11); Phase 36 may add transcoding. |
 | A sound or music editor (waveforms, trimming) | Not planned. Authors bring finished files. |
 | Text-to-speech | Not planned. |
 | Per-material hit sounds (steel on plate versus steel on leather) | Not built. Hit feedback is per attack. |
@@ -200,7 +200,7 @@ master ─┬─ music ──── sting        (stingers duck the music track 
 
 - **When to stream.** Assets longer than 20 seconds, judged by `AssetRef.durationMs`, are never decoded. They play through a media element feeding the mixer: `HTMLAudioElement` into `MediaElementAudioSourceNode` into the bus. Crossfades work exactly as now, on the gain nodes.
 - **Cost.** Streaming keeps memory near the compressed file size instead of the decoded size.
-- **Where the audio comes from.** The client hands the element an object URL of the stored blob. Phase 33 can hand it a network URL instead.
+- **Where the audio comes from.** The client hands the element an object URL of the stored blob. Phase 36 can hand it a network URL instead.
 - **At most four streams:** music now and music fading, and ambience now and ambience fading.
 - **The gap risk, stated rather than assumed.** Whether a media element loops one file without an audible gap differs by browser. 20A's browser check measures it on every supported browser. Where a loop gaps, a track under 60 seconds falls back to a decoded buffer, which loops without a gap.
 
@@ -437,7 +437,7 @@ ComponentData.voice?: {                     // NEW: how a character sounds and i
 - A per-speaker cooldown stops a guard from shouting every tick.
 - The voice pool of 2 means a third line waits for neither: it is dropped, and its caption still shows.
 
-**Localization (Phase 30).** All voice goes through `SoundRef`. Phase 30 swaps a `SoundDef`'s clips by locale in one place.
+**Localization (Phase 33).** All voice goes through `SoundRef`. Phase 33 swaps a `SoundDef`'s clips by locale in one place.
 
 ---
 
@@ -553,7 +553,7 @@ All are minor, additive schema revisions (L3), behind the E-gated hot file (L4).
 
 | Item | Budget | Notes |
 | --- | --- | --- |
-| Decoded sounds | 32 MB, LRU, the current map pinned | Client setting; Phase 36 lowers it |
+| Decoded sounds | 32 MB, LRU, the current map pinned | Client setting; Phase 39 lowers it |
 | Streams | 4 | Two music, two ambience |
 | Voices | World 24, UI 4, voice 2 | F's 24, kept; client settings |
 | Per frame | Gain and pan for ≤ 24 spatial voices; emitter range checks with the spatial hash | No allocation per frame; voice objects pooled |
@@ -687,8 +687,8 @@ Every field in §9 gets a reader and a test id, `20A.*` or `20B.*`, in `schema/s
 | Phases 22 and 23 | Barks through `speak` | Their designs |
 | Phase 26 | `swim` and `fly` footstep variants; mount emitters | Phase 26's design |
 | Phase 27 | Sets the `weather` layer; thunder in step with lightning | Phase 27's design |
-| Phase 30 | Per-locale clips on `SoundDef` | Phase 30's design |
-| Phase 36 | Lower budgets and voice caps on phones | Phase 36's design |
+| Phase 33 | Per-locale clips on `SoundDef` | Phase 33's design |
+| Phase 39 | Lower budgets and voice caps on phones | Phase 39's design |
 
 ## 19. Questions
 

@@ -92,7 +92,7 @@ At the end of this phase, who fights whom can change during play: an author can 
 | Friendly fire as a player difficulty option | Not built (D213): the universal toggle is the game's setting. |
 | Multi-faction membership | Not built; Phase 14 §6.4's "one faction, many tags" stands. |
 | Witnesses who report later, or witness memory that killing them erases | Not built. Witnessing is decided at the moment of the act (§7.4). |
-| Stealth and detection beyond line of sight (light, sound, disguise) | Not planned in LoreEngine today. |
+| Stealth and detection beyond line of sight (light, sound) | Phase 30, Stealth (D233). Disguises came earlier, in Phase 23. |
 
 ## 3. The central design decision
 

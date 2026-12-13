@@ -217,7 +217,7 @@ interface ComponentData {
 
 **What comes with it, unchanged:**
 - **Schedules (Phase 21).** An NPC with access walks through its own front door, and an activity's `onStart` and `onEnd` can run `lock-door` and `unlock-door`: the shop locks at 20:00.
-- **Crime (Phase 23).** Trespass behind a door works as today. Lockpicking is authored: `door-locked-tried` leads to a dialogue or trigger that checks a proficiency, then runs `unlock-door`, `train-proficiency` and `commit-crime`. A lockpicking minigame belongs to the stealth work, which no phase owns yet.
+- **Crime (Phase 23).** Trespass behind a door works as today. Lockpicking is authored: `door-locked-tried` leads to a dialogue or trigger that checks a proficiency, then runs `unlock-door`, `train-proficiency` and `commit-crime`. A lockpicking minigame belongs to Phase 30, Stealth (D233).
 - **Quests (Phase 15).** "Find the key to the crypt" is an item, a locked door and `door-unlocked`.
 
 **Lint** (problems list, refused at publish where marked):

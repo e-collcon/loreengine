@@ -87,8 +87,8 @@ Every later phase that needs NPCs to keep routines, follow, patrol, react to wea
 | 26 Traversal | Cart drivers and caravans between towns; mounted patrols | Residents move between maps on a schedule (§6.3) | Travel time en route, mounts |
 | 27 Weather | Townsfolk head indoors in rain; markets thin out | Schedule blocks take conditions and priorities (§5.1); crowd spawners take conditions and a density factor (§8.2) | `is-raining` and the other weather conditions |
 | 28 Economy | Merchants who must be at their stall to trade; supply caravans | `activity-is` for shop `openConditions` (§5.7); residents | Supply and prices |
-| 30 Localization | Names and barks | All text stays in authored fields | Locales |
-| 36 Mobile | Fewer agents drawn | Crowd draw caps are client settings (§10) | Lower caps |
+| 33 Localization | Names and barks | All text stays in authored fields | Locales |
+| 39 Mobile | Fewer agents drawn | Crowd draw caps are client settings (§10) | Lower caps |
 | **25 Crowd Scripting** (D217, D224) | Scripts that promote agents (an agent becoming a full NPC on interaction by script); faction-aligned crowds that turn hostile together; other crowd-driven events | The promotion command is generic: any caller can promote an agent by spawner and index, and the agent's position is exact at any tick (§8.4). Templates name an archetype, which carries its faction. | A faction on templates, script actions to promote by area or filter, and triggers on crowd interactions |
 | 20 Audio (built) | The forge only rings while the smith works; market walla | Activity `onStart` and `onEnd` toggle emitters; the client sets the `crowd` layer from nearby agents (§8.7) | — |
 | 19 Relations (built) | A provoked baker stops baking and fights | The brain leaves its routine on acquisition and returns to the *current* activity afterward (§5.3) | — |
@@ -445,7 +445,7 @@ A save without these loads with every NPC caught up and no promotions. No versio
 | Residents | 2,048 per project; only those on the current map are entities |
 | Anchors | 1,024 per map |
 | Crowd lanes | Built at map load: ≤ 16 spawners × 32 lanes × 8 path requests, spread over the load. ≤ 64 points per lane. |
-| Crowd drawing | ≤ 512 agents drawn, nearest the camera first; ≤ 0.5 ms per frame to evaluate and batch. Client settings; Phase 36 lowers them. |
+| Crowd drawing | ≤ 512 agents drawn, nearest the camera first; ≤ 0.5 ms per frame to evaluate and batch. Client settings; Phase 39 lowers them. |
 | Crowd simulation | **0** per tick. Promotion is one evaluation. |
 | Memory | Lanes ≈ 16 × 32 × 64 points; promoted lists ≤ 32 per map; scatter ring 8 |
 

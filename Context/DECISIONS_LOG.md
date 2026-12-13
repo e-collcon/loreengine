@@ -629,3 +629,12 @@ Started at E's request after the hard stop ("you only used like 9% of your 5-hou
   - **Numbers follow the build order from now on:** a phase added or moved renumbers the ones after it in its own change (`ROADMAP.md`, "How to keep it current").
   - *(`ROADMAP.md` v3.0; `ROADMAP_GAP.md` v22; G1 closed)*
 - **D232 — Phase 29 is NPC Crime & Faction Wars.** E, 7 Dec 2026: "rename Stage 2: Phase 29 NPC Crime & Gang Wars into Phase 29 NPC Crime & Faction Wars". The phase covers wars between any factions, gangs among them, with their own heat and reinforcements. Live references renamed; history keeps "Gang Wars". *(`ROADMAP.md` v3.1; `ROADMAP_GAP.md` v23)*
+- **D233 — Stage 2 reviewed: seven phases, Stage 3 moves to 33–39.** E, 7 Dec 2026: "Yes, go with all your leans. Add Stealth as Phase 30, Crafting as Phase 31, Cutscenes as Phase 32."
+  - **New phases:** 30 Stealth, 31 Crafting, 32 Cutscenes. Stage 3 moves from 30–36 to **33–39** (D231's rule: later numbers move in the same change). Live references renumbered; history keeps 30–36.
+  - **Phase 26:** owned and summoned mounts are one model. An owned mount is a follower kind on Phase 22's party, a summoned one comes through Phase 22's `summon`, and carts and boats are mounts with seats. **Designed first.**
+  - **Phase 27:** weather is a pure function of seed, region and game time, consistent across maps, never stepped or saved.
+  - **Phase 28:** trade profit only from carrying goods between regions; never from currency exchange or buying and selling at one shop.
+  - **Phase 29:** territories change hands in play, through fights the player sees and authored events; no off-screen battle simulation.
+  - **Not phases:** achievements and statistics go to Phase 34, Accounts & Identity. Difficulty and accessibility settings go to Phase 11, specified at its reconciliation (gaps G14, G15).
+  - **Owner pointers updated:** stealth in Phases 17, 19 and 23; crafting in Phase 8; achievements in Phase 11.
+  - *(`ROADMAP.md` v3.2; `ROADMAP_GAP.md` v24; gaps G10–G15)*

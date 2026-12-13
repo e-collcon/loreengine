@@ -1,6 +1,6 @@
 # LoreEngine — Roadmap Gaps & Open Questions
 
-**Status:** v23, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5 and 6–25. Phase numbers follow the build order (D231); `ROADMAP.md` §6 maps the Roadmap v0 numbers that older entries use.
+**Status:** v24, 7 Dec 2026. Covers the foundation (Phases 1–5) and every phase with a design document: 5.5 and 6–25. Phase numbers follow the build order (D231); `ROADMAP.md` §6 maps the Roadmap v0 numbers that older entries use.
 
 **What this is:** the one place to see everything still waiting on E, and everything no phase owns.
 - **Open questions** waiting on E, phase by phase, each with Claudia's lean, so most can be answered in one word.
@@ -37,6 +37,7 @@ The question itself still lives in its phase document. This register points to i
 | v21 | Gaps settled (D230). G3 closed: turn-based parts removed, with `_v0` copies. G4 placed in Phase 21; G5 closed by lockable doors in Phase 15 v2, which also answers P15-Q1; G8 placed in Phase 23. G1 is last. | E, 7 Dec 2026 |
 | v22 | G1 closed (D231): every phase renumbered to a whole number in build order, 1–36, with question ids following their phase (P16-Q6 is now P13-Q6). Rows above this one use the old numbers; `ROADMAP.md` §6 maps them. | E, 7 Dec 2026 |
 | v23 | Phase 29 renamed NPC Crime & Faction Wars (D232). | E, 7 Dec 2026 |
+| v24 | Stage 2 reviewed (D233). Six gaps registered and placed at once: G10 stealth (Phase 30), G11 crafting (Phase 31), G12 cutscenes (Phase 32), G13 achievements and statistics (Phase 34), G14 difficulty and G15 accessibility (Phase 11, owed at its reconciliation). Stage 3 is now 33–39. | E, 7 Dec 2026 |
 
 ### How to keep it current
 
@@ -104,7 +105,7 @@ None. Its turn-based parts were removed (G3, D230).
 
 ### Phase 11 — Runtime Shell, Save State & Input (v2)
 
-None.
+None. It owes the difficulty and accessibility settings (G14, G15, D233), to be specified at its reconciliation before build.
 
 ### Phase 12 — Gameplay Constants, Variables & Flags (v9)
 
@@ -168,9 +169,9 @@ None. All five answered (D226); see §6.
 
 None. E answered four questions before the design (D227) and all four of the design's (D229); see §6.
 
-### Phases 26–36
+### Phases 26–39
 
-No LoreEngine design documents yet, so no questions are registered. Phase 20 §2.2 lists the audio each will need, Phase 21 §2 the routines, Phase 22 §2 the follower seams, Phase 23 §3 the crime seams, Phase 24 §3 the perk seams, and Phase 25 §3 the crowd seams. Each phase adds its own when it is designed (§5 lists them).
+No LoreEngine design documents yet, so no questions are registered. Phases 30–32 are new (D233), and Stage 2's main forks have E's direction (`ROADMAP.md` §5). Phase 20 §2.2 lists the audio each will need, Phase 21 §2 the routines, Phase 22 §2 the follower seams, Phase 23 §3 the crime seams, Phase 24 §3 the perk seams, and Phase 25 §3 the crowd seams. Each phase adds its own when it is designed (§5 lists them).
 
 ---
 
@@ -195,7 +196,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 
 | Id | Gap | Found in | Proposed home | When it starts to matter |
 | --- | --- | --- | --- | --- |
-| ~~G1~~ | ~~**Integer renumbering of the roadmap is pending.**~~ **Closed (D231):** every phase is a whole number in build order, Phase 1 to Phase 36. Combat Encounters is 13, Crowd Scripting 25, Stage 2 26–29, Stage 3 30–36. `ROADMAP.md` §6 maps the old numbers. | F Q10; D213 | Done | — |
+| ~~G1~~ | ~~**Integer renumbering of the roadmap is pending.**~~ **Closed (D231):** every phase is a whole number in build order, Phase 1 to Phase 36. Combat Encounters is 13, Crowd Scripting 25, Stage 2 26–29, Stage 3 30–36. `ROADMAP.md` §6 maps the old numbers. D233 has since added Phases 30–32, so Stage 3 is now 33–39. | F Q10; D213 | Done | — |
 | ~~G2~~ | ~~**Hostiles do not acquire whoever hits them.**~~ **Closed** by Phase 19 §4.4: a victim with no target retaliates at once, and a struck neutral gains a grudge. | `PHASE13_DESIGN.md` §2 | Phase 19 | — |
 | ~~G3~~ | ~~**Turn-based parts of other phases.**~~ **Closed (D230):** removed from Phases 6, 8, 9, 10, 12, 14 and 16, each keeping its earlier text in a frozen `PHASEn_DESIGN_v0.md` for the turn-based phase. F's stepped mode and `turns` duration stay, since F is built and the editor's pause-and-step uses stepped mode. | D209; `PHASE13_DESIGN.md` §18 | Done | — |
 | ~~G4~~ | ~~**Jump links in pathfinding.**~~ **Closed:** placed in Phase 26, Traversal (D230). | F §7.9c | `ROADMAP.md` §5 | — |
@@ -203,7 +204,13 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | ~~G6~~ | ~~**A perk-tree phase.**~~ **Closed:** Perk Trees are placed before Phase 26, as the last phase of Stage 1 (D216). | `PHASE18_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
 | ~~G7~~ | ~~**A crowd scripting phase.**~~ **Closed:** placed as Phase 25, Crowd Scripting, the last of Stage 1 (D224). | `PHASE21_DESIGN.md` §2 | `ROADMAP.md` §2 | — |
 | ~~G8~~ | ~~**Hirelings.**~~ **Closed:** placed in Phase 28, Economy & Trade, as a new follower kind on Phase 22's party (D230). | `PHASE22_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
-| ~~G9~~ | ~~**NPC crime and gang wars.**~~ **Closed:** placed as Phase 29, now NPC Crime & Faction Wars, the last of Stage 2 (D224, D232). | `PHASE23_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
+| ~~G9~~ | ~~**NPC crime and gang wars.**~~ **Closed:** placed as Phase 29, now NPC Crime & Faction Wars (D224, D232). | `PHASE23_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
+| ~~G10~~ | ~~**Stealth.**~~ **Closed:** placed as Phase 30, Stealth (D233): sneaking, detection by light and noise, pickpocketing, a lockpicking minigame. | `PHASE17_DESIGN.md` §2.6, `PHASE19_DESIGN.md` §2, `PHASE23_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
+| ~~G11~~ | ~~**Crafting.**~~ **Closed:** placed as Phase 31, Crafting (D233). | `PHASE8_DESIGN.md` (crafting not built) | `ROADMAP.md` §5 | — |
+| ~~G12~~ | ~~**Cutscenes.**~~ **Closed:** placed as Phase 32, Cutscenes, the last of Stage 2 (D233). | Stage 2 review | `ROADMAP.md` §5 | — |
+| ~~G13~~ | ~~**Achievements and statistics.**~~ **Closed:** placed in Phase 34, Accounts & Identity (D233). | `PHASE11_DESIGN.md` §2 | `ROADMAP.md` §5 | — |
+| ~~G14~~ | ~~**Difficulty settings.**~~ **Placed (D233):** not a phase. Phase 11 owns the setting, chosen at a new game and in Options, and saved; Phase 7's hit step and Phase 9's enemies read it. Phase 22's Story Mode stays its own toggle. | Stage 2 review | Phase 11 | **At Phase 11's reconciliation, before build** |
+| ~~G15~~ | ~~**Accessibility beyond captions.**~~ **Placed (D233):** not a phase. Phase 11's Options own it, beside Phase 20's captions. | Stage 2 review | Phase 11 | **At Phase 11's reconciliation, before build** |
 
 ### 4.2 Checks owed before a build
 
@@ -233,7 +240,7 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 8 Items, currency, inventory | v8 | 2 | C1 |
 | 9 Enemies, resistance, loot | v6 | 3 | |
 | 10 Spells and abilities | v7 | 0 | C2, C3 |
-| 11 Runtime shell, saves, input | v2 | 0 | |
+| 11 Runtime shell, saves, input | v2 | 0 | Owes difficulty and accessibility (G14, G15) |
 | 12 Constants, variables, flags | v9 | 0 | |
 | 13 Combat encounters, non-lethal defeat | v2 | 1 | Built before Phase 14, its first consumer (D209) |
 | 14 Dialogue, shops, world interaction | v5 | 0 | |
@@ -248,11 +255,14 @@ Work that no phase owns yet. Each needs a home in the LoreEngine `ROADMAP.md`.
 | 23 Crime & Bounty | v2 | 0 | Seams for 25 and 29 |
 | 24 Perk Trees | v2 | 0 | |
 | 25 Crowd Scripting | v2 | 0 | Seams for 26, 27, 28 and 29 |
-| 26 Traversal, mounts, vehicles | — | — | Not designed; partly absorbed by F. Jump links (G4) placed here (D230). |
-| 27 Weather and seasons | — | — | Not designed |
-| 28 Economy and trade | — | — | Not designed; hirelings (G8) placed here (D230) |
-| 29 NPC crime and faction wars | — | — | Not designed; placed by D224, renamed by D232 |
-| 30–36 Localization and platform | — | — | Not designed; 25–31 before D231, and 24–30 in Roadmap v0 |
+| 26 Traversal, mounts, vehicles | — | — | Not designed; designed next (D233). Partly absorbed by F. Jump links (G4) placed here (D230). Owned and summoned mounts on one model (D233) |
+| 27 Weather and seasons | — | — | Not designed. Weather as a pure function of time (D233) |
+| 28 Economy and trade | — | — | Not designed; hirelings (G8) placed here (D230). Profit only from carrying goods between regions (D233) |
+| 29 NPC crime and faction wars | — | — | Not designed; placed by D224, renamed by D232. Territories change hands, no off-screen simulation (D233) |
+| 30 Stealth | — | — | Not designed; new (G10, D233) |
+| 31 Crafting | — | — | Not designed; new (G11, D233) |
+| 32 Cutscenes | — | — | Not designed; new (G12, D233) |
+| 33–39 Localization and platform | — | — | Not designed; achievements and statistics in 34 (G13). 30–36 from D231 until D233, 25–31 before D231, 24–30 in Roadmap v0 |
 | Turn-based combat and arena staging | — | — | Later, not now (D209). Not placed. |
 
 ---

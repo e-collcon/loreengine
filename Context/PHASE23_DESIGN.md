@@ -106,7 +106,7 @@ At the end of this phase, Emberfall can be set up five ways from the editor's pr
 | Deferred | Owner |
 | --- | --- |
 | NPCs committing crimes; gangs fighting each other with their own heat | **Phase 29, NPC Crime & Faction Wars** (D224, D232), after Phase 25, Crowd Scripting. Heat is held against the party only (§8.2); the shape is keyed by faction so a later phase can key it by opponent too. |
-| Pickpocketing, lockpicking, sneaking, detection modifiers | A stealth phase (not on the roadmap). Authored versions work now through `commit-crime` (§5.2). Witnessing is sight only. |
+| Pickpocketing, lockpicking, sneaking, detection modifiers | Phase 30, Stealth (D233). Authored versions work now through `commit-crime` (§5.2). Witnessing is sight only. |
 | Openable containers and an evidence chest | When containers exist, they reuse `owned` (§9.1). Confiscated goods are removed for now (§7.6). |
 | Fallout: New Vegas's two-axis fame and infamy | Phase 19 decided one standing scale (0–100). |
 | Vehicle pursuit, roadblocks, stealing horses as a built-in crime | Phase 26. A custom crime covers horse theft now. |
@@ -121,7 +121,7 @@ At the end of this phase, Emberfall can be set up five ways from the editor's pr
 | 26 Traversal | Mounted chases; horse theft | Responders use their own movement modes; `commit-crime` custom crimes | Mounts, vehicles, roadblocks |
 | 27 Weather | Rain hiding the player | Escape counts unseen time from `canSee` (§8.5) | Weather sight modifiers |
 | 28 Economy | Fences in a regional economy; fines as a money sink | `ShopDef.fence` (§9.3); fines paid through the wallet | Market rules |
-| 30 Localization | Barks and arrest lines | All text is authored | Locales |
+| 33 Localization | Barks and arrest lines | All text is authored | Locales |
 | 25, 29 | Crowds that report in person; NPC crime and faction wars | Calls (§6.2), heat keyed by faction (§8.2), watched regions (§6.3) | Their designs |
 
 ---
