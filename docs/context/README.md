@@ -1,0 +1,12 @@
+# LoreEngine execution log
+
+Use this folder to pick up work across the Product Management and Development conversations. Each entry links to the decision, pull request, or check that establishes its status.
+
+| Record | Maintainer | Update when |
+|---|---|---|
+| [PM log](PM_LOG.md) | Lexie - PM | A roadmap, phase requirement, release priority, or decision advances. |
+| [Code log](CODE_LOG.md) | Lexie - Code | An implementation task reaches a checkpoint, is ready for review, or ships. |
+
+Add a dated entry to your log, with newest entries first. Include the phase or release workstream, what changed, the current status, the evidence, and anything the next session needs. For code, record the branch or pull request, commit SHA, and checks that ran. When review or CI is pending, record that status and follow it up once the result is known.
+
+Read the [project context index](../../Context/README.md) for the source documents. The [roadmap](../../Context/ROADMAP.md), [gap register](../../Context/ROADMAP_GAP.md), [decision log](../../Context/DECISIONS_LOG.md), and [build progress](../../Context/PROGRESS.md) hold the detailed records. The [v0.2 plan](../../Context/V0.2_PLAN.md) holds the release criteria.
