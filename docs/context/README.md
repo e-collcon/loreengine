@@ -1,6 +1,6 @@
 # LoreEngine execution log
 
-Use this folder to pick up work across the Product Management and Development conversations. Each entry links to the decision, pull request, or check that establishes its status.
+Use the [development board instructions](PROJECT_BOARD.md) to find the current task list, owners, and status. Use these execution logs to retain the decisions, pull requests, and checks that support the board across Product Management, Design, and Development.
 
 | Record | Maintainer | Update when |
 |---|---|---|
