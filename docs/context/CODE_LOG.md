@@ -2,12 +2,12 @@
 
 Maintained by Gigi-Code. See the [execution log guide](README.md).
 
-## 2026-12-13 · v0.2 W8A · V02-01 blended terrain rendering
+## 2026-12-20 · Phase 3B · V02-01 cliff-edge transition
 
 - **Status** — in-review
-- **Change** — Schema 3.1 supports blended ground and tiled cliffs. The Dordogne proof uses this path while v0.1 Emberfall retains its atlas. [E’s approved tests](https://github.com/e-collcon/loreengine/issues/20#issuecomment-7675121449) require the legacy frames and reject the next unsupported minor.
-- **Evidence** — [PR #19](https://github.com/e-collcon/loreengine/pull/19) · [Rendering 8873264](https://github.com/e-collcon/loreengine/commit/88732643de6cf2768d82a5c0eefdd5bf42842aea) · [Tests a23a739](https://github.com/e-collcon/loreengine/commit/a23a7394f3cbba8de58db2aca41017fc2303d179) · [GitHub checks](https://github.com/e-collcon/loreengine/pull/19/checks) · [QA](../qa/QA_v02_01.md) · [Task log](dev/dev_v02_01.md). Local gates passed all 492 tests and both 50-cycle browser checks. The legacy capture matched main byte for byte.
-- **Next** — E to review #19. V02-02 needs W8A acceptance and a [GPU slot](https://github.com/e-collcon/loreengine/issues/22).
+- **Change** — The [implementation branch](https://github.com/e-collcon/loreengine/tree/codex/V02-01-phase3b-cliff-rim) feathers limestone onto the high side of the existing White Noon cliff. [PR #19](https://github.com/e-collcon/loreengine/pull/19) and [PR #26](https://github.com/e-collcon/loreengine/pull/26) remain unchanged.
+- **Evidence** — [30588eb](https://github.com/e-collcon/loreengine/commit/30588eb6b2fe6c951639f5d5692bfd6fa5d92fcc) → [581c759](https://github.com/e-collcon/loreengine/commit/581c7599d2af70910f25fce1b61c85e55e4729c5) · [Crops](../qa/V02-01/rim-corners.png) · [QA](../qa/QA_v02_01.md) · [Task log](dev/dev_v02_01.md). Typecheck and 147 focused tests passed. The three legacy frames matched byte for byte. [Original W8A CI](https://github.com/e-collcon/loreengine/actions/runs/49129455893) passed on #19.
+- **Next** — E to review the overlap. V02-02 retains the physical GPU timing check.
 
 ## 2026-12-13 · v0.2 W7 · CI baseline
 
