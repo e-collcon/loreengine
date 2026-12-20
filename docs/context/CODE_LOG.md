@@ -2,12 +2,12 @@
 
 Maintained by Gigi-Code. See the [execution log guide](README.md).
 
-## 2026-12-13 · v0.2 W8A · V02-01 blended terrain rendering
+## 2026-12-20 · v0.2 W8A · V02-01 blended terrain rendering
 
 - **Status** — in-review
-- **Change** — Schema 3.1 supports blended ground and tiled cliffs. The Dordogne proof uses this path while v0.1 Emberfall retains its atlas. [E’s approved tests](https://github.com/e-collcon/loreengine/issues/20#issuecomment-7675121449) require the legacy frames and reject the next unsupported minor.
-- **Evidence** — [PR #19](https://github.com/e-collcon/loreengine/pull/19) · [Rendering 8873264](https://github.com/e-collcon/loreengine/commit/88732643de6cf2768d82a5c0eefdd5bf42842aea) · [Tests a23a739](https://github.com/e-collcon/loreengine/commit/a23a7394f3cbba8de58db2aca41017fc2303d179) · [GitHub checks](https://github.com/e-collcon/loreengine/pull/19/checks) · [QA](../qa/QA_v02_01.md) · [Task log](dev/dev_v02_01.md). Local gates passed all 492 tests and both 50-cycle browser checks. The legacy capture matched main byte for byte.
-- **Next** — E to review #19. V02-02 needs W8A acceptance and a [GPU slot](https://github.com/e-collcon/loreengine/issues/22).
+- **Change** — Compared White Noon grass and limestone on a [separate branch](https://github.com/e-collcon/loreengine/tree/codex/V02-01-white-noon-review). [PR #19](https://github.com/e-collcon/loreengine/pull/19) retains the original Dordogne proof at [c2a6429](https://github.com/e-collcon/loreengine/commit/c2a6429708684aae94e0dad0987fb92d16af90db).
+- **Evidence** — [30588eb](https://github.com/e-collcon/loreengine/commit/30588eb6b2fe6c951639f5d5692bfd6fa5d92fcc) · [Comparison](../qa/V02-01/white-noon-comparison.png) · [QA](../qa/QA_v02_01.md) · [Task log](dev/dev_v02_01.md). Both 1.05× captures, typecheck and 20 tests passed. Emberfall matched byte for byte. [Original PR gates](https://github.com/e-collcon/loreengine/actions/runs/49129455893) passed 492 tests and both browser checks.
+- **Next** — E to judge the stronger grass contrast and visible repetition on the field and cliff faces.
 
 ## 2026-12-13 · v0.2 W7 · CI baseline
 
