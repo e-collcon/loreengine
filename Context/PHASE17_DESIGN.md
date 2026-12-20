@@ -592,3 +592,22 @@ A 256 × 256 map's bitset is 8 KB raw, usually under 1 KB after RLE. A save with
 | Phase 21 §8, Phase 25 §6.3, §7 | Crowd lanes, spokes and commute routes treat door cells as blocked. |
 | Phase 22 | Party members count as carrying the protagonist's keys. |
 | Phase 23 §9.4 | Lockpicking is authored through `door-locked-tried` and `unlock-door`. |
+
+## Doors and lighting requirements addendum
+
+Reviewed 20 December 2026 against the Village Firelight r01 and Tidecross r02 design proofs. Engine acceptance remains open.
+
+### 17A · Interiors and lighting
+
+- Bind paired exterior and interior views to one logical fixture state. Model a fixture shared by both views, such as the forge, once. Compose the unlit base with separate masks and emission layers using the same anchor, scale, and coordinate transform.
+- Resolve indoor illumination from sky, local fixtures, and the room tint once. Keep the street tint independent. For the approved aperture art convention, use a white opening only when indoor illumination strictly exceeds actual local threshold illumination, including street light. Use black at equality or below. Draw the moving door leaf over the opening fill. Verify that the rule responds to time, weather, and local lighting rather than treating every night threshold as dark.
+- For the proof's exterior spill, apply a source only where the strongest contribution exceeds existing local illumination. Verify overlapping placements and camera movement without doubling contributions.
+- Run engine checks on the warehouse or smithy, then test an all-lights-off interior and individual toggles at noon and night. Verify cutaway, entry and exit, portal arrival, save/reload, and capture a performance reading. Keep standalone HTML and video as review evidence.
+
+### 17D · Door animation and safe closure
+
+- Bind the exterior and interior panels, aperture fill, and blocking overlay to the same authoritative door state. Verify movement, sight, and projectiles follow the authored blocking channels and that state survives save/reload and map switches.
+- Preserve the existing rule that closing never crushes an occupant. Hold a close while the doorway is occupied. If a closing leaf would trap an arriving occupant, reverse from the current pose with no visual snap. Test both directions, including auto-close and explicit close, with passage and blocking kept in sync.
+- The proof's 13 poses over 650 ms are reference art. Keep the current spec's path-following wait limit of 500 ms. Verify whether Gigi can retime the art or reach the passable pose within that limit. Raise a timing decision only if the proof needs a longer path-following wait.
+
+Existing key, lock, faction access, and relock rules still apply.
