@@ -12,10 +12,12 @@ export async function useDordogne(project: Project, blobs: Map<string, { bytes: 
     if (!response.ok) throw new Error('Could not load ' + name);
     const bytes = new Uint8Array(await response.arrayBuffer());
     const blobId = sha256HexSync(bytes);
-    const mime = name === 'grass' ? 'image/png' : 'image/svg+xml';
+    const raster = name === 'grass' || name === 'limestone';
+    const size = raster ? 512 : 1024;
+    const mime = raster ? 'image/png' : 'image/svg+xml';
     blobs.set(blobId, { bytes, mime });
-    project.assets[name === 'grass' ? 'images' : 'vectorSources'].push({
-      id: id('asset', name), name, ref: { blobId, mime, byteSize: bytes.length, width: 1024, height: 1024 },
+    project.assets[raster ? 'images' : 'vectorSources'].push({
+      id: id('asset', name), name, ref: { blobId, mime, byteSize: bytes.length, width: size, height: size },
     });
   }
   // Reuse the plateau and step geometry. Only change surface art on this copy.
