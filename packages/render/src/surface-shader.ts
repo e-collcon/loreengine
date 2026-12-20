@@ -9,20 +9,24 @@ import { surfaceMesh } from './surface-mesh.ts';
 
 const vertex = `#version 300 es
 in vec2 aPosition, aUV;
-in vec3 aWeights, aShade;
+in vec3 aWeights;
+in vec4 aShade, aRimMaterial;
 in vec4 aMat0, aMat1, aMat2;
 uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix;
 uniform vec4 uColor, uWorldColorAlpha;
 out vec2 vPoint;
 out vec3 vWeights;
 out vec4 vTint;
-flat out vec4 vA, vB, vC;
+out float vInset;
+flat out vec4 vA, vB, vC, vRimMaterial;
 void main() {
   vec3 pos = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.);
   gl_Position = vec4(pos.xy, 0., 1.);
   vPoint = aUV;
   vWeights = aWeights;
-  vTint = uWorldColorAlpha * uColor * vec4(aShade, 1.);
+  vTint = uWorldColorAlpha * uColor * vec4(aShade.rgb, 1.);
+  vInset = aShade.w;
+  vRimMaterial = aRimMaterial;
   vA = aMat0;
   vB = aMat1;
   vC = aMat2;
@@ -36,7 +40,8 @@ uniform float uSeconds, uStrength, uSoftness;
 in vec2 vPoint;
 in vec3 vWeights;
 in vec4 vTint;
-flat in vec4 vA, vB, vC;
+in float vInset;
+flat in vec4 vA, vB, vC, vRimMaterial;
 out vec4 finalColor;
 vec4 sampleTile(vec4 m) {
   if (m.x < 0.) return vec4(.5, .5, .5, 1.);
@@ -56,6 +61,20 @@ void main() {
   }
   vec4 color = sampleTile(vA) * w.x;
   color += sampleTile(vB) * w.y + sampleTile(vC) * w.z;
+  // Sample the cap and its feather in world space so both continue across
+  // edges and row strips. Explicit gradients keep mip selection stable at the cut.
+  vec2 dx = dFdx(vPoint), dy = dFdy(vPoint);
+  // Inset is in hex radii. Even the softest edge ends inside the
+  // half-bridge (0.2165 radii), leaving the flat inner hex untouched.
+  if (vInset < .14) {
+    float grain = textureGrad(uNoise, vPoint / 6., dx / 6., dy / 6.).r;
+    float reach = .035 + .065 * grain;
+    float cover = 1. - smoothstep(reach - .035, reach + .04, vInset);
+    vec4 m = vRimMaterial;
+    vec2 uv = (vPoint - uSeconds * m.zw) * m.y;
+    vec4 rock = textureGrad(uTiles, vec3(uv, floor(m.x * .25)), dx * m.y, dy * m.y);
+    color = mix(color, rock, .85 * cover);
+  }
   finalColor = color * vTint;
 }`;
 
@@ -110,7 +129,8 @@ export class SurfaceShader {
       indices: new Uint32Array(data.indices),
     });
     geometry.addAttribute('aWeights', { buffer: new Float32Array(data.weights), format: 'float32x3' });
-    geometry.addAttribute('aShade', { buffer: new Float32Array(data.colors), format: 'float32x3' });
+    geometry.addAttribute('aShade', { buffer: new Float32Array(data.colors), format: 'float32x4' });
+    geometry.addAttribute('aRimMaterial', { buffer: new Float32Array(data.rimMaterials), format: 'float32x4' });
     data.materials.forEach((values, i) => {
       geometry.addAttribute('aMat' + i, { buffer: new Float32Array(values), format: 'float32x4' });
     });

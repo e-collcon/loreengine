@@ -1,6 +1,7 @@
 /** CPU side of the terrain shader. Coordinates stay in world units until sampling. */
 import type { Project, SurfaceTexture } from '@loreengine/schema';
 import type { WorldView } from '@loreengine/runtime/view';
+import { cliffRimEdges, rimInset } from './cliff-rim.ts';
 import type { StripGeometry } from './terrain.ts';
 import type { SurfaceImages } from './surfaces.ts';
 
@@ -17,10 +18,15 @@ export function surfaceMesh(strip: StripGeometry, project: Readonly<Project>, wo
   const materials: [number[], number[], number[]] = [[], [], []];
   const channels = project.terrains.map((t) => palette.indexOf(t.id));
   const ground = project.terrains.map((terrain, i) => surfaceMaterial(terrain.ground, images, channels[i]!));
+  const cliff = project.terrains.map((terrain, i) => surfaceMaterial(terrain.cliffTexture, images, channels[i]!));
+  const rimMaterials: number[] = [];
   const size = project.settings.hexSize;
 
   for (const top of strip.tops) {
     const own = world.terrain(top.cell);
+    const terrain = project.terrains[own]!;
+    const edges = terrain.ground && terrain.cliffTexture ? cliffRimEdges(world, top.cell) : [];
+    const elevation = Math.fround(top.level * project.settings.levelHeight);
     const cx = world.centerX(top.cell), cy = world.centerY(top.cell);
     // Share vertices within each shade. Rises need distinct colors at the seam.
     const triangles = (list: Uint16Array, r: number, g: number, b: number) => {
@@ -31,7 +37,9 @@ export function surfaceMesh(strip: StripGeometry, project: Readonly<Project>, wo
           remap[v] = positions.length / 2;
           positions.push(top.vertices[2 * v]!, top.vertices[2 * v + 1]!);
           coords.push(cx + top.local[2 * v]! * size, cy + top.local[2 * v + 1]! * size);
-          colors.push(r, g, b);
+          const rim = edges.length && list === top.flat && top.heights[v] === elevation;
+          colors.push(r, g, b, rim ? rimInset(edges, top.local[2 * v]!, top.local[2 * v + 1]!) : 1);
+          rimMaterials.push(...cliff[own]!);
           const blend = top.blend?.[v];
           const first = blend && blend.first >= 0 ? blend.first : own;
           const second = blend && blend.second >= 0 ? blend.second : own;
@@ -52,7 +60,7 @@ export function surfaceMesh(strip: StripGeometry, project: Readonly<Project>, wo
   }
   for (const face of strip.faces) {
     const own = world.terrain(face.cell);
-    const mat = surfaceMaterial(project.terrains[own]!.cliffTexture, images, channels[own]!);
+    const mat = cliff[own]!;
     const base = positions.length / 2;
     positions.push(...face.vertices);
     coords.push(face.alongA, -face.topA, face.alongB, -face.topB, face.alongB, -face.bottomB, face.alongA, -face.bottomA);
@@ -60,9 +68,10 @@ export function surfaceMesh(strip: StripGeometry, project: Readonly<Project>, wo
     for (let i = 0; i < 4; i++) {
       for (const channel of materials) channel.push(...mat);
       weights.push(1, 0, 0);
-      colors.push(shade, shade, shade);
+      colors.push(shade, shade, shade, 1);
+      rimMaterials.push(...mat);
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
-  return { positions, coords, indices, weights, colors, materials };
+  return { positions, coords, indices, weights, colors, materials, rimMaterials };
 }

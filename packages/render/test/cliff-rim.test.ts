@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { buildEmberfall } from '@loreengine/fixtures';
+import { createRuntime } from '@loreengine/runtime';
+import { HEX_DIRS, cornerOffsetX, cornerOffsetY, dirUnitX, dirUnitY, edgeCornerA, edgeCornerB } from '@loreengine/runtime/view';
+import { cliffRimEdges, rimInset } from '../src/cliff-rim.ts';
+import { surfaceMesh } from '../src/surface-mesh.ts';
+import { buildStrip } from '../src/terrain.ts';
+
+describe('[P3B.cliff-rim] limestone on the upper surface', () => {
+  it('keeps one continuous inset along all six edges and through their shared corners', () => {
+    for (const d of HEX_DIRS) {
+      const a = edgeCornerA(d), b = edgeCornerB(d);
+      for (const t of [0, 0.125, 0.5, 0.875, 1]) {
+        const x = (1 - t) * cornerOffsetX(a, 1) + t * cornerOffsetX(b, 1);
+        const y = (1 - t) * cornerOffsetY(a, 1) + t * cornerOffsetY(b, 1);
+        expect(rimInset([d], x, y)).toBeCloseTo(0);
+        expect(rimInset(HEX_DIRS, x, y)).toBeCloseTo(0);
+      }
+      // A point on the bisector gets one distance, never stacked contributions.
+      const x = 0.92 * cornerOffsetX(a, 1), y = 0.92 * cornerOffsetY(a, 1);
+      expect(rimInset(HEX_DIRS, x, y)).toBeCloseTo(rimInset([d], x, y));
+      expect(rimInset([d], 0.6 * dirUnitX(d), 0.6 * dirUnitY(d))).toBeGreaterThan(0.14);
+    }
+  });
+
+  it('matches the two upper cells at a reentrant corner across the strip boundary', () => {
+    // The east and north-east cells meet above their common lower neighbor.
+    const a = Math.sqrt(3) / 2;
+    for (const t of [0, 0.02, 0.07, 0.12]) {
+      const x = a + t * a, y = -0.5 - t * 0.5;
+      const east = rimInset([4], x - 2 * a, y);
+      const northEast = rimInset([5], x - a, y + 1.5);
+      expect(east).toBeCloseTo(t);
+      expect(northEast).toBeCloseTo(east);
+    }
+  });
+
+  it('restricts the rim to high, flat textured tops without changing triangles or top weights', () => {
+    const p = buildEmberfall();
+    p.schemaMinor = 1;
+    const map = p.maps[0]!;
+    const row = 8, col = 12, cell = row * map.width + col;
+    map.layers.level.fill(0);
+    map.layers.level[cell] = 2;
+    map.layers.level[cell + 1] = 2; // flat, different ground
+    map.layers.level[cell - 1] = 1; // slope
+    map.layers.terrain.fill(0);
+    map.layers.terrain[cell + 1] = 1;
+    const sources = p.assets.vectorSources.slice(0, 3);
+    for (const a of sources) a.ref = { ...a.ref, width: 1024, height: 1024 };
+    const ids = sources.map((a) => a.id);
+    const images = { pixels: new Uint8Array(), size: 1, layers: new Map(ids.map((id, i) => [id, i])),
+      colors: new Map(), tileScale: [1, 1, 1] };
+    p.terrains[0]!.ground = { asset: ids[0]!, repeat: 4 };
+    p.terrains[1]!.ground = { asset: ids[1]!, repeat: 4 };
+    const rt = createRuntime(p, null, { seed: 1, clockMode: 'continuous' });
+    try {
+      const w = rt.view.world;
+      const strip = buildStrip(w, p, row);
+      const top = strip.tops[col]!;
+      expect(cliffRimEdges(w, cell)).toEqual([2, 3, 5, 6]);
+      expect(cliffRimEdges(w, w.neighbor(cell, 5))).toEqual([]);
+      const build = () => surfaceMesh({ row, tops: [top], faces: [] }, p, w, images, map.terrainPalette);
+      const original = build();
+      const insets = (mesh: typeof original) => mesh.colors.filter((_, i) => i % 4 === 3);
+      expect(insets(original).every((v) => v === 1)).toBe(true);
+      p.terrains[0]!.cliffTexture = { asset: ids[2]!, repeat: 2 };
+      const rim = build();
+      for (const key of ['positions', 'indices', 'coords', 'weights', 'materials'] as const) {
+        expect(rim[key]).toEqual(original[key]);
+      }
+      expect(rim.weights.some((v) => v > 0 && v < 1)).toBe(true);
+      const dist = insets(rim);
+      expect(Math.min(...dist)).toBeCloseTo(0);
+      expect(top.rise.length).toBeGreaterThan(0);
+      for (const v of rim.indices.slice(top.flat.length)) expect(dist[v]).toBe(1);
+      const faces = surfaceMesh({ row, tops: [], faces: strip.faces }, p, w, images, map.terrainPalette);
+      expect(faces.indices.length).toBeGreaterThan(0);
+      expect(insets(faces).every((v) => v === 1)).toBe(true);
+      delete p.terrains[0]!.ground;
+      expect(insets(build()).every((v) => v === 1)).toBe(true);
+    } finally { rt.dispose(); }
+  });
+});
