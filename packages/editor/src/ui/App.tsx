@@ -26,7 +26,7 @@ import type { DatabaseKey } from '../forms/databases.ts';
 import { REGION_COLORS } from './draw.ts';
 import type { EditorSession } from './session.ts';
 
-const OVERLAY_LABELS: Record<Overlay, string> = { levels: 'Levels', blocked: 'Blocked edges', lint: 'Lint', regions: 'Regions', sight: 'Sight' };
+const OVERLAY_LABELS: Record<Overlay, string> = { grid: 'Grid', levels: 'Levels', blocked: 'Blocked edges', lint: 'Lint', regions: 'Regions', sight: 'Sight' };
 const TOOL_KEYS: Record<string, Tool> = { KeyB: 'terrain', KeyR: 'raise', KeyL: 'lower', KeyF: 'flatten', KeyG: 'region', KeyP: 'place', KeyV: 'select' };
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 

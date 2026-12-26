@@ -83,7 +83,26 @@ window.__bench = {
     return { ...(stopped ? stopped.stats() : { textures: 0, audioNodes: 0 }), canvases: host.querySelectorAll('canvas').length };
   },
   async renderStart(size, zoom) {
-    client = await startClient({ host, project: benchProject(size), resolveAsset, zoom });
+    let project = benchProject(size);
+    let rimRules;
+    const ground = new URLSearchParams(location.search).has('ground');
+    if (ground) {
+      const { useDordogne, proofRules } = await import('./dordogne.ts');
+      const sample = buildEmberfall();
+      await useDordogne(sample, blobs, new URLSearchParams('benchmark'));
+      const map = project.maps[0]!;
+      // Keep the central pan fully decorated without exceeding 32,768 roots.
+      // Outside the central 80 rows use the undecorated meadow on flat grass.
+      for (let i = 0; i < map.layers.terrain.length; i++) {
+        if (map.layers.terrain[i] === 0 && Math.abs(Math.floor(i / size) - size / 2 + 0.5) > 40) map.layers.terrain[i] = 1;
+      }
+      sample.maps = project.maps;
+      sample.triggers = project.triggers;
+      project = sample;
+      rimRules = proofRules(null);
+    }
+    client = await startClient({ host, project, resolveAsset, zoom, rimRules });
+    if (ground) client.renderer.swayFrame = 'tuft-a';
     // Wait for the bake, so the frames measured draw the atlas art.
     for (let i = 0; i < 600 && client.stats().textures === 0; i++) await new Promise((r) => setTimeout(r, 50));
     client.paused = true;

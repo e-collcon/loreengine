@@ -236,6 +236,7 @@ export class CanvasController {
     drawEditorOverlays(ctx, p, {
       world: this.world,
       cells,
+      grid: s.overlays.grid,
       levels: s.overlays.levels,
       blocked: s.overlays.blocked ? this.blocked : null,
       warnings: s.overlays.lint ? this.warnings : null,

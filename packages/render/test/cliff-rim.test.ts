@@ -2,23 +2,48 @@ import { describe, expect, it } from 'vitest';
 import { buildEmberfall } from '@loreengine/fixtures';
 import { createRuntime } from '@loreengine/runtime';
 import { HEX_DIRS, cornerOffsetX, cornerOffsetY, dirUnitX, dirUnitY, edgeCornerA, edgeCornerB } from '@loreengine/runtime/view';
-import { cliffRimEdges, resolveRim, rimInset } from '../src/cliff-rim.ts';
+import { chainU, cliffRimEdges, resolveRim, rimInset, rockyShore } from '../src/cliff-rim.ts';
 import { surfaceMesh } from '../src/surface-mesh.ts';
 import { buildStrip } from '../src/terrain.ts';
 
 describe('[P3B.cliff-rim] limestone on the upper surface', () => {
-  it('uses exact pair before cliff default, including explicit and missing hard edges', () => {
+  it('uses exact pair before upper material default, including explicit and missing hard edges', () => {
     const rules = {
       pair: (g: string, c: string) => c !== 'rock' ? undefined :
         g === 'plains' ? 'ground_over_cliff' as const : g === 'brick' ? 'hard_edge' as const : undefined,
-      material: (c: string) => c === 'rock' ? 'cliff_over_ground' as const : undefined,
+      material: (g: string) => g === 'plains' ? 'ground_over_cliff' as const :
+        g === 'sand' || g === 'brick' ? 'cliff_over_ground' as const : undefined,
     };
     expect(resolveRim('plains', 'rock', rules)).toBe('ground_over_cliff');
     expect(resolveRim('brick', 'rock', rules)).toBe('hard_edge');
     expect(resolveRim('sand', 'rock', rules)).toBe('cliff_over_ground');
-    expect(resolveRim('plains', 'wall', rules)).toBe('hard_edge');
+    expect(resolveRim('plains', 'wall', rules)).toBe('ground_over_cliff');
+    expect(resolveRim('unlisted', 'rock', rules)).toBe('hard_edge');
     expect(resolveRim(undefined, 'rock', rules)).toBe('hard_edge');
     expect(resolveRim('plains', 'rock')).toBe('hard_edge');
+  });
+
+  it('keeps an explicit shore off even when the bank defaults to a wash', () => {
+    const sample = {
+      masks: new Uint8Array(), water: 'ocean', motion: 3 as const,
+      rockyBank: (bank: string) => bank === 'scree' ? true : undefined,
+      shoreOverride: (water: string) => water === 'still' ? false : undefined,
+    };
+    expect(rockyShore('ocean', 'scree', sample)).toBe(true);
+    expect(rockyShore('still', 'scree', sample)).toBe(false);
+    expect(rockyShore('ocean', 'unknown', sample)).toBe(false);
+  });
+
+  it('keeps the two-unit repeat phase through all six corners of a unit hex', () => {
+    for (const d of HEX_DIRS) {
+      const a = edgeCornerA(d), b = edgeCornerB(d);
+      const next = HEX_DIRS.find(n => edgeCornerA(n) === b)!;
+      const u = chainU([d], cornerOffsetX(b, 1), cornerOffsetY(b, 1));
+      const v = chainU([next], cornerOffsetX(b, 1), cornerOffsetY(b, 1));
+      expect(u).toBeCloseTo(a + 1);
+      expect((u - v) / 2).toBeCloseTo(Math.round((u - v) / 2));
+      expect(chainU([d], dirUnitX(d) * Math.sqrt(3)/2, dirUnitY(d) * Math.sqrt(3)/2)).toBeCloseTo(a + 0.5);
+    }
   });
 
   it('keeps one continuous inset along all six edges and through their shared corners', () => {

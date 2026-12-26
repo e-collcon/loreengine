@@ -49,7 +49,7 @@ export function initialState(mapId: string): EditorState {
     eraseRegion: false,
     archetypeId: null,
     selection: null,
-    overlays: { levels: false, blocked: true, lint: true, regions: true, sight: true },
+    overlays: { grid: true, levels: false, blocked: true, lint: true, regions: true, sight: true },
     panel: null,
   };
 }

@@ -2,7 +2,7 @@
  * The standalone player page. With no parameters it plays Emberfall.
  *
  *   ?fixture=dordogne      W8A proof, use &focus=19,10&zoom=1.05 for the step and cliffs
- *   ?fixture=white-noon    limestone default, &rim=grass or hard, &water=shallows, river or ocean
+ *   ?fixture=white-noon    grass default, &rim=rock or hard, &water=shallows, river or ocean
  *   ?fixture=elevation     the two-map elevation fixture (the render spike's scenes)
  *   ?zoom=1.5              initial zoom, 0.5 .. 2
  *   ?focus=8,6             center the camera on a cell and stop following the player
@@ -51,7 +51,17 @@ let rimRules;
 if (whiteNoon || params.get('fixture') === 'dordogne') {
   const { useDordogne, proofRules } = await import('./dordogne.ts');
   await useDordogne(project, blobs, whiteNoon ? params : undefined);
-  rimRules = proofRules(whiteNoon ? params.get('rim') : null);
+  rimRules = proofRules(whiteNoon ? params.get('rim') : null, !whiteNoon);
+  // Opt-in browser test. Only the test runner serves these private PNGs.
+  if (whiteNoon && params.has('probe') && !params.has('off')) {
+    const { calibration } = await import('./calibration.ts');
+    try {
+      rimRules.trial = await calibration(params);
+    } catch (error) {
+      console.warn('Calibration unavailable, using the original surfaces', error);
+      rimRules = {};
+    }
+  } else if (whiteNoon && params.has('off')) rimRules = {};
 }
 
 const client = await startClient({
