@@ -27,6 +27,9 @@ const { chromium } = require('playwright');
 
 const BENCH_ONLY = process.argv.includes('--bench-only');
 const GPU = process.argv.includes('--gpu');
+// The dedicated W8 measurement exercises ground mode. Keep the release
+// checks' legacy benchmark and all lifecycle thresholds intact.
+const GROUND = BENCH_ONLY && !process.argv.includes('--legacy');
 const CYCLES = Number(process.env.LEAK_CYCLES ?? 50);
 const WARM_CYCLES = 10; // heap baseline is taken after these, once caches and JIT have settled
 const HEAP_TOLERANCE = 0.05;
@@ -192,7 +195,7 @@ console.log(`  heap after GC: ${mb(heapBaseline)} MB at cycle ${WARM_CYCLES}, ${
 /* ---- 3. render bench ------------------------------------------------------ */
 await browser.close();
 ({ b: browser, p: page } = await launch([], GPU));
-await page.goto(`${origin}/player/bench.html`);
+await page.goto(`${origin}/player/bench.html${GROUND ? '?ground=1' : ''}`);
 await page.waitForFunction(() => window.__bench !== undefined, null, { timeout: 30_000 });
 const glRenderer = await page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
@@ -207,6 +210,13 @@ const line = (label, r) =>
   console.log(`  ${label}: mean ${r.meanMs.toFixed(2)} ms, p50 ${r.p50Ms.toFixed(1)} ms, p99 ${r.p99Ms.toFixed(1)} ms, max ${r.maxMs.toFixed(1)} ms over ${r.frames} frames (${r.rows} rows on screen, ${r.strips} strips built)`);
 for (const zoom of [1, 0.5]) {
   await page.evaluate(([z]) => window.__bench.renderStart(128, z), [zoom]);
+  if (GROUND) {
+    const sample = await page.evaluate(() => window.__bench.groundStats());
+    console.log('  White Noon ground mode', sample);
+    if (sample.surfaces !== 8 || sample.perCell !== 3 || !sample.visibleRoots || sample.roots > 32768 || !sample.sway) {
+      throw Error('W8 ground fixture did not load its expected surfaces and decoration');
+    }
+  }
   if (process.env.BENCH_SHOT) await page.screenshot({ path: `${process.env.BENCH_SHOT}-zoom-${zoom}.png` });
   // CPU side only: building and submitting the frame. The GPU's share cannot be measured here.
   line(`zoom ${zoom}, frame build and submit`, await page.evaluate(() => window.__bench.renderRun(600, false)));

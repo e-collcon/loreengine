@@ -18,10 +18,10 @@ export interface Projector {
 }
 
 /** The six corners of a cell's top, on screen, following its surface. */
-export function hexPath(ctx: CanvasRenderingContext2D, p: Projector, world: { centerX(c: number): number; centerY(c: number): number; heightIn(c: number, x: number, y: number): number }, cell: number, inset = 1): void {
+export function hexPath(ctx: CanvasRenderingContext2D, p: Projector, world: { centerX(c: number): number; centerY(c: number): number; heightIn(c: number, x: number, y: number): number }, cell: number, inset = 1, append = false): void {
   const cx = world.centerX(cell);
   const cy = world.centerY(cell);
-  ctx.beginPath();
+  if (!append) ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const x = cx + cornerOffsetX(i, p.hexSize) * inset;
     const y = cy + cornerOffsetY(i, p.hexSize) * inset;
@@ -59,6 +59,7 @@ export const REGION_COLORS = ['#3d8bfd', '#d63384', '#20c997', '#fd7e14', '#6f42
 export interface EditorOverlayInput {
   world: World;
   cells: number[];
+  grid?: boolean;
   levels: boolean;
   blocked: Float64Array | null;
   warnings: WarningRow[] | null;
@@ -70,6 +71,13 @@ export interface EditorOverlayInput {
 
 export function drawEditorOverlays(ctx: CanvasRenderingContext2D, p: Projector, o: EditorOverlayInput): void {
   const shape = worldShape(o.world);
+  if (o.grid) {
+    ctx.strokeStyle = 'rgba(20, 22, 26, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const cell of o.cells) hexPath(ctx, p, shape, cell, 1, true);
+    ctx.stroke();
+  }
   if (o.sight) {
     ctx.fillStyle = 'rgba(255, 236, 120, 0.28)';
     for (const cell of o.cells) {

@@ -3,6 +3,7 @@
  * right, edits staged until Save, discarded by Cancel, validated inline.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { TerrainSurfaces } from './TerrainSurfaces.tsx';
 import { hitboxOutline } from '@loreengine/render';
 import type { Action, AnimationSetDef, AttackDef, FactionDef, Project, TerrainDef, TriggerDef } from '@loreengine/schema';
 import { saveDatabase, saveSettings, saveTriggers, itemIssues } from '../core/staging.ts';
@@ -135,7 +136,15 @@ export function DatabaseEditor({ session, dbKey, onPreview }: { session: EditorS
                 <span className="muted">Runs a playtest on a copy that includes this draft.</span>
               </div>
             )}
-            <SchemaForm spec={spec} value={item} onChange={setItem} ctx={ctx} />
+            {dbKey === 'terrains' && spec.kind === 'object' ? (
+              <>
+                {project.schemaMinor >= 1 ?
+                  <TerrainSurfaces session={session} terrain={item as TerrainDef} draft={draft as TerrainDef[]} spec={spec} ctx={ctx} set={setItem} /> :
+                  <p className="muted">Ground textures and coverage require a 3.1 project. This project retains its 3.0 atlas.</p>}
+                <SchemaForm spec={{ ...spec, fields: spec.fields.filter(f => f.key !== 'ground' && f.key !== 'cliffTexture' &&
+                  (project.schemaMinor >= 1 || f.key !== 'decor')) }} value={item} onChange={setItem} ctx={ctx} />
+              </>
+            ) : <SchemaForm spec={spec} value={item} onChange={setItem} ctx={ctx} />}
           </>
         ) : (
           <p className="muted">No items. Use + New.</p>
