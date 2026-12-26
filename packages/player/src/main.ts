@@ -2,6 +2,7 @@
  * The standalone player page. With no parameters it plays Emberfall.
  *
  *   ?fixture=dordogne      W8A proof, use &focus=19,10&zoom=1.05 for the step and cliffs
+ *   ?fixture=white-noon    limestone default, &rim=grass or hard, &water=shallows, river or ocean
  *   ?fixture=elevation     the two-map elevation fixture (the render spike's scenes)
  *   ?zoom=1.5              initial zoom, 0.5 .. 2
  *   ?focus=8,6             center the camera on a cell and stop following the player
@@ -45,14 +46,18 @@ if (startAt && startAt.length === 2) {
   project.maps[0]!.playerStart = { x: c.x, y: c.y, facing: 0 };
 }
 const blobs = emberfallBlobs();
-if (params.get('fixture') === 'dordogne') {
-  const { useDordogne } = await import('./dordogne.ts');
-  await useDordogne(project, blobs);
+const whiteNoon = params.get('fixture') === 'white-noon';
+let rimRules;
+if (whiteNoon || params.get('fixture') === 'dordogne') {
+  const { useDordogne, proofRules } = await import('./dordogne.ts');
+  await useDordogne(project, blobs, whiteNoon ? params : undefined);
+  rimRules = proofRules(whiteNoon ? params.get('rim') : null);
 }
 
 const client = await startClient({
   host,
   project,
+  rimRules,
   resolveAsset: async (ref) => blobs.get(ref.blobId)?.bytes ?? null,
   seed: Number(params.get('seed') ?? 1),
   zoom: params.has('zoom') ? Number(params.get('zoom')) : 1,
@@ -60,6 +65,7 @@ const client = await startClient({
     if (hud.isConnected) hud.textContent = readout(c);
   },
 });
+if (whiteNoon && params.get('grass') !== 'static') client.renderer.swayFrame = 'tuft-a';
 if (params.get('hud') !== '0') document.body.appendChild(hud);
 document.body.appendChild(marker);
 

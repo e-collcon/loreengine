@@ -4,6 +4,7 @@
  * reach no mutating call.
  */
 export { PixiRenderer, SharedArt, hitboxOutline } from './pixi.ts';
+export type { RimRules, Rim } from './cliff-rim.ts';
 export type { RendererOptions, AssetResolver } from './pixi.ts';
 export { DrawList, ITEM_STRIP, ITEM_ENTITY } from './drawlist.ts';
 export { pickTerrain, pickEntity } from './picking.ts';

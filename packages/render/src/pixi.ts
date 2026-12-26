@@ -16,6 +16,8 @@ import { AtlasIndex } from './atlas.ts';
 import type { AtlasFrame } from './atlas.ts';
 import { rasterToCanvas } from './bake-browser.ts';
 import type { Raster } from './bake.ts';
+import { coverageRows } from './coverage.ts';
+import type { Root } from './coverage.ts';
 import { DrawList, ITEM_STRIP } from './drawlist.ts';
 import type { Feedback } from './feedback.ts';
 import { pickEntity, pickTerrain } from './picking.ts';
@@ -25,6 +27,7 @@ import type { Camera } from './projection.ts';
 import { silhouettes } from './silhouette.ts';
 import { colorOf, shade, spriteMetrics } from './sprites.ts';
 import { loadSurfaces } from './surfaces.ts';
+import type { RimRules } from './cliff-rim.ts';
 import { SurfaceShader } from './surface-shader.ts';
 import { buildStrip, maxSurface } from './terrain.ts';
 import type { StripGeometry } from './terrain.ts';
@@ -37,6 +40,7 @@ import type { StripGeometry } from './terrain.ts';
 export type AssetResolver = (ref: AssetRef) => Promise<Uint8Array | null>;
 
 export interface RendererOptions {
+  rimRules?: RimRules | undefined;
   canvas: HTMLCanvasElement;
   width: number;
   height: number;
@@ -137,6 +141,11 @@ export class PixiRenderer {
   readonly camera: Camera;
   readonly drawList = new DrawList();
   private readonly world = new Container();
+  private roots: Root[][] | null = null;
+  private readonly coverage = new Map<number, { sprite: Sprite; root: Root }[]>();
+  /** Opt in a calibrated frame only. Other decoration stays static. */
+  swayFrame: string | null = null;
+  decoration = true;
   private readonly strips = new Map<number, Container>();
   private readonly sprites = new Map<number, EntitySprite>();
   private surfaces: SurfaceShader | null = null;
@@ -165,6 +174,7 @@ export class PixiRenderer {
     readonly resolveAsset: AssetResolver,
     width: number,
     height: number,
+    private readonly rimRules?: RimRules,
   ) {
     // The camera works in CSS pixels; the device pixel ratio is the renderer's business.
     this.camera = createCamera(width, height);
@@ -189,7 +199,7 @@ export class PixiRenderer {
       autoStart: false, // the client drives frames
       preference: 'webgl',
     });
-    return new PixiRenderer(app, view, options.resolveAsset ?? (async () => null), options.width, options.height);
+    return new PixiRenderer(app, view, options.resolveAsset ?? (async () => null), options.width, options.height, options.rimRules);
   }
 
   /** Load independently of atlas baking, including on a borrowed playtest renderer. */
@@ -205,7 +215,7 @@ export class PixiRenderer {
     const images = await loadSurfaces(view.project, resolve);
     if (this.destroyed || this.view !== view || request !== this.surfaceLoad || !images) return;
     this.invalidateTerrain();
-    this.surfaces = new SurfaceShader(images);
+    this.surfaces = new SurfaceShader(images, this.rimRules);
   }
 
   groundColor(surface: SurfaceTexture): string | undefined {
@@ -252,6 +262,7 @@ export class PixiRenderer {
     if (this.destroyed) return;
     for (const strip of this.strips.values()) release(strip);
     this.strips.clear();
+    this.clearCoverage();
     for (const sprite of this.sprites.values()) release(sprite.root);
     this.sprites.clear();
     for (const sprite of [...this.particles, ...this.ghosts]) {
@@ -329,6 +340,7 @@ export class PixiRenderer {
   invalidateTerrain(): void {
     for (const strip of this.strips.values()) release(strip);
     this.strips.clear();
+    this.clearCoverage();
     this.top = this.view.world.loaded ? maxSurface(this.view.world, this.view.project.settings.levelHeight) : 0;
   }
 
@@ -385,12 +397,18 @@ export class PixiRenderer {
     for (const [row, strip] of this.strips) strip.visible = row >= list.firstRow && row <= list.lastRow;
     for (const sprite of this.sprites.values()) sprite.root.visible = false;
 
+    for (const [row, entries] of this.coverage) {
+      if (!this.decoration || row < list.firstRow || row > list.lastRow) {
+        for (const entry of entries) entry.sprite.visible = false;
+      }
+    }
     const entities = view.entities;
     for (let i = 0; i < list.count; i++) {
       const ref = list.ref[i]!;
       if (list.kind[i] === ITEM_STRIP) {
         this.stripFor(ref).zIndex = i * 2;
         this.stripZ[ref & 255] = i * 2;
+        if (this.decoration) this.drawCoverage(ref, i);
         continue;
       }
       const sprite = this.spriteFor(ref);
@@ -597,6 +615,48 @@ export class PixiRenderer {
       root.addChild(mesh);
     }
     return root;
+  }
+
+  private clearCoverage(): void {
+    for (const entries of this.coverage.values()) for (const entry of entries) release(entry.sprite);
+    this.coverage.clear();
+    this.roots = null;
+  }
+
+  private drawCoverage(row: number, strip: number): void {
+    const { project, world, currentMapId, tick } = this.view;
+    this.roots ??= coverageRows(project, world, currentMapId);
+    const roots = this.roots[row];
+    if (!roots?.length) return;
+    let entries = this.coverage.get(row);
+    if (!entries) {
+      entries = [];
+      const ppu = project.settings.pixelsPerUnit;
+      for (const root of roots) {
+        const art = this.frameTexture(root.frame.atlasId, root.frame.frame);
+        if (!art) continue;
+        const sprite = new Sprite(art.texture);
+        const f = art.frame, scale = root.scale / f.scale;
+        sprite.anchor.set(f.anchorX / f.w, f.anchorY / f.h);
+        sprite.scale.set(root.mirror ? -scale : scale, scale);
+        const z = world.heightIn(world.cellAt(root.x, root.y), root.x, root.y);
+        sprite.position.set(projectX(root.x, ppu), projectY(root.y, z, ppu));
+        this.world.addChild(sprite);
+        entries.push({ sprite, root });
+      }
+      entries.sort((a, b) => a.sprite.y - b.sprite.y);
+      this.coverage.set(row, entries);
+    }
+    // Interleave by projected feet without inserting cosmetic objects in picking.
+    const list = this.drawList;
+    let next = strip + 1;
+    for (const { sprite, root } of entries) {
+      const foot = sprite.y * this.camera.zoom + this.world.position.y;
+      while (next < list.count && list.kind[next] !== ITEM_STRIP && list.footY[list.ref[next]!]! <= foot) next++;
+      sprite.zIndex = next * 2 - 1;
+      sprite.visible = true;
+      sprite.skew.x = root.frame.frame === this.swayFrame ? 0.09 * Math.sin(tick / 36 + root.phase) : 0;
+    }
   }
 
   private stripFor(row: number): Container {

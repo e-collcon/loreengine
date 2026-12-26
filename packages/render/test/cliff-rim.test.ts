@@ -2,11 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { buildEmberfall } from '@loreengine/fixtures';
 import { createRuntime } from '@loreengine/runtime';
 import { HEX_DIRS, cornerOffsetX, cornerOffsetY, dirUnitX, dirUnitY, edgeCornerA, edgeCornerB } from '@loreengine/runtime/view';
-import { cliffRimEdges, rimInset } from '../src/cliff-rim.ts';
+import { cliffRimEdges, resolveRim, rimInset } from '../src/cliff-rim.ts';
 import { surfaceMesh } from '../src/surface-mesh.ts';
 import { buildStrip } from '../src/terrain.ts';
 
 describe('[P3B.cliff-rim] limestone on the upper surface', () => {
+  it('uses exact pair before cliff default, including explicit and missing hard edges', () => {
+    const rules = {
+      pair: (g: string, c: string) => c !== 'rock' ? undefined :
+        g === 'plains' ? 'ground_over_cliff' as const : g === 'brick' ? 'hard_edge' as const : undefined,
+      material: (c: string) => c === 'rock' ? 'cliff_over_ground' as const : undefined,
+    };
+    expect(resolveRim('plains', 'rock', rules)).toBe('ground_over_cliff');
+    expect(resolveRim('brick', 'rock', rules)).toBe('hard_edge');
+    expect(resolveRim('sand', 'rock', rules)).toBe('cliff_over_ground');
+    expect(resolveRim('plains', 'wall', rules)).toBe('hard_edge');
+    expect(resolveRim(undefined, 'rock', rules)).toBe('hard_edge');
+    expect(resolveRim('plains', 'rock')).toBe('hard_edge');
+  });
+
   it('keeps one continuous inset along all six edges and through their shared corners', () => {
     for (const d of HEX_DIRS) {
       const a = edgeCornerA(d), b = edgeCornerB(d);
@@ -60,7 +74,8 @@ describe('[P3B.cliff-rim] limestone on the upper surface', () => {
       const top = strip.tops[col]!;
       expect(cliffRimEdges(w, cell)).toEqual([2, 3, 5, 6]);
       expect(cliffRimEdges(w, w.neighbor(cell, 5))).toEqual([]);
-      const build = () => surfaceMesh({ row, tops: [top], faces: [] }, p, w, images, map.terrainPalette);
+      const limestone = { material: () => 'cliff_over_ground' as const };
+      const build = () => surfaceMesh({ row, tops: [top], faces: [] }, p, w, images, map.terrainPalette, limestone);
       const original = build();
       const insets = (mesh: typeof original) => mesh.colors.filter((_, i) => i % 4 === 3);
       expect(insets(original).every((v) => v === 1)).toBe(true);
@@ -74,9 +89,39 @@ describe('[P3B.cliff-rim] limestone on the upper surface', () => {
       expect(Math.min(...dist)).toBeCloseTo(0);
       expect(top.rise.length).toBeGreaterThan(0);
       for (const v of rim.indices.slice(top.flat.length)) expect(dist[v]).toBe(1);
-      const faces = surfaceMesh({ row, tops: [], faces: strip.faces }, p, w, images, map.terrainPalette);
+      const faces = surfaceMesh({ row, tops: [], faces: strip.faces }, p, w, images, map.terrainPalette, limestone);
       expect(faces.indices.length).toBeGreaterThan(0);
       expect(insets(faces).every((v) => v === 1)).toBe(true);
+      const down = surfaceMesh(strip, p, w, images, map.terrainPalette,
+        { ...limestone, pair: () => 'ground_over_cliff' });
+      const hard = surfaceMesh(strip, p, w, images, map.terrainPalette);
+      expect(insets(hard).every(d => d === 1)).toBe(true);
+      for (const key of ['positions', 'indices', 'coords', 'weights', 'materials'] as const) {
+        expect(down[key]).toEqual(hard[key]);
+      }
+      const offset = down.weights.length / 3 - 4 * strip.faces.length;
+      const depths = insets(down);
+      expect(depths.slice(0, offset).every(v => v === 1)).toBe(true);
+      const roots = new Map<string, number[]>();
+      let shared = 0;
+      strip.faces.forEach((face, i) => {
+        if (face.cell !== cell) return;
+        const v = offset + 4 * i;
+        const flat = Math.abs(face.topA - 2 * p.settings.levelHeight) < 1e-6;
+        expect(depths[v]).toBe(flat ? 0 : 1);
+        expect(depths[v + 3]).toBeCloseTo(flat ? (face.topA - face.bottomA) / p.settings.hexSize : 1);
+        for (const j of [0, 1]) {
+          const key = face.vertices.slice(2*j, 2*j + 2).join(',');
+          const uv = down.rimCoords.slice(2*(v+j), 2*(v+j)+2);
+          if (roots.has(key)) {
+            shared++;
+            expect(uv[0]).toBeCloseTo(roots.get(key)![0]!);
+            expect(uv[1]).toBeCloseTo(roots.get(key)![1]!);
+          }
+          roots.set(key, uv);
+        }
+      });
+      expect(shared).toBeGreaterThan(0);
       delete p.terrains[0]!.ground;
       expect(insets(build()).every((v) => v === 1)).toBe(true);
     } finally { rt.dispose(); }

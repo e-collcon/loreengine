@@ -5,16 +5,17 @@ import type { WorldView } from '@loreengine/runtime/view';
 import type { StripGeometry } from './terrain.ts';
 import type { SurfaceImages } from './surfaces.ts';
 import { mapColor } from './surfaces.ts';
+import type { RimRules } from './cliff-rim.ts';
 import { surfaceMesh } from './surface-mesh.ts';
 
 const vertex = `#version 300 es
-in vec2 aPosition, aUV;
+in vec2 aPosition, aUV, aRimUV;
 in vec3 aWeights;
 in vec4 aShade, aRimMaterial;
 in vec4 aMat0, aMat1, aMat2;
 uniform mat3 uProjectionMatrix, uWorldTransformMatrix, uTransformMatrix;
 uniform vec4 uColor, uWorldColorAlpha;
-out vec2 vPoint;
+out vec2 vPoint, vRimUV;
 out vec3 vWeights;
 out vec4 vTint;
 out float vInset;
@@ -23,6 +24,7 @@ void main() {
   vec3 pos = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.);
   gl_Position = vec4(pos.xy, 0., 1.);
   vPoint = aUV;
+  vRimUV = aRimUV;
   vWeights = aWeights;
   vTint = uWorldColorAlpha * uColor * vec4(aShade.rgb, 1.);
   vInset = aShade.w;
@@ -37,7 +39,7 @@ precision highp float;
 uniform highp sampler2DArray uTiles;
 uniform sampler2D uNoise;
 uniform float uSeconds, uStrength, uSoftness;
-in vec2 vPoint;
+in vec2 vPoint, vRimUV;
 in vec3 vWeights;
 in vec4 vTint;
 in float vInset;
@@ -63,17 +65,17 @@ void main() {
   color += sampleTile(vB) * w.y + sampleTile(vC) * w.z;
   // Sample the cap and its feather in world space so both continue across
   // edges and row strips. Explicit gradients keep mip selection stable at the cut.
-  vec2 dx = dFdx(vPoint), dy = dFdy(vPoint);
+  vec2 dx = dFdx(vRimUV), dy = dFdy(vRimUV);
   // Inset is in hex radii. Even the softest edge ends inside the
   // half-bridge (0.2165 radii), leaving the flat inner hex untouched.
   if (vInset < .14) {
-    float grain = textureGrad(uNoise, vPoint / 6., dx / 6., dy / 6.).r;
+    float grain = textureGrad(uNoise, vRimUV / 6., dx / 6., dy / 6.).r;
     float reach = .035 + .065 * grain;
     float cover = 1. - smoothstep(reach - .035, reach + .04, vInset);
     vec4 m = vRimMaterial;
-    vec2 uv = (vPoint - uSeconds * m.zw) * m.y;
-    vec4 rock = textureGrad(uTiles, vec3(uv, floor(m.x * .25)), dx * m.y, dy * m.y);
-    color = mix(color, rock, .85 * cover);
+    vec2 uv = (vRimUV - uSeconds * m.zw) * m.y;
+    vec4 overlap = textureGrad(uTiles, vec3(uv, floor(m.x * .25)), dx * m.y, dy * m.y);
+    color = mix(color, overlap, .85 * cover);
   }
   finalColor = color * vTint;
 }`;
@@ -99,7 +101,7 @@ export class SurfaceShader {
     uSoftness: { value: 0.25, type: 'f32' },
   });
 
-  constructor(private readonly images: SurfaceImages) {
+  constructor(private readonly images: SurfaceImages, private readonly rules?: RimRules) {
     this.tiles = new BufferImageSource({
       resource: images.pixels, width: images.size, height: images.size, format: 'rgba8unorm',
       arrayLayerCount: Math.max(1, images.layers.size), viewDimension: '2d-array',
@@ -123,13 +125,14 @@ export class SurfaceShader {
 
   mesh(strip: StripGeometry, project: Readonly<Project>, world: WorldView, mapId: string) {
     const map = project.maps.find((m) => m.id === mapId)!;
-    const data = surfaceMesh(strip, project, world, this.images, map.terrainPalette);
+    const data = surfaceMesh(strip, project, world, this.images, map.terrainPalette, this.rules);
     const geometry = new MeshGeometry({
       positions: new Float32Array(data.positions), uvs: new Float32Array(data.coords),
       indices: new Uint32Array(data.indices),
     });
     geometry.addAttribute('aWeights', { buffer: new Float32Array(data.weights), format: 'float32x3' });
     geometry.addAttribute('aShade', { buffer: new Float32Array(data.colors), format: 'float32x4' });
+    geometry.addAttribute('aRimUV', { buffer: new Float32Array(data.rimCoords), format: 'float32x2' });
     geometry.addAttribute('aRimMaterial', { buffer: new Float32Array(data.rimMaterials), format: 'float32x4' });
     data.materials.forEach((values, i) => {
       geometry.addAttribute('aMat' + i, { buffer: new Float32Array(values), format: 'float32x4' });
