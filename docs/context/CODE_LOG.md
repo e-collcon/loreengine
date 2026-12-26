@@ -2,12 +2,12 @@
 
 Maintained by Gigi-Code. See the [execution log guide](README.md).
 
-## 2026-12-26 · v0.2-B · V02-02 White Noon authoring and verification
+## 2026-12-27 · v0.2-B · V02-02 White Noon water r02
 
 - **Status** — in-review
-- **Change** — The isolated editor proof supports terrain previews, grid control, export and reopen. W8B now exercises rooted coverage, basic water and the actual ground benchmark.
-- **Evidence** — [Draft #28](https://github.com/e-collcon/loreengine/pull/28) · [ddc1c61](https://github.com/e-collcon/loreengine/commit/ddc1c6149c5e70ec3d99cb11758a93d2403c1036) · [QA and E’s checklist](../qa/QA_v02_02.md) · [Task log](dev/dev_v02_02.md). All 500 tests and 50 + 50 browser cycles passed locally. The fresh-context re-export matched every byte. Main-only CI did not trigger.
-- **Next** — [Emily’s samples](https://github.com/e-collcon/loreengine/issues/27#issuecomment-8097486041), mixed junction and production verification, E’s physical GPU and playthrough checks.
+- **Change** — Added bounded water sampling, material-aware shorelines, authored freshwater reaches and diagonal ground previews. Private scenes stay outside project export.
+- **Evidence** — [Draft #28](https://github.com/e-collcon/loreengine/pull/28) · [ce92715](https://github.com/e-collcon/loreengine/commit/ce927153cbf42833261a11f0cbf3ddf4d83c284e) · [QA](../qa/QA_v02_02.md) · [Task log](dev/dev_v02_02.md). Local gates passed 507 tests and 50 + 50 cycles. All 30 prior frames and the fresh re-export matched. Earlier [ddc1c61](https://github.com/e-collcon/loreengine/commit/ddc1c6149c5e70ec3d99cb11758a93d2403c1036) passed 500 tests. Main-only CI did not run.
+- **Next** — E reviews the native motion and physical timing. Jenny tracks [#27](https://github.com/e-collcon/loreengine/issues/27) separately from production packaging and ambient coverage.
 
 ## 2026-12-26 · Phase 3B · V02-01 White Noon cliff transitions
 
