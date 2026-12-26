@@ -44,3 +44,6 @@ export { Feedback, MAX_PARTICLES, MAX_SHAKE, MAX_INDICATORS } from './feedback.t
 export type { AudioSink, GroundIndicator } from './feedback.ts';
 export { isOccluded, silhouettes, MAX_SILHOUETTES } from './silhouette.ts';
 export { browserBakeTools, rasterToCanvas } from './bake-browser.ts';
+export { dimensions, layout } from './water-sampling.ts';
+export type { Sheet, CoverageAtlas } from './water-sampling.ts';
+export type { Bank, WaterProfile } from './water-field.ts';

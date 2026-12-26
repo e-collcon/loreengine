@@ -30,7 +30,7 @@ export function surfaceMesh(strip: StripGeometry, project: Readonly<Project>, wo
   for (const top of strip.tops) {
     const own = world.terrain(top.cell);
     const surface = project.terrains[own]!.ground?.asset;
-    const shore = trial && surface === trial.water;
+    const shore = trial && !trial.profile && surface === trial.water;
     const edges = shore ? HEX_DIRS.filter(d => {
       const neighbor = world.neighbor(top.cell, d);
       if (neighbor < 0 || world.level(neighbor) < world.level(top.cell)) return false;

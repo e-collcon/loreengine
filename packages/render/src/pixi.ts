@@ -338,6 +338,7 @@ export class PixiRenderer {
 
   /** Drop cached terrain geometry: call after the map's layers are edited. */
   invalidateTerrain(): void {
+    this.surfaces?.invalidate();
     for (const strip of this.strips.values()) release(strip);
     this.strips.clear();
     this.clearCoverage();
@@ -768,7 +769,7 @@ export class PixiRenderer {
   }
 
   stats(): { strips: number; sprites: number; children: number; textures: number } {
-    return { strips: this.strips.size, sprites: this.sprites.size, children: this.world.children.length, textures: this.pages.size - this.borrowed.size + this.frames.size + (this.surfaces ? (this.rimRules?.trial ? 3 : 2) : 0) };
+    return { strips: this.strips.size, sprites: this.sprites.size, children: this.world.children.length, textures: this.pages.size - this.borrowed.size + this.frames.size + (this.surfaces?.textureCount ?? 0) };
   }
 
   destroy(): void {

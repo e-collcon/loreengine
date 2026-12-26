@@ -110,3 +110,12 @@ export async function useDordogne(project: Project, blobs: Map<string, { bytes: 
   const issues = checkProject(project);
   if (issues.length) throw new Error(JSON.stringify(issues));
 }
+
+export async function coastalPreview(project: Project, blobs: Map<string, { bytes: Uint8Array; mime: string }>, params: URLSearchParams) {
+  const { waterProof, waterKind } = await import('./water-proof.ts');
+  const settings = new URLSearchParams('grass=off&water=' + waterKind(params.get('coast') ?? ''));
+  await useDordogne(project, blobs, settings);
+  const rules = proofRules(null);
+  await waterProof(project, blobs, params, rules);
+  return rules;
+}

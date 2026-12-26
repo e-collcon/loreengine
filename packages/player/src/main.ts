@@ -48,7 +48,10 @@ if (startAt && startAt.length === 2) {
 const blobs = emberfallBlobs();
 const whiteNoon = params.get('fixture') === 'white-noon';
 let rimRules;
-if (whiteNoon || params.get('fixture') === 'dordogne') {
+if (whiteNoon && params.has('coast')) {
+  const { coastalPreview } = await import('./dordogne.ts');
+  rimRules = await coastalPreview(project, blobs, params);
+} else if (whiteNoon || params.get('fixture') === 'dordogne') {
   const { useDordogne, proofRules } = await import('./dordogne.ts');
   await useDordogne(project, blobs, whiteNoon ? params : undefined);
   rimRules = proofRules(whiteNoon ? params.get('rim') : null, !whiteNoon);

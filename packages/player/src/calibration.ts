@@ -1,11 +1,14 @@
-/** Isolated r01 sample, not an asset importer. Temporary GPU staging only.
- * No source sheet, profile metadata or URL is written to a project. */
+/** Private proof adapters. Only the isolated browser harness serves these URLs. */
 import { id } from '@loreengine/fixtures';
-import type { RimRules } from '@loreengine/render';
+import { dimensions, layout } from '@loreengine/render';
+import type { Sheet, RimRules } from '@loreengine/render';
 
-export async function calibration(params: URLSearchParams): Promise<NonNullable<RimRules['trial']>> {
-  const masks = new Uint8Array(1024 * 768);
-  const put = async (path: string, x: number, y: number, width: number, height: number) => {
+type Sources = Record<string, [string, Sheet]>;
+export async function loadCoverage(sources: Sources) {
+  const atlas = layout(Object.fromEntries(Object.entries(sources).map(([k, [, sheet]]) => [k, sheet])));
+  for (const [key, [path, sheet]] of Object.entries(sources)) {
+    const [x, y] = atlas.layers[key]!.origin;
+    const [width, height] = dimensions(sheet);
     const response = await fetch('/calibration/exports/' + path + '.png');
     if (!response.ok) throw new Error(path);
     const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -21,20 +24,36 @@ export async function calibration(params: URLSearchParams): Promise<NonNullable<
     for (let i = 0; i < width * height; i++) {
       const v = pixels[i * 4]!;
       if (pixels[i * 4 + 1] !== v || pixels[i * 4 + 2] !== v || pixels[i * 4 + 3] !== 255) throw new Error(path + ' coverage');
-      masks[(y + Math.floor(i / width)) * 1024 + x + i % width] = v;
+      atlas.pixels[(y + Math.floor(i / width)) * atlas.width + x + i % width] = v;
     }
-  };
-  await Promise.all([
-    put('fx/foam', 0, 0, 1024, 256), put('fx/ripple', 0, 256, 512, 512),
-    put('fx/current', 512, 256, 256, 256), put('fx/waves', 768, 256, 256, 256),
-    put('rim/ground_over_cliff', 512, 512, 256, 64), put('rim/cliff_over_ground', 512, 576, 256, 64),
-    put('shore/rocky', 512, 640, 256, 64),
-  ]);
+  }
+  return atlas;
+}
+
+export const ripple: Sheet = {
+  frame: [128, 128], grid: [4, 4], count: 16, keyMs: 250, loopMs: 4000, repeat: [true, true], extent: [2, 2], gain: .46,
+};
+export const single: Sheet = {
+  frame: [256, 256], grid: [1, 1], count: 1, keyMs: 4000, loopMs: 4000, repeat: [true, true], extent: [4, 4],
+};
+const strip: Sheet = { ...single, frame: [256, 64], extent: [2, 1], repeat: [true, false] };
+export const rims: Sources = {
+  down: ['rim/ground_over_cliff', strip], up: ['rim/cliff_over_ground', strip],
+};
+export async function calibration(params: URLSearchParams): Promise<NonNullable<RimRules['trial']>> {
+  const atlas = await loadCoverage({
+    foam: ['fx/foam', { ...strip, grid: [4, 4], count: 16, keyMs: 250 }],
+    ripple: ['fx/ripple', ripple],
+    current: ['fx/current', { ...single, velocity: [1, 0], gain: .42 }],
+    wave: ['fx/waves', { ...single, velocity: [0, -1], gain: .69 }],
+    ...rims, rock: ['shore/rocky', strip],
+  });
   const profile = params.get('water');
   const water = id('asset', profile === 'river' || profile === 'ocean' ? profile : 'shallows');
   return {
-    masks, water,
-    motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : profile === 'river' ? 2 : profile === 'ocean' ? 3 : 1,
+    atlas, water,
+    surface: matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined
+      : profile === 'river' ? 'current' : profile === 'ocean' ? 'wave' : 'ripple',
     rockyBank: bank => bank === id('asset', 'scree') ? true : undefined,
     shoreOverride: () => params.has('noWash') ? false : undefined,
   };

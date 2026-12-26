@@ -57,9 +57,11 @@ export class EditorSession {
   /** The proof never reads or writes the creator's autosave. An imported
    * archive must stand on its own, even when fixture bytes exist locally. */
   static async whiteNoon(params: URLSearchParams, file?: File): Promise<EditorSession> {
-    const { proofRules, useDordogne } = await terrainProof();
+    const { proofRules, useDordogne, coastalPreview } = await terrainProof();
     const blobs = file ? new Map<string, { bytes: Uint8Array; mime: string }>() : emberfallBlobs();
     let project: Project;
+    let rules = proofRules(params.get('rim'));
+    const privateScene = !file && params.has('coast');
     if (file) {
       project = await importProjectFile(new Uint8Array(await file.arrayBuffer()), {
         getBlob: async key => blobs.get(key)?.bytes ?? null,
@@ -76,15 +78,20 @@ export class EditorSession {
       // Private calibration assets are never included in an editor export.
       const settings = new URLSearchParams();
       settings.set('water', params.get('water') ?? 'shallows');
-      await useDordogne(project, blobs, settings);
+      if (privateScene) rules = await coastalPreview(project, blobs, params);
+      else await useDordogne(project, blobs, settings);
     }
     const session = new EditorSession(new EditorDocument(project, () => crypto.randomUUID()), null,
-      'White Noon preview · export to keep changes', proofRules(params.get('rim')));
+      privateScene ? 'Private proof · preview only' : 'White Noon preview · export to keep changes', rules);
+    session.privateScene = privateScene;
     for (const [key, blob] of blobs) session.localBlobs.set(key, blob);
     return session;
   }
 
+  privateScene = false;
+
   async exportProof(): Promise<Uint8Array> {
+    if (this.privateScene) throw Error('Private proof assets cannot be exported.');
     if (!this.proofRules) throw new Error('Open the White Noon proof first.');
     const copy = structuredClone(this.project);
     const baked = await bakeProjectArt(copy, this.resolveAsset, this.storeBlob);

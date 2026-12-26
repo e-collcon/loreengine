@@ -11,10 +11,12 @@ export interface RimRules {
   material?: (ground: string) => Rim | undefined;
   /** Ephemeral calibration data for the proof. Never part of a project. */
   trial?: {
-    masks: Uint8Array;
+    atlas: import('./water-sampling.ts').CoverageAtlas;
     water: string;
-    motion: 0 | 1 | 2 | 3;
-    rockyBank: (bank: string) => boolean | undefined;
+    profile?: import('./water-field.ts').WaterProfile;
+    /** A single world-space layer for the original calibration. */
+    surface?: string;
+    rockyBank?: (bank: string) => boolean | undefined;
     shoreOverride?: (water: string, bank: string) => boolean | undefined;
   };
 }
@@ -25,8 +27,8 @@ export function resolveRim(ground?: string, cliff?: string, rules?: RimRules): R
 }
 
 // Only the rocky sample is bound in this trial. Explicit false suppresses it.
-export function rockyShore(water: string, bank: string, trial: NonNullable<RimRules['trial']>): boolean {
-  return trial.shoreOverride?.(water, bank) ?? trial.rockyBank(bank) ?? false;
+export function rockyShore(water: string, bank: string, trial: Pick<NonNullable<RimRules['trial']>, 'rockyBank' | 'shoreOverride'>): boolean {
+  return trial.shoreOverride?.(water, bank) ?? trial.rockyBank?.(bank) ?? false;
 }
 
 const APOTHEM = Math.sqrt(3) / 2;

@@ -141,7 +141,7 @@ export function App({ session }: { session: EditorSession }) {
       </header>
 
       <aside className="panel">
-        {session.proofRules && <ProofFiles session={session} />}
+        {session.proofRules && !session.privateScene && <ProofFiles session={session} />}
         <Section title="Maps">
           <ul className="list">
             {project.maps.map((m) => (

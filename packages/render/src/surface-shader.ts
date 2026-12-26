@@ -8,6 +8,12 @@ import { mapColor } from './surfaces.ts';
 import type { RimRules } from './cliff-rim.ts';
 import { surfaceMesh } from './surface-mesh.ts';
 
+import { coverageGLSL, layerGLSL } from './water-sampling.ts';
+import type { CoverageAtlas } from './water-sampling.ts';
+
+import { DENSITY, waterField } from './water-field.ts';
+import type { WaterProfile } from './water-field.ts';
+
 const vertex = `#version 300 es
 in vec2 aPosition, aUV, aRimUV, aStrip;
 in vec3 aWeights;
@@ -35,12 +41,56 @@ void main() {
   vC = aMat2;
 }`;
 
-const fragment = `#version 300 es
+function waterGLSL(layers: CoverageAtlas['layers'], profile: WaterProfile) {
+  const sample = (key: string, point: string) => layerGLSL(layers[key], point);
+  const [x, y] = profile.swell;
+  if (!(profile.shoreRepeat > 0 && profile.shoreRepeat <= 64)
+    || (profile.flow && !(profile.flow.repeat > 0 && profile.flow.repeat <= 64))) throw Error('Invalid repeat');
+  const fresh = !!layers.margin;
+  if (!fresh && !layers.breaker) throw Error('Missing shore calibration');
+  const width = (layers.margin ?? layers.breaker)!.extent[1] - (fresh ? 0 : .4);
+  const offset = fresh ? 0 : .4;
+  if (!Number.isFinite(Math.hypot(x, y)) || !(Math.hypot(x, y) > 0)) throw Error('Invalid swell');
+  return `
+  // One evaluation per receiving fragment. Land, cliff UVs and the
+  // original terrain weights are independent of water coverage.
+  if (floor(vA.x * .25) == uTrial.x && uTrial.y > 0.) {
+    vec2 st = ((vPoint + 2.) * float(${DENSITY}) + .5) / vec2(textureSize(uField,0));
+    vec4 shore = textureLod(uField, st, 0.);
+    vec4 detail = textureLod(uField, st + vec2(0.,.5), 0.);
+    vec2 circle = shore.xy * 2. - 1.;
+    float d = shore.z * 1.6;
+    float arc = atan(circle.y, circle.x) / 6.28318530718;
+    float phaseWeight = min(1., length(circle));
+    vec2 swell = normalize(vec2(${x},${y}));
+    vec2 wavePoint = vec2(dot(vPoint,vec2(-swell.y,swell.x)), -dot(vPoint,swell));
+    vec2 flowPoint = vec2(atan(detail.y * 2. - 1., detail.x * 2. - 1.) / 6.28318530718
+      * float(${profile.flow?.repeat ?? 1}), detail.z * 2. - 1.);
+    float current = ${sample('drift', 'vPoint')} + ${sample('ripples', 'vPoint')} + detail.w * ${sample('stream','flowPoint')};
+    float wave = ${sample('swell', 'wavePoint')} * smoothstep(.35,1.52,d);
+    float crest = 0.;
+    if (d < float(${width}) && shore.w > 0.) {
+      vec2 contact = vec2(arc * float(${profile.shoreRepeat}), d + float(${offset}));
+      float breaker = detail.x * ${sample('breaker','contact')} + shore.w * ${sample('margin','contact')};
+      float foam = shore.w * ${sample('lace','contact')};
+      float wash = detail.y * ${sample('wash','contact')};
+      crest = phaseWeight * (1. - (1. - breaker) * (1. - foam) * (1. - wash));
+    }
+    color.rgb = mix(color.rgb, vec3(.88,.99,1.), 1. - (1.-current)*(1.-wave)*(1.-crest));
+  }`;
+}
+
+function fragmentSource(trial: RimRules['trial']) {
+  const { atlas, profile, surface } = trial ?? {};
+  const layers = atlas?.layers ?? {};
+  const sample = (key: string, point: string) => layerGLSL(layers[key], point);
+  return `#version 300 es
 precision highp float;
 uniform highp sampler2DArray uTiles;
 uniform sampler2D uNoise;
 uniform float uSeconds, uStrength, uSoftness;
 in vec2 vPoint, vRimUV, vStrip;
+uniform highp sampler2D uField;
 uniform sampler2D uProof;
 uniform vec2 uTrial;
 in vec3 vWeights;
@@ -48,33 +98,16 @@ in vec4 vTint;
 in float vInset;
 flat in vec4 vA, vB, vC, vRimMaterial;
 out vec4 finalColor;
-// Diagnostic R8 samples. Texel centers and LOD zero isolate frames without gutters.
-float maskAt(vec2 origin, vec2 size, vec2 uv) {
-  return textureLod(uProof, (origin + .5 + clamp(uv, 0., 1.) * (size - 1.)) / vec2(1024.,768.), 0.).r;
-}
-float frameAt(vec2 origin, vec2 size, vec2 uv, float frame) {
-  vec2 cell = vec2(mod(frame, 4.), floor(mod(frame, 16.) / 4.));
-  return maskAt(origin + size * cell, size, uv);
-}
-float loopAt(vec2 origin, vec2 size, vec2 uv) {
-  float phase = fract(uSeconds * .25) * 16.;
-  return mix(frameAt(origin, size, uv, floor(phase)), frameAt(origin, size, uv, floor(phase)+1.), fract(phase));
-}
+${atlas ? coverageGLSL(atlas.width, atlas.height) : ''}
 vec4 sampleTile(vec4 m) {
   if (m.x < 0.) return vec4(.5, .5, .5, 1.);
   vec2 uv = (vPoint - uSeconds * m.zw) * m.y;
   float layer = floor(m.x * .25);
   vec4 pigment = texture(uTiles, vec3(uv, layer));
-  if (layer == uTrial.x && uTrial.y > 0.) {
-    // Wrap before adding the world coordinate so each loop starts on
-    // identical texel centers, even after long-running previews.
-    float seconds = mod(uSeconds, 4.);
-    float fx;
-    if (uTrial.y == 1.) fx = .46 * loopAt(vec2(0.,256.), vec2(128.), fract(vPoint * .5));
-    else if (uTrial.y == 2.) fx = .42 * maskAt(vec2(512.,256.), vec2(256.), fract((vPoint - vec2(seconds,0.)) * .25));
-    else fx = .69 * maskAt(vec2(768.,256.), vec2(256.), fract((vPoint + vec2(0.,seconds)) * .25));
+  ${surface ? `if (layer == uTrial.x && uTrial.y > 0.) {
+    float fx = ${sample(surface, 'vPoint')};
     pigment.rgb = mix(pigment.rgb, vec3(233.,251.,243.) / 255., fx);
-  }
+  }` : ''}
   return pigment;
 }
 void main() {
@@ -99,11 +132,11 @@ void main() {
     float kind = round(vStrip.y);
     float width = kind == 1. ? .32 : kind == 2. ? .14 : .26;
     if (vInset < width) {
-      vec2 uv = vec2(fract(vStrip.x * .5), vInset / width);
-      vec2 size = vec2(256.,64.);
-      float cover = maskAt(vec2(512.,512. + 64. * (kind - 1.)), size, uv);
+      vec2 pointOnEdge = vec2(vStrip.x, vInset / width);
+      float cover = kind == 1. ? ${sample('down','pointOnEdge')} : ${sample('up','pointOnEdge')};
       if (kind == 3.) {
-        if (uTrial.y > 0.) color.rgb = mix(color.rgb, vec3(233.,251.,243.)/255., .88 * cover * loopAt(vec2(0.), size, uv));
+        if (uTrial.y > 0.) color.rgb = mix(color.rgb, vec3(233.,251.,243.)/255.,
+          .88 * ${sample('rock','pointOnEdge')} * ${sample('foam','pointOnEdge')});
       } else {
         vec4 m = vRimMaterial;
         vec2 point = (vRimUV - uSeconds * m.zw) * m.y;
@@ -120,8 +153,10 @@ void main() {
     vec4 overlap = textureGrad(uTiles, vec3(uv, floor(m.x * .25)), dx * m.y, dy * m.y);
     color = mix(color, overlap, .85 * cover);
   }
+  ${profile ? waterGLSL(layers, profile) : ''}
   finalColor = color * vTint;
 }`;
+}
 
 function noiseSource(): BufferImageSource {
   const resource = new Uint8Array(64 * 64 * 4);
@@ -135,6 +170,8 @@ function noiseSource(): BufferImageSource {
 }
 
 export class SurfaceShader {
+  private field?: BufferImageSource;
+  private dirty = true;
   private readonly proof?: BufferImageSource;
   private readonly tiles: BufferImageSource;
   private readonly noise = noiseSource();
@@ -155,16 +192,20 @@ export class SurfaceShader {
     const trial = rules?.trial;
     if (trial) {
       this.proof = new BufferImageSource({
-        resource: trial.masks, width: 1024, height: 768, format: 'r8unorm',
+        resource: trial.atlas.pixels, width: trial.atlas.width, height: trial.atlas.height, format: 'r8unorm',
         alphaMode: 'no-premultiply-alpha', autoGenerateMipmaps: false, scaleMode: 'linear',
       });
-      this.params.uniforms.uTrial.set([images.layers.get(trial.water) ?? -1, trial.motion]);
+      this.params.uniforms.uTrial.set([images.layers.get(trial.water) ?? -1, Number(!!trial.surface)]);
     }
     this.shader = new Shader({
-      glProgram: GlProgram.from({ name: 'terrain', vertex, fragment }),
-      resources: { uTiles: this.tiles, uNoise: this.noise, uProof: this.proof ?? this.noise, params: this.params },
+      glProgram: GlProgram.from({ name: 'terrain', vertex, fragment: fragmentSource(trial) }),
+      resources: { uField: this.noise, uTiles: this.tiles, uNoise: this.noise, uProof: this.proof ?? this.noise, params: this.params },
     });
   }
+
+  invalidate(): void { this.dirty = true; }
+
+  get textureCount() { return 2 + Number(!!this.proof) + Number(!!this.field); }
 
   get layerCount(): number { return this.images.layers.size; }
 
@@ -179,6 +220,22 @@ export class SurfaceShader {
   }
 
   mesh(strip: StripGeometry, project: Readonly<Project>, world: WorldView, mapId: string) {
+    const profile = this.rules?.trial?.profile;
+    if (profile && this.dirty) {
+      this.dirty = false;
+      this.shader.resources.uField = this.noise;
+      this.field?.destroy();
+      this.field = undefined;
+      const data = profile.map === mapId && project.settings.hexSize === 1 ? waterField(world, project, profile) : undefined;
+      if (data) {
+        this.field = new BufferImageSource({
+          resource: data.pixels, width: data.width, height: data.height, format: 'rgba8unorm',
+          alphaMode: 'no-premultiply-alpha', autoGenerateMipmaps: false, scaleMode: 'linear',
+        });
+        this.shader.resources.uField = this.field;
+      }
+      this.params.uniforms.uTrial[1] = Number(!!data);
+    }
     const map = project.maps.find((m) => m.id === mapId)!;
     const data = surfaceMesh(strip, project, world, this.images, map.terrainPalette, this.rules);
     const geometry = new MeshGeometry({
@@ -201,5 +258,6 @@ export class SurfaceShader {
     this.tiles.destroy();
     this.noise.destroy();
     this.proof?.destroy();
+    this.field?.destroy();
   }
 }
