@@ -3,14 +3,14 @@
  * through @loreengine/storage, autosaved), and the baked art that the canvas
  * and every playtest draw from (DECISIONS N9).
  */
-import { buildEmberfall, emberfallBlobs } from '@loreengine/fixtures';
-import { bakeProjectArt } from '@loreengine/player';
+import { buildEmberfall, emberfallBlobs, id } from '@loreengine/fixtures';
+import { bakeProjectArt, terrainProof } from '@loreengine/player';
 import { SharedArt } from '@loreengine/render';
-import type { PixiRenderer } from '@loreengine/render';
+import type { PixiRenderer, RimRules } from '@loreengine/render';
 import { sha256HexSync } from '@loreengine/schema';
 import type { AssetRef, Project } from '@loreengine/schema';
 import { writeBake } from '../core/assets.ts';
-import { Storage } from '@loreengine/storage';
+import { Storage, exportProjectFile, importProjectFile, referencedBlobIds } from '@loreengine/storage';
 import { Autosaver, EditorDocument } from '../core/document.ts';
 import { initialState } from '../core/state.ts';
 import type { EditorState } from '../core/state.ts';
@@ -39,6 +39,7 @@ export class EditorSession {
     readonly doc: EditorDocument,
     readonly storage: Storage | null,
     status: string,
+    readonly proofRules?: RimRules,
   ) {
     this.storageStatus = status;
     this.state = initialState(doc.project.startMapId);
@@ -51,6 +52,49 @@ export class EditorSession {
         })
       : null;
     doc.onChange(() => this.emit());
+  }
+
+  /** The proof never reads or writes the creator's autosave. An imported
+   * archive must stand on its own, even when fixture bytes exist locally. */
+  static async whiteNoon(params: URLSearchParams, file?: File): Promise<EditorSession> {
+    const { proofRules, useDordogne } = await terrainProof();
+    const blobs = file ? new Map<string, { bytes: Uint8Array; mime: string }>() : emberfallBlobs();
+    let project: Project;
+    if (file) {
+      project = await importProjectFile(new Uint8Array(await file.arrayBuffer()), {
+        getBlob: async key => blobs.get(key)?.bytes ?? null,
+        putBlob: async (bytes, mime) => {
+          const blobId = sha256HexSync(bytes);
+          blobs.set(blobId, { bytes, mime });
+          return { blobId, mime, byteSize: bytes.length };
+        },
+      });
+      if (project.id !== id('project', 'white-noon')) throw new Error('Choose a White Noon proof export.');
+      for (const key of referencedBlobIds(project)) if (!blobs.has(key)) throw new Error('Incomplete proof archive.');
+    } else {
+      project = buildEmberfall();
+      // Private calibration assets are never included in an editor export.
+      const settings = new URLSearchParams();
+      settings.set('water', params.get('water') ?? 'shallows');
+      await useDordogne(project, blobs, settings);
+    }
+    const session = new EditorSession(new EditorDocument(project, () => crypto.randomUUID()), null,
+      'White Noon preview · export to keep changes', proofRules(params.get('rim')));
+    for (const [key, blob] of blobs) session.localBlobs.set(key, blob);
+    return session;
+  }
+
+  async exportProof(): Promise<Uint8Array> {
+    if (!this.proofRules) throw new Error('Open the White Noon proof first.');
+    const copy = structuredClone(this.project);
+    const baked = await bakeProjectArt(copy, this.resolveAsset, this.storeBlob);
+    copy.assets.atlases = baked.atlases;
+    const archive = await exportProjectFile(copy, {
+      getBlob: async key => this.localBlobs.get(key)?.bytes ?? null,
+      putBlob: this.storeBlob,
+    });
+    if (archive.missing.length) throw new Error('Missing proof assets. Export cancelled.');
+    return archive.bytes;
   }
 
   /** Open the last project in IndexedDB, or start from Emberfall. */

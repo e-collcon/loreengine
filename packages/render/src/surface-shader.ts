@@ -166,6 +166,8 @@ export class SurfaceShader {
     });
   }
 
+  get layerCount(): number { return this.images.layers.size; }
+
   groundColor(surface: SurfaceTexture): string {
     return mapColor(surface, this.images);
   }

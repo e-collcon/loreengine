@@ -102,7 +102,7 @@ export interface Client {
   /** Mean milliseconds per simulated tick over the last frame that ran any (the debug readout). */
   readonly tickMs: number;
   /** Render one frame now, without advancing time (used for screenshots). */
-  renderNow(): void;
+  renderNow(previewTick?: number): void;
   stop(): void;
 }
 
@@ -285,8 +285,8 @@ export async function startClient(options: ClientOptions): Promise<Client> {
     get tickMs() {
       return tickMs;
     },
-    renderNow() {
-      renderer.render(1, feedback);
+    renderNow(previewTick) {
+      renderer.render(1, feedback, previewTick);
       frames++;
     },
     stop() {

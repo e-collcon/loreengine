@@ -37,6 +37,31 @@ function useSession(session: EditorSession): number {
   );
 }
 
+function ProofFiles({ session }: { session: EditorSession }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const download = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const bytes = await session.exportProof();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([bytes.slice()], { type: 'application/octet-stream' }));
+      link.download = 'White-Noon.loreengine';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (err) { setError(String(err)); }
+    finally { setBusy(false); }
+  };
+  return <Section title="White Noon proof">
+    <div className="chips">
+      <button className="btn small" disabled={busy} onClick={() => void download()}>{busy ? 'Packing…' : 'Export proof'}</button>
+      <a className="btn small" href="?fixture=white-noon&open=1" target="_blank" rel="noopener">Open proof</a>
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </Section>;
+}
+
 export function App({ session }: { session: EditorSession }) {
   useSession(session);
   const host = useRef<HTMLDivElement>(null);
@@ -116,6 +141,7 @@ export function App({ session }: { session: EditorSession }) {
       </header>
 
       <aside className="panel">
+        {session.proofRules && <ProofFiles session={session} />}
         <Section title="Maps">
           <ul className="list">
             {project.maps.map((m) => (

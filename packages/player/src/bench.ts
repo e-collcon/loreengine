@@ -28,6 +28,7 @@ declare global {
       stats(): { textures: number; audioNodes: number; canvases: number };
       stop(): { textures: number; audioNodes: number; canvases: number };
       /** Start a paused client on a `size` x `size` map and wait for its art. */
+      groundStats(): { surfaces: number; roots: number; visibleRoots: number; sway: boolean; perCell: number };
       renderStart(size: number, zoom: number): Promise<void>;
       /** Time `frames` frames. With `finish`, each frame also waits for the GPU (`gl.finish`). */
       renderRun(frames: number, finish: boolean): RenderBenchResult;
@@ -76,6 +77,10 @@ window.__bench = {
     return client.stats();
   },
   stats: counts,
+  groundStats() {
+    const perCell = client!.runtime.view.project.terrains.find(t => t.decor)?.decor?.perCell ?? 0;
+    return { ...client!.renderer.groundStats(), perCell };
+  },
   stop() {
     const stopped = client;
     client = null;
@@ -118,13 +123,16 @@ window.__bench = {
     const bench = client!;
     const canvas = host.querySelector('canvas')!;
     const gl = finish ? (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) : null;
+    // The benchmark pauses simulation. Advance only the presentation sample,
+    // so water and grass still animate under the same camera pan.
+    const ground = new URLSearchParams(location.search).has('ground');
     const times = new Float64Array(frames);
     const begin = performance.now();
     for (let i = 0; i < frames; i++) {
       // Pan a little each frame, as following a walking player does.
       bench.renderer.camera.x += 0.05;
       const t0 = performance.now();
-      bench.renderNow();
+      bench.renderNow(ground ? i : undefined);
       gl?.finish();
       times[i] = performance.now() - t0;
     }

@@ -369,7 +369,7 @@ export class PixiRenderer {
   }
 
   /** Draw one frame. `alpha` is the client's leftover tick fraction, 0..1; `feedback` supplies flash, shake, particles and telegraphs. */
-  render(alpha: number, feedback: Feedback | null = null): void {
+  render(alpha: number, feedback: Feedback | null = null, presentationTick = this.view.tick): void {
     if (this.destroyed) return;
     const view = this.view;
     const cam = this.camera;
@@ -408,7 +408,7 @@ export class PixiRenderer {
       if (list.kind[i] === ITEM_STRIP) {
         this.stripFor(ref).zIndex = i * 2;
         this.stripZ[ref & 255] = i * 2;
-        if (this.decoration) this.drawCoverage(ref, i);
+        if (this.decoration) this.drawCoverage(ref, i, presentationTick);
         continue;
       }
       const sprite = this.spriteFor(ref);
@@ -443,7 +443,7 @@ export class PixiRenderer {
         this.sprites.delete(index);
       }
     }
-    this.surfaces?.update(view.tick / 60, view.project.settings.terrainBlend);
+    this.surfaces?.update(presentationTick / 60, view.project.settings.terrainBlend);
     this.app.render();
   }
 
@@ -623,8 +623,8 @@ export class PixiRenderer {
     this.roots = null;
   }
 
-  private drawCoverage(row: number, strip: number): void {
-    const { project, world, currentMapId, tick } = this.view;
+  private drawCoverage(row: number, strip: number, tick: number): void {
+    const { project, world, currentMapId } = this.view;
     this.roots ??= coverageRows(project, world, currentMapId);
     const roots = this.roots[row];
     if (!roots?.length) return;
@@ -753,8 +753,22 @@ export class PixiRenderer {
   }
 
   /** Counts the playtest leak gate compares (spec 9.5). */
+  /** Inspect loaded resources outside the measured frame loop. */
+  groundStats() {
+    let visibleRoots = 0;
+    for (const row of this.coverage.values()) for (const item of row) {
+      if (item.sprite.visible) visibleRoots++;
+    }
+    return {
+      surfaces: this.surfaces?.layerCount ?? 0,
+      roots: this.roots?.reduce((sum, row) => sum + row.length, 0) ?? 0,
+      visibleRoots,
+      sway: this.swayFrame !== null,
+    };
+  }
+
   stats(): { strips: number; sprites: number; children: number; textures: number } {
-    return { strips: this.strips.size, sprites: this.sprites.size, children: this.world.children.length, textures: this.pages.size - this.borrowed.size + this.frames.size + (this.surfaces ? 2 : 0) };
+    return { strips: this.strips.size, sprites: this.sprites.size, children: this.world.children.length, textures: this.pages.size - this.borrowed.size + this.frames.size + (this.surfaces ? (this.rimRules?.trial ? 3 : 2) : 0) };
   }
 
   destroy(): void {

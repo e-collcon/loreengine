@@ -75,7 +75,7 @@ const client = await startClient({
     if (hud.isConnected) hud.textContent = readout(c);
   },
 });
-if (whiteNoon && params.get('grass') !== 'static') client.renderer.swayFrame = 'tuft-a';
+if (whiteNoon && params.get('grass') !== 'static' && !matchMedia('(prefers-reduced-motion: reduce)').matches) client.renderer.swayFrame = 'tuft-a';
 if (params.get('hud') !== '0') document.body.appendChild(hud);
 document.body.appendChild(marker);
 

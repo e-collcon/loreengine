@@ -25,6 +25,7 @@ export function proofRules(rim: string | null, historic = false): RimRules {
 }
 
 export async function useDordogne(project: Project, blobs: Map<string, { bytes: Uint8Array; mime: string }>, whiteNoon?: URLSearchParams) {
+  if (whiteNoon) project.id = id('project', 'white-noon');
   project.name = whiteNoon ? 'White Noon terrain proof' : 'Dordogne terrain proof';
   project.schemaMinor = SCHEMA_MINOR;
   const { sources, waters, tuft, oldRock } = await dordogneArt();

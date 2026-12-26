@@ -55,11 +55,13 @@ export class PlaytestController {
       const canvas = document.createElement('canvas');
       session.playtestRenderer = await PixiRenderer.create(new MapPreview(plan.project, plan.project.startMapId), {
         canvas,
+        rimRules: session.proofRules,
         width: Math.max(1, host.clientWidth),
         height: Math.max(1, host.clientHeight),
         resolution: Math.min(2, window.devicePixelRatio || 1),
       });
     }
+    if (session.proofRules && !matchMedia('(prefers-reduced-motion: reduce)').matches) session.playtestRenderer.swayFrame = 'tuft-a';
     const client = await startClient({
       renderer: session.playtestRenderer,
       host,

@@ -77,7 +77,7 @@ export class CanvasController {
     const preview = new MapPreview(session.project, session.state.mapId);
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
-    const renderer = await PixiRenderer.create(preview, { canvas, width, height, resolution: Math.min(2, window.devicePixelRatio || 1), background: 0x0b0e0d }); // design token --canvas
+    const renderer = await PixiRenderer.create(preview, { canvas, width, height, rimRules: session.proofRules, resolution: Math.min(2, window.devicePixelRatio || 1), background: 0x0b0e0d }); // design token --canvas
     try {
       await renderer.prepareSurfaces(session.resolveAsset);
     } catch (error) {
