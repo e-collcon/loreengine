@@ -66,10 +66,13 @@ vec4 sampleTile(vec4 m) {
   float layer = floor(m.x * .25);
   vec4 pigment = texture(uTiles, vec3(uv, layer));
   if (layer == uTrial.x && uTrial.y > 0.) {
+    // Wrap before adding the world coordinate so each loop starts on
+    // identical texel centers, even after long-running previews.
+    float seconds = mod(uSeconds, 4.);
     float fx;
     if (uTrial.y == 1.) fx = .46 * loopAt(vec2(0.,256.), vec2(128.), fract(vPoint * .5));
-    else if (uTrial.y == 2.) fx = .42 * maskAt(vec2(512.,256.), vec2(256.), fract((vPoint - vec2(uSeconds,0.)) * .25));
-    else fx = .69 * maskAt(vec2(768.,256.), vec2(256.), fract((vPoint + vec2(0.,uSeconds)) * .25));
+    else if (uTrial.y == 2.) fx = .42 * maskAt(vec2(512.,256.), vec2(256.), fract((vPoint - vec2(seconds,0.)) * .25));
+    else fx = .69 * maskAt(vec2(768.,256.), vec2(256.), fract((vPoint + vec2(0.,seconds)) * .25));
     pigment.rgb = mix(pigment.rgb, vec3(233.,251.,243.) / 255., fx);
   }
   return pigment;
