@@ -2,12 +2,19 @@
 
 Maintained by Gigi-Code. See the [execution log guide](README.md).
 
-## 2026-12-20 · Phase 3B · V02-01 cliff-edge transition
+## 2026-12-26 · v0.2-B · V02-02 White Noon authoring and verification
 
 - **Status** — in-review
-- **Change** — The [implementation branch](https://github.com/e-collcon/loreengine/tree/codex/V02-01-phase3b-cliff-rim) feathers limestone onto the high side of the existing White Noon cliff. [PR #19](https://github.com/e-collcon/loreengine/pull/19) and [PR #26](https://github.com/e-collcon/loreengine/pull/26) remain unchanged.
-- **Evidence** — [30588eb](https://github.com/e-collcon/loreengine/commit/30588eb6b2fe6c951639f5d5692bfd6fa5d92fcc) → [581c759](https://github.com/e-collcon/loreengine/commit/581c7599d2af70910f25fce1b61c85e55e4729c5) · [Crops](../qa/V02-01/rim-corners.png) · [QA](../qa/QA_v02_01.md) · [Task log](dev/dev_v02_01.md). Typecheck and 147 focused tests passed. The three legacy frames matched byte for byte. [Original W8A CI](https://github.com/e-collcon/loreengine/actions/runs/49129455893) passed on #19.
-- **Next** — E to review the overlap. V02-02 retains the physical GPU timing check.
+- **Change** — The isolated editor proof supports terrain previews, grid control, export and reopen. W8B now exercises rooted coverage, basic water and the actual ground benchmark.
+- **Evidence** — [Draft #28](https://github.com/e-collcon/loreengine/pull/28) · [ddc1c61](https://github.com/e-collcon/loreengine/commit/ddc1c6149c5e70ec3d99cb11758a93d2403c1036) · [QA and E’s checklist](../qa/QA_v02_02.md) · [Task log](dev/dev_v02_02.md). All 500 tests and 50 + 50 browser cycles passed locally. The fresh-context re-export matched every byte. Main-only CI did not trigger.
+- **Next** — [Emily’s samples](https://github.com/e-collcon/loreengine/issues/27#issuecomment-8097486041), mixed junction and production verification, E’s physical GPU and playthrough checks.
+
+## 2026-12-26 · Phase 3B · V02-01 White Noon cliff transitions
+
+- **Status** — in-review
+- **Change** — [Draft #28](https://github.com/e-collcon/loreengine/pull/28) combines [#19](https://github.com/e-collcon/loreengine/pull/19), White Noon and the approved rim. [#26](https://github.com/e-collcon/loreengine/pull/26) §6.6a now has a Q03 comparison with material defaults, both overlap directions and hard fallback.
+- **Evidence** — [ddc1c61](https://github.com/e-collcon/loreengine/commit/ddc1c6149c5e70ec3d99cb11758a93d2403c1036) · [Before and after](../qa/V02-01/comparison.png) · [Q03](../qa/V02-01/q03.png) · [Checks](../qa/V02-01/checks.md) · [Task log](dev/dev_v02_01.md). All 30 frames reproduced. Emberfall and the approved rim matched byte for byte. Earlier [#19 CI](https://github.com/e-collcon/loreengine/actions/runs/49129455893) and 147 focused rim checks remain recorded.
+- **Next** — E reviews [the native proof](../qa/QA_v02_01.md). Preserve #19 and #26 for review. No merge.
 
 ## 2026-12-13 · v0.2 W7 · CI baseline
 
