@@ -28,6 +28,7 @@ declare global {
       stats(): { textures: number; audioNodes: number; canvases: number };
       stop(): { textures: number; audioNodes: number; canvases: number };
       /** Start a paused client on a `size` x `size` map and wait for its art. */
+      groundStats(): { surfaces: number; roots: number; visibleRoots: number; sway: boolean; perCell: number };
       renderStart(size: number, zoom: number): Promise<void>;
       /** Time `frames` frames. With `finish`, each frame also waits for the GPU (`gl.finish`). */
       renderRun(frames: number, finish: boolean): RenderBenchResult;
@@ -76,6 +77,10 @@ window.__bench = {
     return client.stats();
   },
   stats: counts,
+  groundStats() {
+    const perCell = client!.runtime.view.project.terrains.find(t => t.decor)?.decor?.perCell ?? 0;
+    return { ...client!.renderer.groundStats(), perCell };
+  },
   stop() {
     const stopped = client;
     client = null;
@@ -83,7 +88,26 @@ window.__bench = {
     return { ...(stopped ? stopped.stats() : { textures: 0, audioNodes: 0 }), canvases: host.querySelectorAll('canvas').length };
   },
   async renderStart(size, zoom) {
-    client = await startClient({ host, project: benchProject(size), resolveAsset, zoom });
+    let project = benchProject(size);
+    let rimRules;
+    const ground = new URLSearchParams(location.search).has('ground');
+    if (ground) {
+      const { useDordogne, proofRules } = await import('./dordogne.ts');
+      const sample = buildEmberfall();
+      await useDordogne(sample, blobs, new URLSearchParams('benchmark'));
+      const map = project.maps[0]!;
+      // Keep the central pan fully decorated without exceeding 32,768 roots.
+      // Outside the central 80 rows use the undecorated meadow on flat grass.
+      for (let i = 0; i < map.layers.terrain.length; i++) {
+        if (map.layers.terrain[i] === 0 && Math.abs(Math.floor(i / size) - size / 2 + 0.5) > 40) map.layers.terrain[i] = 1;
+      }
+      sample.maps = project.maps;
+      sample.triggers = project.triggers;
+      project = sample;
+      rimRules = proofRules(null);
+    }
+    client = await startClient({ host, project, resolveAsset, zoom, rimRules });
+    if (ground) client.renderer.swayFrame = 'tuft-a';
     // Wait for the bake, so the frames measured draw the atlas art.
     for (let i = 0; i < 600 && client.stats().textures === 0; i++) await new Promise((r) => setTimeout(r, 50));
     client.paused = true;
@@ -99,13 +123,16 @@ window.__bench = {
     const bench = client!;
     const canvas = host.querySelector('canvas')!;
     const gl = finish ? (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) : null;
+    // The benchmark pauses simulation. Advance only the presentation sample,
+    // so water and grass still animate under the same camera pan.
+    const ground = new URLSearchParams(location.search).has('ground');
     const times = new Float64Array(frames);
     const begin = performance.now();
     for (let i = 0; i < frames; i++) {
       // Pan a little each frame, as following a walking player does.
       bench.renderer.camera.x += 0.05;
       const t0 = performance.now();
-      bench.renderNow();
+      bench.renderNow(ground ? i : undefined);
       gl?.finish();
       times[i] = performance.now() - t0;
     }

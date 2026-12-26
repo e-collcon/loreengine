@@ -7,7 +7,7 @@
  */
 import { AudioMixer, soundsForMap } from '@loreengine/audio';
 import { Feedback, PixiRenderer, bakeAtlas, browserBakeTools, followCamera } from '@loreengine/render';
-import type { SharedArt } from '@loreengine/render';
+import type { RimRules, SharedArt } from '@loreengine/render';
 import type { Raster, TerrainPick } from '@loreengine/render';
 import { MS_PER_TICK, ROLE_BITS, createRuntime } from '@loreengine/runtime';
 import type { ClickAction, ClickOrder, Runtime } from '@loreengine/runtime';
@@ -25,6 +25,7 @@ export const REISSUE_TICKS = 6;
 const CURSORS: Record<ClickAction, string> = { attack: 'crosshair', use: 'pointer', 'move-to': 'cell', none: 'default' };
 
 export interface ClientOptions {
+  rimRules?: RimRules | undefined;
   host: HTMLElement;
   project: Project;
   save?: SaveState | null;
@@ -101,7 +102,7 @@ export interface Client {
   /** Mean milliseconds per simulated tick over the last frame that ran any (the debug readout). */
   readonly tickMs: number;
   /** Render one frame now, without advancing time (used for screenshots). */
-  renderNow(): void;
+  renderNow(previewTick?: number): void;
   stop(): void;
 }
 
@@ -130,7 +131,7 @@ export async function startClient(options: ClientOptions): Promise<Client> {
     canvas.style.display = 'block';
     host.appendChild(canvas);
     const [w0, h0] = size();
-    renderer = await PixiRenderer.create(view, { canvas, width: w0, height: h0, resolution: Math.min(2, window.devicePixelRatio || 1) });
+    renderer = await PixiRenderer.create(view, { canvas, rimRules: options.rimRules, width: w0, height: h0, resolution: Math.min(2, window.devicePixelRatio || 1) });
   }
   try {
     await renderer.prepareSurfaces(options.resolveAsset);
@@ -284,8 +285,8 @@ export async function startClient(options: ClientOptions): Promise<Client> {
     get tickMs() {
       return tickMs;
     },
-    renderNow() {
-      renderer.render(1, feedback);
+    renderNow(previewTick) {
+      renderer.render(1, feedback, previewTick);
       frames++;
     },
     stop() {

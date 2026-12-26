@@ -9,7 +9,7 @@ import { edgeCornerA, edgeCornerB, cornerOffsetX, cornerOffsetY } from '@loreeng
 import type { HexDir } from '@loreengine/hexmath';
 import type { MapDef, Project } from '@loreengine/schema';
 
-export const OVERLAYS = ['levels', 'blocked', 'lint', 'regions', 'sight'] as const;
+export const OVERLAYS = ['grid', 'levels', 'blocked', 'lint', 'regions', 'sight'] as const;
 export type Overlay = (typeof OVERLAYS)[number];
 
 /**

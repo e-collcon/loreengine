@@ -26,7 +26,7 @@ import type { DatabaseKey } from '../forms/databases.ts';
 import { REGION_COLORS } from './draw.ts';
 import type { EditorSession } from './session.ts';
 
-const OVERLAY_LABELS: Record<Overlay, string> = { levels: 'Levels', blocked: 'Blocked edges', lint: 'Lint', regions: 'Regions', sight: 'Sight' };
+const OVERLAY_LABELS: Record<Overlay, string> = { grid: 'Grid', levels: 'Levels', blocked: 'Blocked edges', lint: 'Lint', regions: 'Regions', sight: 'Sight' };
 const TOOL_KEYS: Record<string, Tool> = { KeyB: 'terrain', KeyR: 'raise', KeyL: 'lower', KeyF: 'flatten', KeyG: 'region', KeyP: 'place', KeyV: 'select' };
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
 
@@ -35,6 +35,31 @@ function useSession(session: EditorSession): number {
     (fn) => session.subscribe(fn),
     () => session.changes,
   );
+}
+
+function ProofFiles({ session }: { session: EditorSession }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const download = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const bytes = await session.exportProof();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([bytes.slice()], { type: 'application/octet-stream' }));
+      link.download = 'White-Noon.loreengine';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (err) { setError(String(err)); }
+    finally { setBusy(false); }
+  };
+  return <Section title="White Noon proof">
+    <div className="chips">
+      <button className="btn small" disabled={busy} onClick={() => void download()}>{busy ? 'Packing…' : 'Export proof'}</button>
+      <a className="btn small" href="?fixture=white-noon&open=1" target="_blank" rel="noopener">Open proof</a>
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </Section>;
 }
 
 export function App({ session }: { session: EditorSession }) {
@@ -116,6 +141,7 @@ export function App({ session }: { session: EditorSession }) {
       </header>
 
       <aside className="panel">
+        {session.proofRules && <ProofFiles session={session} />}
         <Section title="Maps">
           <ul className="list">
             {project.maps.map((m) => (
