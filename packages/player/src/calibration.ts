@@ -1,4 +1,5 @@
 /** Private proof adapters. Only the isolated browser harness serves these URLs. */
+import { proofInput } from './proof-input.ts';
 import { id } from '@loreengine/fixtures';
 import { dimensions, layout } from '@loreengine/render';
 import type { Sheet, RimRules } from '@loreengine/render';
@@ -9,7 +10,7 @@ export async function loadCoverage(sources: Sources) {
   for (const [key, [path, sheet]] of Object.entries(sources)) {
     const [x, y] = atlas.layers[key]!.origin;
     const [width, height] = dimensions(sheet);
-    const response = await fetch('/calibration/exports/' + path + '.png');
+    const response = await proofInput('/calibration/exports/' + path + '.png');
     if (!response.ok) throw new Error(path);
     const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const canvas = document.createElement('canvas');

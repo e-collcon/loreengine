@@ -1,4 +1,5 @@
 /** V02-01 proof. Keep the checked-in v0.1 project and its atlas unchanged. */
+import { proofInput } from './proof-input.ts';
 import { dordogneArt, id, placeholderAtlas } from '@loreengine/fixtures';
 import { SCHEMA_MINOR, checkProject, sha256HexSync } from '@loreengine/schema';
 import type { RimRules } from '@loreengine/render';
@@ -42,7 +43,7 @@ export async function useDordogne(project: Project, blobs: Map<string, { bytes: 
     if (probe === 'ocean') art['scree'] = '/calibration/source/base/scree.png';
   }
   for (const [name, url] of Object.entries(art)) {
-    const response = await fetch(url);
+    const response = await proofInput(url);
     if (!response.ok) throw new Error('Could not load ' + name);
     const bytes = new Uint8Array(await response.arrayBuffer());
     const blobId = sha256HexSync(bytes);

@@ -1,5 +1,6 @@
 /** Opt-in, non-exportable presentation fixture. Private input travels only
  * through the local proof harness. Never load paths from URL parameters. */
+import { proofInput } from './proof-input.ts';
 import { neighborIndex } from '@loreengine/hexmath';
 import type { HexDir } from '@loreengine/hexmath';
 import { id } from '@loreengine/fixtures';
@@ -39,7 +40,7 @@ export async function waterProof(project: Project, blobs: Map<string, { bytes: U
   const wet = new Set(reaches.flatMap(path => path.cells));
   const banks = new Map<string, Bank>([[id('asset', 'grass'), 'vegetation'], [id('asset', 'limestone'), 'rock']]);
   const bind = async (terrain: string, name: string, bank: Bank, face = false) => {
-    const response = await fetch('/calibration/bank/' + name + '.png');
+    const response = await proofInput('/calibration/bank/' + name + '.png');
     if (!response.ok) throw Error('Missing proof ground');
     const bytes = new Uint8Array(await response.arrayBuffer());
     const blobId = sha256HexSync(bytes), mime = 'image/png';

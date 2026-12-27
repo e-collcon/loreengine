@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LoreEngine · QA</title>
+  <link rel="icon" href="data:,">
+  <link href="./style.css" rel="stylesheet">
+</head>
+<body>
+  <main>
+    <header>
+      <strong>LoreEngine <span>QA</span></strong>
+      <a class="commit" href="https://github.com/e-collcon/loreengine/commit/REVISION_SHA">REVISION_SHA</a>
+    </header>
+    <section class="hero">
+      <div>
+        <small>v0.2-B &nbsp; / &nbsp; Terrain proof</small>
+        <h1>White Noon</h1>
+        <p>Check the same scene in the editor and standalone player.</p>
+        <nav><a class="primary" href="/editor/?fixture=white-noon">Open editor</a>
+          <a class="secondary" href="/player/?fixture=white-noon&amp;focus=19,10&amp;hud=0">Play scene</a></nav>
+      </div>
+    </section>
+    <div class="columns">
+      <section>
+        <h2>Scenes</h2>
+        <a href="/editor/">Editor · saved workspace</a>
+        <a href="/editor/?fixture=white-noon&amp;open=1">Reopen a proof export</a>
+        <a href="/player/">Emberfall · legacy player</a>
+        <a href="/player/?fixture=dordogne&amp;focus=19,10&amp;zoom=1.05&amp;hud=0">Dordogne · limestone rim</a>
+        <a href="/player/?fixture=elevation">Elevation · two maps</a>
+      </section>
+      <section>
+        <h2>Terrain &amp; water</h2>
+        <a href="/player/?fixture=white-noon&amp;rim=hard&amp;focus=19,10&amp;hud=0">Cliff · hard edge</a>
+        <a href="/player/?fixture=white-noon&amp;rim=rock&amp;focus=19,10&amp;hud=0">Cliff · rock overlap</a>
+        <a href="/player/?fixture=white-noon&amp;water=river&amp;focus=4,19&amp;hud=0">River · authored scroll</a>
+        <a href="/player/?fixture=white-noon&amp;water=ocean&amp;focus=4,19&amp;hud=0">Ocean · base surface</a>
+        <a href="#private">Private r01 and r02 proofs</a>
+      </section>
+      <section>
+        <h2>Verification</h2>
+        <a href="/player/bench.html?ground=1">White Noon benchmark</a>
+        <a href="/player/bench.html">Legacy benchmark</a>
+        <a href="https://github.com/e-collcon/loreengine/blob/REVISION_SHA/docs/qa/QA_v02_01.md">V02-01 · terrain checklist</a>
+        <a href="https://github.com/e-collcon/loreengine/blob/REVISION_SHA/docs/qa/QA_v02_02.md">V02-02 · GPU and gameplay</a>
+        <a href="https://github.com/e-collcon/loreengine/blob/REVISION_SHA/docs/qa/QA_hosted.md">Hosted QA handoff</a>
+      </section>
+    </div>
+    <section id="private">
+      <small>Local assets only</small>
+      <h2>Private calibration</h2>
+      <p>Choose <b>White-Noon-QA-r02.zip</b> once for this tab. The artwork stays in memory. Reload to clear it.</p>
+      <input type="file" aria-label="White Noon QA pack" accept=".zip" id="pack">
+      <p role="status" id="status"></p>
+      <div class="choices">
+        <select aria-label="Proof scene" id="scene">
+          <optgroup label="r02 · Ocean">
+            <option value="point">Sandy headland</option><option value="cove">Cove</option>
+            <option value="banks">Mixed banks</option><option value="foot">Cliff foot</option>
+            <option value="open">Open sea</option><option value="channel">Narrow channel</option>
+            <option value="courses">Diagonal boards and paving</option>
+          </optgroup>
+          <optgroup label="r02 · Fresh water">
+            <option value="still">Still water</option><option value="lake">Island lake</option>
+            <option value="straight">Straight river</option><option value="turn">120° bend</option>
+            <option value="bend">S-bend</option><option value="merge">Merge</option><option value="split">Split</option>
+          </optgroup>
+          <optgroup label="r01 · Player">
+            <option value="rim-grass">Grass over cliff</option><option value="rim-sand">Rock over sand</option>
+            <option value="rim-flagstone">Constructed hard edge</option><option value="rim-ocean">Rocky shore</option>
+          </optgroup>
+        </select>
+        <label><input id="off" type="checkbox"> Effects off</label>
+        <button id="editor" disabled>Editor</button><button id="player" disabled>Player</button>
+      </div>
+    </section>
+  </main>
+  <div id="viewer" hidden>
+    <nav><button id="back">← Scenarios</button><span id="caption"></span></nav>
+    <iframe title="Native private proof" allow="fullscreen"></iframe>
+  </div>
+  <script type="module" src="./index.js"></script>
+</body>
+</html>
