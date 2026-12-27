@@ -2,6 +2,13 @@
 
 Maintained by Gigi-Code. See the [execution log guide](README.md).
 
+## 2026-12-27 · v0.2-B · V02-02 hosted QA
+
+- **Status** — in-review
+- **Change** — Integrated all seven open PRs on [QA](https://github.com/e-collcon/loreengine/tree/QA), including drafts. Packaged both native apps, revision labels, benchmarks and a browser-local private fixture selector. No main or settings changes.
+- **Evidence** — [57bf268](https://github.com/e-collcon/loreengine/commit/57bf268a7e9e0b46d01ad5751688dff6e927bdc8) · [QA record and ancestry](../qa/QA_hosted.md) · [Development record](dev/dev_v02_02_qa.md). Local release gates passed 507 tests and 50 + 50 cycles. Both benchmark modes loaded. All 18 private player scenarios opened. Fresh export matched byte for byte.
+- **Next** — E configures hosting, checks the full deployed SHA and reviews hardware and gameplay. Hold QA until the next coordinated handoff.
+
 ## 2026-12-27 · v0.2-B · V02-02 White Noon water r02
 
 - **Status** — in-review
