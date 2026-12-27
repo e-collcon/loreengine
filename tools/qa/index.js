@@ -33,7 +33,12 @@ $('pack').onchange = async () => {
     refresh();
   }
 };
-window.qaImage = key => images?.[key === 'bank/quay.png' ? 'bank/paving-plus.png' : key];
+// Two scene bindings share existing images. Keep a single copy of each.
+const aliases = new Map([
+  ['bank/quay.png', 'bank/paving-plus.png'],
+  ['bank/sand.png', 'source/base/sand.png'],
+]);
+window.qaImage = key => images?.[aliases.get(key) ?? key];
 
 function open(app) {
   const scene = $('scene').value;
