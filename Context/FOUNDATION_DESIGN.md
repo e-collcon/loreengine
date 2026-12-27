@@ -845,7 +845,7 @@ Within one map, cells of different modes may touch; they do not blend, so their 
 | Inner hex (`SOLID_FACTOR` of the cell) | The cell's own terrain, 1 |
 | Half bridge from cell A toward neighbor B | B's weight rises linearly with horizontal distance, from 0 at A's inner edge to 0.5 at the shared border; A's falls to match. On a slope it ignores the terraces. B's own half bridge mirrors it, so the two meet at 50/50 with no seam |
 | Corner region of A, B and C | The barycentric weights its height uses (D194), over the cells it is linked to. A cell cut off by cliffs keeps its own terrain in its share of the corner |
-| Across a cliff edge | No blending: the two surfaces do not touch. Each side keeps its own terrain to the border |
+| Across a cliff edge | Top-to-top terrain weights stay separate. A cliff-rim transition may visually join the upper surface and its cliff face (item 3). |
 
 Weights sum to 1 at every vertex. Slopes blend like flat edges, and rises keep the darker shade they have today.
 
@@ -860,6 +860,10 @@ w′ᵢ = w′ᵢ / Σ w′                       // the largest hᵢ always kee
 Inside the inner hex the own terrain still wins outright (its `h` exceeds the others' by more than `s`), so the fraying stays in the bridges and corners. This is what makes a meadow fray into a field instead of meeting it along a line. With `n` = 0 it is the plain linear blend.
 
 **3. Cliff faces.** A face with `cliffTexture` samples it in face space: `u` is the distance along the edge in world units, `v` is the height in world units, both divided by `repeat`, so the strata of adjoining faces line up and a tall cliff repeats vertically. The face uses the **upper** cell's terrain. Without `cliffTexture`, the `cliff` frame or the neutral face is used, as today. The two camera-facing tones stay.
+
+**Cliff-edge transition module (Phase 3B · v0.2 W8).** Provide one reusable visual module at the rim where a flat upper hex meets a cliff face. Let the upper ground material overlap down the face, or let the cliff material overlap onto the flat top. Use the direction that best joins the art in the terrain proof. Continue the transition across consecutive edges and around corners without exposed gaps, double edges, or visible material seams. Keep the overlap within the rim area and preserve the cliff silhouette.
+
+Validate the module using the White Noon grass and limestone pairing in the Dordogne proof. Compare before and after at normal editor and player zoom on a straight run and at an adjoining cliff corner. Keep the existing render budget, top-to-top blend weights, legacy per-hex rendering, and elevation-based movement and sight rules. The transition is visual only. This is a follow-up to the W8A texture review.
 
 **4. Decoration.** Each cell of a terrain with `decor` gets on average `perCell` items, chosen by `weight` and placed by a hash of (map id, cell, slot), so a map always decorates the same way and an edit only changes the cells it touches.
 - **Where:** items stay inside the inner hex (and on slopes only when `onSlopes`), at least 0.3 world units apart.
