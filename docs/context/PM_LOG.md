@@ -1,6 +1,6 @@
 # Product Management execution log
 
-Maintained by Lexie - PM. See the [execution log guide](README.md).
+Maintained by Jenny-PM. See the [execution log guide](README.md).
 
 ## 2026-12-13 · Stage 2 scope
 

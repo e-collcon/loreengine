@@ -4,8 +4,10 @@ Use this folder to pick up work across the Product Management and Development co
 
 | Record | Maintainer | Update when |
 |---|---|---|
-| [PM log](PM_LOG.md) | Lexie - PM | A roadmap, phase requirement, release priority, or decision advances. |
-| [Code log](CODE_LOG.md) | Lexie - Code | An implementation task reaches a checkpoint, is ready for review, or ships. |
+| [PM log](PM_LOG.md) | Jenny-PM | A roadmap, phase requirement, release priority, or decision advances. |
+| [Code log](CODE_LOG.md) | Gigi-Code | An implementation task reaches a checkpoint, is ready for review, or ships. |
+
+**Emily-Designer** owns visual design and game assets.
 
 Add a dated entry to your log, with newest entries first. Include the phase or release workstream, what changed, the current status, the evidence, and anything the next session needs. For code, record the branch or pull request, commit SHA, and checks that ran. When review or CI is pending, record that status and follow it up once the result is known.
 
