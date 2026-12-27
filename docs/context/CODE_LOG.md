@@ -16,6 +16,13 @@ Maintained by Gigi-Code. See the [execution log guide](README.md).
 - **Evidence** — [ddc1c61](https://github.com/e-collcon/loreengine/commit/ddc1c6149c5e70ec3d99cb11758a93d2403c1036) · [Before and after](../qa/V02-01/comparison.png) · [Q03](../qa/V02-01/q03.png) · [Checks](../qa/V02-01/checks.md) · [Task log](dev/dev_v02_01.md). All 30 frames reproduced. Emberfall and the approved rim matched byte for byte. Earlier [#19 CI](https://github.com/e-collcon/loreengine/actions/runs/49129455893) and 147 focused rim checks remain recorded.
 - **Next** — E reviews [the native proof](../qa/QA_v02_01.md). Preserve #19 and #26 for review. No merge.
 
+## 2026-12-13 · v0.2 W7 · V02-07 release candidate
+
+- **Status** — blocked
+- **Change** — Recorded the early V5 check. Main has a green workflow but GitHub allows changes without a passing PR. Repository settings and release files are unchanged.
+- **Evidence** — [Draft PR #23](https://github.com/e-collcon/loreengine/pull/23) · [Verification](dev/dev_v02_07.md) · [PR checks](https://github.com/e-collcon/loreengine/pull/23/checks). [LoreEngine release checks](https://github.com/e-collcon/loreengine/actions/runs/49069877454/job/150940768844) passed on `a630432`. GitHub reported no branch protection or active rules.
+- **Next** — E or a repository administrator applies V5 and confirms in [#21](https://github.com/e-collcon/loreengine/issues/21). Gigi then rechecks enforcement. The candidate still needs V02-02, V02-03, V02-05, V02-06 and sign-off.
+
 ## 2026-12-13 · v0.2 W7 · CI baseline
 
 - **Status** — done · Verified on `main` after [PR #16](https://github.com/e-collcon/loreengine/pull/16) merged.
